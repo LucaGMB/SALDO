@@ -1,0 +1,33 @@
+# Java / Maven / Gradle
+target/
+*.class
+*.jar
+*.war
+*.ear
+*.gradle
+.gradle/
+build/
+out/
+
+# Node / pnpm
+node_modules/
+dist/
+.pnpm-store/
+.pnpm-debug.log
+npm-debug.log*
+pnpm-debug.log*
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.*
+!.env.example
