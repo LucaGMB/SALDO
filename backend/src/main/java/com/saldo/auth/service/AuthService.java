@@ -90,6 +90,7 @@ public class AuthService {
         return createRefreshToken(stored.getUser());
     }
 
+    @Transactional
     public String generateAccessToken(String refreshToken) {
         String hash = sha256(refreshToken);
 
