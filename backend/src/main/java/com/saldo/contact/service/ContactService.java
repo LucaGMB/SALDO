@@ -1,0 +1,115 @@
+package com.saldo.contact.service;
+
+import com.saldo.audit.service.AuditService;
+import com.saldo.common.SecurityUtils;
+import com.saldo.common.exception.ResourceNotFoundException;
+import com.saldo.contact.dto.ContactDto;
+import com.saldo.contact.dto.CreateContactRequest;
+import com.saldo.contact.dto.UpdateContactRequest;
+import com.saldo.contact.model.Contact;
+import com.saldo.contact.repository.ContactRepository;
+import com.saldo.user.model.User;
+import com.saldo.user.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class ContactService {
+
+    private final ContactRepository contactRepository;
+    private final UserRepository userRepository;
+    private final AuditService auditService;
+    private final SecurityUtils securityUtils;
+
+    @Transactional(readOnly = true)
+    public List<ContactDto> listOwn() {
+        User currentUser = securityUtils.getCurrentUser();
+        return contactRepository.findByOwnerOrderByFirstNameAsc(currentUser)
+                .stream().map(this::toDto).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public ContactDto getOwn(UUID id) {
+        User currentUser = securityUtils.getCurrentUser();
+        Contact contact = contactRepository.findByIdAndOwner(id, currentUser)
+                .orElseThrow(() -> new ResourceNotFoundException("Contacto no encontrado"));
+        return toDto(contact);
+    }
+
+    @Transactional
+    public ContactDto create(CreateContactRequest request) {
+        User currentUser = securityUtils.getCurrentUser();
+
+        Contact.ContactBuilder builder = Contact.builder()
+                .owner(currentUser)
+                .firstName(request.firstName())
+                .lastName(request.lastName())
+                .nickname(request.nickname())
+                .email(request.email())
+                .phone(request.phone())
+                .notes(request.notes());
+
+        if (request.linkedUserId() != null) {
+            User linked = userRepository.findById(request.linkedUserId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Usuario vinculado no encontrado"));
+            builder.linkedUser(linked);
+        }
+
+        Contact saved = contactRepository.save(builder.build());
+        auditService.log(currentUser.getId(), "CONTACT", saved.getId(), "status", null, "CREATED", "CREATE");
+        return toDto(saved);
+    }
+
+    @Transactional
+    public ContactDto update(UUID id, UpdateContactRequest request) {
+        User currentUser = securityUtils.getCurrentUser();
+        Contact contact = contactRepository.findByIdAndOwner(id, currentUser)
+                .orElseThrow(() -> new ResourceNotFoundException("Contacto no encontrado"));
+
+        if (request.firstName() != null) contact.setFirstName(request.firstName());
+        if (request.lastName() != null) contact.setLastName(request.lastName());
+        if (request.nickname() != null) contact.setNickname(request.nickname());
+        if (request.email() != null) contact.setEmail(request.email());
+        if (request.phone() != null) contact.setPhone(request.phone());
+        if (request.notes() != null) contact.setNotes(request.notes());
+
+        if (request.linkedUserId() != null) {
+            User linked = userRepository.findById(request.linkedUserId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Usuario vinculado no encontrado"));
+            contact.setLinkedUser(linked);
+        }
+
+        Contact saved = contactRepository.save(contact);
+        auditService.log(currentUser.getId(), "CONTACT", saved.getId(), "update", null, "UPDATED", "UPDATE");
+        return toDto(saved);
+    }
+
+    @Transactional
+    public void delete(UUID id) {
+        User currentUser = securityUtils.getCurrentUser();
+        Contact contact = contactRepository.findByIdAndOwner(id, currentUser)
+                .orElseThrow(() -> new ResourceNotFoundException("Contacto no encontrado"));
+        auditService.log(currentUser.getId(), "CONTACT", contact.getId(), "status", null, "DELETED", "DELETE");
+        contactRepository.delete(contact);
+    }
+
+    public ContactDto toDto(Contact contact) {
+        return new ContactDto(
+                contact.getId(),
+                contact.getFirstName(),
+                contact.getLastName(),
+                contact.getNickname(),
+                contact.getEmail(),
+                contact.getPhone(),
+                contact.getNotes(),
+                contact.getLinkedUser() != null ? contact.getLinkedUser().getId() : null,
+                contact.getCreatedAt(),
+                contact.getUpdatedAt()
+        );
+    }
+}

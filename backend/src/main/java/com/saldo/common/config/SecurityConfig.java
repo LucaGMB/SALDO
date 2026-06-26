@@ -39,6 +39,7 @@ public class SecurityConfig {
                                 "/api/auth/logout",
                                 "/api/invitations/*/accept",
                                 "/api/invitations/*/decline",
+                                "/api/invitations/*",
                                 "/actuator/health"
                         ).permitAll()
                         .anyRequest().authenticated()

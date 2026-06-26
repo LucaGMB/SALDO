@@ -1,0 +1,56 @@
+package com.saldo.audit.service;
+
+import com.saldo.audit.dto.AuditLogDto;
+import com.saldo.audit.model.AuditLog;
+import com.saldo.audit.repository.AuditLogRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class AuditService {
+
+    private final AuditLogRepository auditLogRepository;
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void log(UUID actorId, String entityType, UUID entityId,
+                    String fieldName, String oldValue, String newValue, String action) {
+        auditLogRepository.save(
+                AuditLog.builder()
+                        .actorId(actorId)
+                        .entityType(entityType)
+                        .entityId(entityId)
+                        .fieldName(fieldName)
+                        .oldValue(oldValue)
+                        .newValue(newValue)
+                        .action(action)
+                        .build()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public List<AuditLogDto> getForEntity(String entityType, UUID entityId) {
+        return auditLogRepository
+                .findByEntityTypeAndEntityIdOrderByCreatedAtDesc(entityType, entityId)
+                .stream().map(this::toDto).toList();
+    }
+
+    private AuditLogDto toDto(AuditLog log) {
+        return new AuditLogDto(
+                log.getId(),
+                log.getActorId(),
+                log.getEntityType(),
+                log.getEntityId(),
+                log.getFieldName(),
+                log.getOldValue(),
+                log.getNewValue(),
+                log.getAction(),
+                log.getCreatedAt()
+        );
+    }
+}
