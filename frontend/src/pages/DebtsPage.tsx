@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Search, CreditCard } from 'lucide-react'
+import { Plus, Search, CreditCard, Repeat } from 'lucide-react'
 import { listDebts } from '@/api/debts'
+import { useAuthStore } from '@/store/authStore'
 import type { DebtStatus } from '@/types/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -15,6 +16,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Card, CardContent } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Progress } from '@/components/ui/progress'
 import { DebtStatusBadge } from '@/components/DebtStatusBadge'
 import { CurrencyAmount } from '@/components/CurrencyAmount'
 import { ListSkeleton } from '@/components/LoadingSkeleton'
@@ -36,6 +39,7 @@ const STATUS_FILTERS: StatusFilter[] = [
 export default function DebtsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { user } = useAuthStore()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL')
   const [showArchived, setShowArchived] = useState(false)
@@ -147,32 +151,77 @@ export default function DebtsPage() {
         />
       ) : (
         <div className="space-y-2">
-          {filtered.map((debt) => (
-            <Card
-              key={debt.id}
-              className="cursor-pointer hover:bg-muted/50 transition-colors"
-              onClick={() => navigate(`/app/debts/${debt.id}`)}
-            >
-              <CardContent className="flex items-center gap-4 py-3 px-4">
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium text-foreground truncate">{debt.description}</p>
-                  <div className="flex flex-wrap items-center gap-2 mt-1">
-                    <DebtStatusBadge status={debt.status} />
-                    {debt.dueDate && (
-                      <span className="text-xs text-muted-foreground">
-                        {t('debts.dueDate')}: {format(new Date(debt.dueDate), 'dd/MM/yyyy')}
-                      </span>
-                    )}
+          {filtered.map((debt) => {
+            const isCreditor = debt.creditorUserId === user?.id
+            const isDebtor = debt.debtorUserId === user?.id
+            const isInstallment = debt.parentDebtId !== null
+            const isRecurring = !isInstallment && debt.installmentNumber === null
+
+            return (
+              <Card
+                key={debt.id}
+                className="cursor-pointer hover:bg-muted/50 transition-colors"
+                onClick={() => navigate(`/app/debts/${debt.id}`)}
+              >
+                <CardContent className="py-3 px-4">
+                  <div className="flex items-start gap-4">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                        <p className="font-medium text-foreground truncate">{debt.description}</p>
+                        {isInstallment && (
+                          <Badge variant="secondary" className="text-xs shrink-0">
+                            {t('debts.installmentN', { n: debt.installmentNumber })}
+                          </Badge>
+                        )}
+                        {isRecurring && debt.status !== 'PAGADA' && (
+                          <Badge variant="outline" className="text-xs shrink-0 gap-1">
+                            <Repeat className="h-2.5 w-2.5" />
+                            {t('debts.recurring.enabled')}
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <DebtStatusBadge status={debt.status} />
+                        {isCreditor && (
+                          <span className="text-xs text-green-600 font-medium">
+                            {t('debts.youAreCreditor')}
+                          </span>
+                        )}
+                        {isDebtor && (
+                          <span className="text-xs text-red-600 font-medium">
+                            {t('debts.youAreDebtor')}
+                          </span>
+                        )}
+                        {debt.dueDate && (
+                          <span className="text-xs text-muted-foreground">
+                            {t('debts.dueDate')}: {format(new Date(debt.dueDate), 'dd/MM/yyyy')}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <CurrencyAmount
+                        amount={debt.originalAmount}
+                        currency={debt.originalCurrency}
+                        className="font-semibold text-foreground block"
+                      />
+                      <span className="text-xs text-muted-foreground">{debt.originalCurrency}</span>
+                    </div>
                   </div>
-                </div>
-                <CurrencyAmount
-                  amount={debt.originalAmount}
-                  currency={debt.originalCurrency}
-                  className="font-semibold text-foreground shrink-0"
-                />
-              </CardContent>
-            </Card>
-          ))}
+
+                  {/* Mini progress bar for active/partially paid debts */}
+                  {(debt.status === 'ACTIVA' || debt.status === 'PARCIALMENTE_PAGADA') && (
+                    <div className="mt-2 space-y-0.5">
+                      <Progress
+                        value={0}
+                        className="h-1 opacity-30"
+                      />
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )
+          })}
         </div>
       )}
 

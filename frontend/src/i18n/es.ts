@@ -154,13 +154,21 @@ const es = {
     recurring: {
       enabled: 'Recurrente',
       frequency: 'Frecuencia',
-      interval: 'Intervalo',
+      interval: 'Intervalo (cada cuantos periodos)',
       startDate: 'Fecha de inicio',
       endDate: 'Fecha de fin',
+      totalInstallments: 'Cantidad de cuotas',
       WEEKLY: 'Semanal',
       MONTHLY: 'Mensual',
       YEARLY: 'Anual',
     },
+    installments: 'Cuotas',
+    noInstallments: 'Sin cuotas generadas',
+    installmentN: 'Cuota {{n}}',
+    paidAmount: 'Pagado',
+    youAreCreditor: 'Sos el acreedor',
+    youAreDebtor: 'Sos el deudor',
+    role: 'Tu rol',
   },
 
   contacts: {
@@ -313,6 +321,8 @@ const es = {
 
   errors: {
     generic: 'Algo salio mal. Intenta de nuevo.',
+    selectContact: 'Selecciona un contacto',
+    sameParty: 'El acreedor y el deudor no pueden ser la misma persona',
     notFound: 'No se encontro lo que buscabas',
     unauthorized: 'No tenes permiso para esto',
     networkError: 'Error de red. Verifica tu conexion.',
