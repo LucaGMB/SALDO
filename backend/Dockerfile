@@ -1,5 +1,6 @@
 # ---- Build stage ----
-FROM maven:3.9.9-eclipse-temurin-17-alpine AS build
+# eclipse-temurin Ubuntu images have multi-arch support (amd64 + arm64)
+FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /build
 
 # Resolve dependencies first for layer caching
@@ -11,11 +12,11 @@ COPY src ./src
 RUN mvn package -q -DskipTests
 
 # ---- Runtime stage ----
-FROM eclipse-temurin:17-jre-alpine AS runtime
+FROM eclipse-temurin:17-jre-jammy AS runtime
 WORKDIR /app
 
 # Non-root user
-RUN addgroup -S saldo && adduser -S saldo -G saldo
+RUN groupadd -r saldo && useradd -r -g saldo saldo
 
 # Copy the fat jar from the build stage
 COPY --from=build /build/target/*.jar app.jar
