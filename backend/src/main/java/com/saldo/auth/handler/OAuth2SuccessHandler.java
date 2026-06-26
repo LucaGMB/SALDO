@@ -3,9 +3,9 @@ package com.saldo.auth.handler;
 import com.saldo.auth.service.AuthService;
 import com.saldo.auth.service.JwtService;
 import com.saldo.user.model.User;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.ResponseCookie;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
@@ -38,18 +38,19 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
         String accessToken  = jwtService.generate(user);
         String refreshToken = authService.createRefreshToken(user);
 
-        Cookie cookie = buildRefreshTokenCookie(refreshToken);
-        response.addCookie(cookie);
+        ResponseCookie cookie = buildRefreshTokenCookie(refreshToken);
+        response.addHeader("Set-Cookie", cookie.toString());
 
         response.sendRedirect(frontendUrl + "/auth/callback?token=" + accessToken);
     }
 
-    private Cookie buildRefreshTokenCookie(String token) {
-        Cookie cookie = new Cookie("refresh_token", token);
-        cookie.setHttpOnly(true);
-        cookie.setSecure(true);
-        cookie.setPath("/api/auth");
-        cookie.setMaxAge(refreshTokenExpirationDays * 24 * 60 * 60);
-        return cookie;
+    private ResponseCookie buildRefreshTokenCookie(String token) {
+        return ResponseCookie.from("refresh_token", token)
+                .httpOnly(true)
+                .secure(true)
+                .path("/api/auth")
+                .maxAge((long) refreshTokenExpirationDays * 24 * 60 * 60)
+                .sameSite("Lax")
+                .build();
     }
 }

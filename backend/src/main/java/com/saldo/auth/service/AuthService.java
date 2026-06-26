@@ -6,6 +6,7 @@ import com.saldo.common.exception.UnauthorizedException;
 import com.saldo.user.model.User;
 import com.saldo.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,7 @@ import java.util.HexFormat;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class AuthService {
 
     private final UserRepository userRepository;
@@ -93,6 +95,12 @@ public class AuthService {
 
         RefreshToken stored = refreshTokenRepository.findByTokenHashAndRevokedFalse(hash)
                 .orElseThrow(() -> new UnauthorizedException("Invalid refresh token"));
+
+        if (stored.getExpiresAt().isBefore(LocalDateTime.now())) {
+            stored.setRevoked(true);
+            refreshTokenRepository.save(stored);
+            throw new UnauthorizedException("Refresh token expired");
+        }
 
         return jwtService.generate(stored.getUser());
     }

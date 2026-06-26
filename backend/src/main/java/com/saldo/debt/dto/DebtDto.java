@@ -1,0 +1,34 @@
+package com.saldo.debt.dto;
+
+import com.saldo.debt.model.DebtStatus;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+public record DebtDto(
+        UUID id,
+        UUID creatorId,
+        UUID creditorUserId,
+        UUID creditorContactId,
+        UUID debtorUserId,
+        UUID debtorContactId,
+        String description,
+        BigDecimal originalAmount,
+        String originalCurrency,
+        String settlementCurrency,
+        BigDecimal estimatedExchangeRate,
+        BigDecimal manualExchangeRate,
+        LocalDate dueDate,
+        DebtStatus status,
+        InterestConfigDto interestConfig,
+        RecurringConfigDto recurringConfig,
+        Integer installmentNumber,
+        UUID parentDebtId,
+        boolean archived,
+        BigDecimal balance,
+        BigDecimal accruedInterest,
+        LocalDateTime createdAt,
+        LocalDateTime updatedAt
+) {}
