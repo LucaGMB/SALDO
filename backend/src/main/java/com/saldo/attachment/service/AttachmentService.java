@@ -97,6 +97,7 @@ public class AttachmentService {
         return new PresignedUrlResponse(attachment.getId(), uploadUrl, key);
     }
 
+    @Transactional(readOnly = true)
     public String getDownloadUrl(UUID attachmentId) {
         assertMinioAvailable();
         User user = securityUtils.getCurrentUser();
