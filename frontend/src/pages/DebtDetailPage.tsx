@@ -1,0 +1,588 @@
+import { useState } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { ArrowLeft, Archive, Trash2, Plus, Mail } from 'lucide-react'
+import { getDebt, archiveDebt, deleteDebt } from '@/api/debts'
+import { listPayments, recordPayment } from '@/api/payments'
+import { getAuditLog } from '@/api/audit'
+import { createInvitation } from '@/api/invitations'
+import { getContact } from '@/api/contacts'
+import { useAuthStore } from '@/store/authStore'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog'
+import {
+  Form,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormControl,
+  FormMessage,
+} from '@/components/ui/form'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { DebtStatusBadge } from '@/components/DebtStatusBadge'
+import { CurrencyAmount } from '@/components/CurrencyAmount'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { ListSkeleton, CardSkeleton } from '@/components/LoadingSkeleton'
+import { EmptyState } from '@/components/EmptyState'
+import { format } from 'date-fns'
+
+const CURRENCIES = ['ARS', 'USD', 'EUR', 'BRL', 'UYU', 'USDT'] as const
+
+const paymentSchema = z.object({
+  amount: z.number().positive(),
+  currency: z.string().min(1),
+  paidAt: z.string().min(1),
+  description: z.string().optional(),
+  exchangeRate: z.number().optional(),
+})
+
+type PaymentFormValues = z.infer<typeof paymentSchema>
+
+const inviteSchema = z.object({
+  email: z.string().email(),
+})
+
+type InviteFormValues = z.infer<typeof inviteSchema>
+
+function ParticipantName({
+  userId,
+  contactId,
+  fallback,
+}: {
+  userId: string | null
+  contactId: string | null
+  fallback: string
+}) {
+  const { user } = useAuthStore()
+
+  const { data: contact } = useQuery({
+    queryKey: ['contacts', contactId],
+    queryFn: () => getContact(contactId!),
+    enabled: !!contactId,
+  })
+
+  if (userId && userId === user?.id) return <span>{user.displayName || user.email}</span>
+  if (contact) return <span>{contact.firstName} {contact.lastName}</span>
+  return <span className="text-muted-foreground">{fallback}</span>
+}
+
+export default function DebtDetailPage() {
+  const { t } = useTranslation()
+  const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [archiveOpen, setArchiveOpen] = useState(false)
+  const [paymentOpen, setPaymentOpen] = useState(false)
+  const [inviteOpen, setInviteOpen] = useState(false)
+
+  const { data: debt, isLoading } = useQuery({
+    queryKey: ['debts', id],
+    queryFn: () => getDebt(id!),
+    enabled: !!id,
+  })
+
+  const { data: payments, isLoading: loadingPayments } = useQuery({
+    queryKey: ['payments', id],
+    queryFn: () => listPayments(id!),
+    enabled: !!id,
+  })
+
+  const { data: auditLog, isLoading: loadingAudit } = useQuery({
+    queryKey: ['audit', id],
+    queryFn: () => getAuditLog('DEBT', id!),
+    enabled: !!id,
+  })
+
+  const { mutate: doDelete, isPending: deleting } = useMutation({
+    mutationFn: () => deleteDebt(id!),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['debts'] })
+      navigate('/app/debts', { replace: true })
+    },
+  })
+
+  const { mutate: doArchive, isPending: archiving } = useMutation({
+    mutationFn: () => archiveDebt(id!),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['debts'] })
+      void queryClient.invalidateQueries({ queryKey: ['debts', id] })
+      setArchiveOpen(false)
+    },
+  })
+
+  // Payment form
+  const paymentForm = useForm<PaymentFormValues>({
+    resolver: zodResolver(paymentSchema),
+    defaultValues: {
+      currency: debt?.originalCurrency ?? 'ARS',
+      paidAt: new Date().toISOString().split('T')[0],
+    },
+  })
+
+  const { mutate: doPayment, isPending: recordingPayment } = useMutation({
+    mutationFn: (values: PaymentFormValues) =>
+      recordPayment(id!, {
+        amount: values.amount,
+        currency: values.currency,
+        paidAt: values.paidAt,
+        description: values.description ?? null,
+        exchangeRate: values.exchangeRate ?? null,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['payments', id] })
+      void queryClient.invalidateQueries({ queryKey: ['debts', id] })
+      paymentForm.reset()
+      setPaymentOpen(false)
+    },
+  })
+
+  // Invite form
+  const inviteForm = useForm<InviteFormValues>({
+    resolver: zodResolver(inviteSchema),
+    defaultValues: { email: '' },
+  })
+
+  const { mutate: doInvite, isPending: inviting } = useMutation({
+    mutationFn: (values: InviteFormValues) =>
+      createInvitation({ debtId: id!, invitedEmail: values.email }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['invitations'] })
+      inviteForm.reset()
+      setInviteOpen(false)
+    },
+  })
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        <CardSkeleton />
+        <CardSkeleton />
+      </div>
+    )
+  }
+
+  if (!debt) {
+    return (
+      <EmptyState
+        title={t('errors.notFound')}
+        action={{ label: t('common.back'), onClick: () => navigate('/app/debts') }}
+      />
+    )
+  }
+
+  const hasUnlinkedParticipant =
+    (debt.creditorContactId && !debt.creditorUserId) ||
+    (debt.debtorContactId && !debt.debtorUserId)
+
+  return (
+    <div className="space-y-4">
+      {/* Header */}
+      <div className="flex items-center gap-3">
+        <Button variant="ghost" size="icon" onClick={() => navigate('/app/debts')}>
+          <ArrowLeft className="h-4 w-4" />
+        </Button>
+        <div className="flex-1 min-w-0">
+          <h1 className="text-xl font-bold text-foreground truncate">{debt.description}</h1>
+          <DebtStatusBadge status={debt.status} className="mt-1" />
+        </div>
+        <div className="flex gap-2 shrink-0">
+          {hasUnlinkedParticipant && (
+            <Button variant="outline" size="sm" onClick={() => setInviteOpen(true)}>
+              <Mail className="h-4 w-4" />
+              {t('invitations.newInvitation')}
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setArchiveOpen(true)}
+            disabled={debt.archived}
+          >
+            <Archive className="h-4 w-4" />
+            {t('debts.archiveDebt')}
+          </Button>
+          <Button variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
+            <Trash2 className="h-4 w-4" />
+            {t('debts.deleteDebt')}
+          </Button>
+        </div>
+      </div>
+
+      <Tabs defaultValue="overview">
+        <TabsList>
+          <TabsTrigger value="overview">{t('common.details')}</TabsTrigger>
+          <TabsTrigger value="payments">{t('payments.title')}</TabsTrigger>
+          <TabsTrigger value="audit">{t('common.history')}</TabsTrigger>
+        </TabsList>
+
+        {/* Overview */}
+        <TabsContent value="overview" className="space-y-4 mt-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Amounts */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm text-muted-foreground">{t('debts.originalAmount')}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">{t('debts.originalAmount')}</span>
+                  <CurrencyAmount
+                    amount={debt.originalAmount}
+                    currency={debt.originalCurrency}
+                    className="font-semibold"
+                  />
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">{t('debts.balance')}</span>
+                  <CurrencyAmount
+                    amount={debt.balance}
+                    currency={debt.settlementCurrency}
+                    className="font-semibold"
+                  />
+                </div>
+                {debt.accruedInterest > 0 && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">{t('debts.interest.rate')}</span>
+                    <CurrencyAmount
+                      amount={debt.accruedInterest}
+                      currency={debt.settlementCurrency}
+                      className="font-semibold text-yellow-600"
+                    />
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Participants */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm text-muted-foreground">{t('common.details')}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">{t('debts.creditor')}</span>
+                  <ParticipantName
+                    userId={debt.creditorUserId}
+                    contactId={debt.creditorContactId}
+                    fallback={t('debts.noCreditor')}
+                  />
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">{t('debts.debtor')}</span>
+                  <ParticipantName
+                    userId={debt.debtorUserId}
+                    contactId={debt.debtorContactId}
+                    fallback={t('debts.noDebtor')}
+                  />
+                </div>
+                {debt.dueDate && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">{t('debts.dueDate')}</span>
+                    <span className="text-sm font-medium">
+                      {format(new Date(debt.dueDate), 'dd/MM/yyyy')}
+                    </span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">{t('common.currency')}</span>
+                  <span className="text-sm font-medium">
+                    {debt.originalCurrency} → {debt.settlementCurrency}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        {/* Payments */}
+        <TabsContent value="payments" className="mt-4">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold">{t('payments.title')}</h2>
+            <Button size="sm" onClick={() => setPaymentOpen(true)}>
+              <Plus className="h-4 w-4" />
+              {t('payments.newPayment')}
+            </Button>
+          </div>
+
+          {loadingPayments ? (
+            <ListSkeleton rows={4} />
+          ) : (payments?.content.length ?? 0) === 0 ? (
+            <EmptyState
+              title={t('payments.noPayments')}
+              action={{ label: t('payments.newPayment'), onClick: () => setPaymentOpen(true) }}
+            />
+          ) : (
+            <div className="space-y-2">
+              {payments?.content.map((payment) => (
+                <Card key={payment.id}>
+                  <CardContent className="flex items-center justify-between py-3 px-4">
+                    <div>
+                      <p className="text-sm font-medium">
+                        {payment.description ?? t('payments.titleSingular')}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {format(new Date(payment.paidAt), 'dd/MM/yyyy')}
+                      </p>
+                    </div>
+                    <CurrencyAmount
+                      amount={payment.amount}
+                      currency={payment.currency}
+                      className="font-semibold text-green-600"
+                    />
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* Audit */}
+        <TabsContent value="audit" className="mt-4">
+          <h2 className="text-lg font-semibold mb-4">{t('common.history')}</h2>
+          {loadingAudit ? (
+            <ListSkeleton rows={6} />
+          ) : (auditLog?.content.length ?? 0) === 0 ? (
+            <EmptyState title={t('common.noData')} />
+          ) : (
+            <div className="space-y-2">
+              {auditLog?.content.map((log) => (
+                <Card key={log.id}>
+                  <CardContent className="py-3 px-4">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-muted-foreground">
+                        {log.action}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {format(new Date(log.createdAt), 'dd/MM/yyyy HH:mm')}
+                      </span>
+                    </div>
+                    {log.fieldName && (
+                      <p className="text-sm text-foreground">
+                        <span className="font-medium">{log.fieldName}:</span>{' '}
+                        <span className="text-muted-foreground line-through">{log.oldValue}</span>{' '}
+                        → <span>{log.newValue}</span>
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
+
+      {/* Confirm Delete */}
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={t('debts.confirmDelete')}
+        description={t('debts.confirmDeleteMessage')}
+        confirmLabel={t('common.delete')}
+        onConfirm={() => doDelete()}
+        destructive
+        loading={deleting}
+      />
+
+      {/* Confirm Archive */}
+      <ConfirmDialog
+        open={archiveOpen}
+        onOpenChange={setArchiveOpen}
+        title={t('debts.confirmArchive')}
+        description={t('debts.confirmArchiveMessage')}
+        confirmLabel={t('debts.archiveDebt')}
+        onConfirm={() => doArchive()}
+        loading={archiving}
+      />
+
+      {/* Add Payment Dialog */}
+      <Dialog open={paymentOpen} onOpenChange={setPaymentOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('payments.newPayment')}</DialogTitle>
+          </DialogHeader>
+          <Form {...paymentForm}>
+            <form
+              onSubmit={paymentForm.handleSubmit((v) => doPayment(v))}
+              className="space-y-4"
+            >
+              <div className="grid grid-cols-2 gap-3">
+                <FormField
+                  control={paymentForm.control}
+                  name="amount"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('payments.amount')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          placeholder="0.00"
+                          value={Number.isNaN(field.value) ? '' : field.value}
+                          onChange={(e) => field.onChange(e.target.valueAsNumber)}
+                          onBlur={field.onBlur}
+                          name={field.name}
+                          ref={field.ref}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={paymentForm.control}
+                  name="currency"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('common.currency')}</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {CURRENCIES.map((c) => (
+                            <SelectItem key={c} value={c}>
+                              {c}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <FormField
+                control={paymentForm.control}
+                name="paidAt"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('payments.paidAt')}</FormLabel>
+                    <FormControl>
+                      <Input type="date" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={paymentForm.control}
+                name="description"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      {t('common.description')} ({t('common.optional')})
+                    </FormLabel>
+                    <FormControl>
+                      <Input {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={paymentForm.control}
+                name="exchangeRate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      {t('payments.exchangeRate')} ({t('common.optional')})
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="0.0001"
+                        placeholder="1.0"
+                        value={Number.isNaN(field.value) ? '' : (field.value ?? '')}
+                        onChange={(e) => field.onChange(e.target.valueAsNumber)}
+                        onBlur={field.onBlur}
+                        name={field.name}
+                        ref={field.ref}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setPaymentOpen(false)}
+                >
+                  {t('common.cancel')}
+                </Button>
+                <Button type="submit" disabled={recordingPayment}>
+                  {recordingPayment ? t('common.saving') : t('payments.confirmRecord')}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Invite Dialog */}
+      <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('invitations.newInvitation')}</DialogTitle>
+          </DialogHeader>
+          <Form {...inviteForm}>
+            <form
+              onSubmit={inviteForm.handleSubmit((v) => doInvite(v))}
+              className="space-y-4"
+            >
+              <FormField
+                control={inviteForm.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('invitations.invitedEmail')}</FormLabel>
+                    <FormControl>
+                      <Input type="email" placeholder="email@example.com" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setInviteOpen(false)}
+                >
+                  {t('common.cancel')}
+                </Button>
+                <Button type="submit" disabled={inviting}>
+                  {inviting ? t('common.saving') : t('invitations.newInvitation')}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

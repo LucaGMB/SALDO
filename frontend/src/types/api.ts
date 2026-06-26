@@ -1,0 +1,144 @@
+export type DebtStatus =
+  | 'BORRADOR'
+  | 'PENDIENTE'
+  | 'PENDIENTE_CONFIRMACION'
+  | 'ACTIVA'
+  | 'PARCIALMENTE_PAGADA'
+  | 'PAGADA'
+  | 'VENCIDA'
+  | 'ARCHIVADA'
+
+export type InvitationStatus =
+  | 'PENDIENTE'
+  | 'ACEPTADA'
+  | 'RECHAZADA'
+  | 'CANCELADA'
+  | 'EXPIRADA'
+
+export type InterestType = 'SIMPLE' | 'COMPOUND'
+export type AccrualFrequency = 'DAILY' | 'MONTHLY' | 'YEARLY'
+export type RecurringFrequency = 'WEEKLY' | 'MONTHLY' | 'YEARLY'
+
+export interface PageResponse<T> {
+  content: T[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+  last: boolean
+}
+
+export interface UserDto {
+  id: string
+  email: string
+  displayName: string
+  avatarUrl: string | null
+  preferredCurrency: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface InterestConfigDto {
+  interestEnabled: boolean
+  rate: number | null
+  interestType: InterestType | null
+  accrualFrequency: AccrualFrequency | null
+  startDate: string | null
+}
+
+export interface RecurringConfigDto {
+  recurringEnabled: boolean
+  frequency: RecurringFrequency | null
+  intervalValue: number | null
+  startDate: string | null
+  endDate: string | null
+}
+
+export interface DebtSummaryDto {
+  id: string
+  creatorId: string
+  creditorUserId: string | null
+  creditorContactId: string | null
+  debtorUserId: string | null
+  debtorContactId: string | null
+  description: string
+  originalAmount: number
+  originalCurrency: string
+  settlementCurrency: string
+  dueDate: string | null
+  status: DebtStatus
+  installmentNumber: number | null
+  parentDebtId: string | null
+  archived: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DebtDto extends DebtSummaryDto {
+  estimatedExchangeRate: number | null
+  manualExchangeRate: number | null
+  interestConfig: InterestConfigDto
+  recurringConfig: RecurringConfigDto
+  balance: number
+  accruedInterest: number
+}
+
+export interface ContactDto {
+  id: string
+  firstName: string
+  lastName: string
+  nickname: string | null
+  email: string | null
+  phone: string | null
+  notes: string | null
+  linkedUserId: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PaymentDto {
+  id: string
+  debtId: string
+  amount: number
+  currency: string
+  exchangeRate: number | null
+  paidAt: string
+  description: string | null
+  recordedById: string
+  createdAt: string
+}
+
+export interface InvitationDto {
+  id: string
+  debtId: string
+  invitedById: string
+  invitedEmail: string
+  acceptedById: string | null
+  token: string
+  status: InvitationStatus
+  expiresAt: string
+  createdAt: string
+  respondedAt: string | null
+}
+
+export interface AuditLogDto {
+  id: string
+  actorId: string
+  entityType: string
+  entityId: string
+  fieldName: string | null
+  oldValue: string | null
+  newValue: string | null
+  action: string
+  createdAt: string
+}
+
+export interface AttachmentDto {
+  id: string
+  debtId: string
+  fileName: string
+  contentType: string
+  size: number
+  uploadedById: string
+  createdAt: string
+}

@@ -1,0 +1,77 @@
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { ProtectedRoute } from '@/components/ProtectedRoute'
+import { AppLayout } from '@/components/layout/AppLayout'
+import { PublicLayout } from '@/components/layout/PublicLayout'
+
+import LandingPage from '@/pages/LandingPage'
+import LoginPage from '@/pages/LoginPage'
+import AuthCallbackPage from '@/pages/AuthCallbackPage'
+import InvitationPreviewPage from '@/pages/InvitationPreviewPage'
+import DashboardPage from '@/pages/DashboardPage'
+import DebtsPage from '@/pages/DebtsPage'
+import DebtDetailPage from '@/pages/DebtDetailPage'
+import ContactsPage from '@/pages/ContactsPage'
+import InvitationsPage from '@/pages/InvitationsPage'
+import SettingsPage from '@/pages/settings/SettingsPage'
+import ProfilePage from '@/pages/settings/ProfilePage'
+import LanguagePage from '@/pages/settings/LanguagePage'
+import ThemePage from '@/pages/settings/ThemePage'
+import CurrencyPage from '@/pages/settings/CurrencyPage'
+
+function NotFoundPage() {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 text-center p-8">
+      <h1 className="text-4xl font-bold text-foreground">404</h1>
+      <p className="text-muted-foreground">Pagina no encontrada</p>
+      <a
+        href="/"
+        className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+      >
+        Volver al inicio
+      </a>
+    </div>
+  )
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <BrowserRouter>
+        <Routes>
+          {/* Public routes with layout */}
+          <Route element={<PublicLayout />}>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/invitations/preview/:token" element={<InvitationPreviewPage />} />
+          </Route>
+
+          {/* Auth callback — no layout */}
+          <Route path="/auth/callback" element={<AuthCallbackPage />} />
+
+          {/* Protected app routes */}
+          <Route element={<ProtectedRoute />}>
+            <Route path="/app" element={<AppLayout />}>
+              <Route index element={<Navigate to="/app/dashboard" replace />} />
+              <Route path="dashboard" element={<DashboardPage />} />
+              <Route path="debts" element={<DebtsPage />} />
+              <Route path="debts/:id" element={<DebtDetailPage />} />
+              <Route path="contacts" element={<ContactsPage />} />
+              <Route path="invitations" element={<InvitationsPage />} />
+              <Route path="settings" element={<SettingsPage />}>
+                <Route index element={<Navigate to="/app/settings/profile" replace />} />
+                <Route path="profile" element={<ProfilePage />} />
+                <Route path="language" element={<LanguagePage />} />
+                <Route path="theme" element={<ThemePage />} />
+                <Route path="currency" element={<CurrencyPage />} />
+              </Route>
+            </Route>
+          </Route>
+
+          {/* 404 */}
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </BrowserRouter>
+    </ErrorBoundary>
+  )
+}
