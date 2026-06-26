@@ -5,16 +5,21 @@ import { useTranslation } from 'react-i18next'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { ArrowLeft, Archive, Trash2, Plus, Mail } from 'lucide-react'
-import { getDebt, archiveDebt, deleteDebt } from '@/api/debts'
+import {
+  ArrowLeft, Archive, Trash2, Plus, Mail, TrendingUp, Users, Repeat,
+} from 'lucide-react'
+import { getDebt, archiveDebt, deleteDebt, listDebts } from '@/api/debts'
 import { listPayments, recordPayment } from '@/api/payments'
 import { getAuditLog } from '@/api/audit'
 import { createInvitation } from '@/api/invitations'
 import { getContact } from '@/api/contacts'
 import { useAuthStore } from '@/store/authStore'
+import { toast } from '@/hooks/useToast'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { Progress } from '@/components/ui/progress'
+import { Badge } from '@/components/ui/badge'
 import {
   Dialog,
   DialogContent,
@@ -48,7 +53,7 @@ import { format } from 'date-fns'
 const CURRENCIES = ['ARS', 'USD', 'EUR', 'BRL', 'UYU', 'USDT'] as const
 
 const paymentSchema = z.object({
-  amount: z.number().positive(),
+  amount: z.number({ invalid_type_error: 'Ingresa un monto' }).positive(),
   currency: z.string().min(1),
   paidAt: z.string().min(1),
   description: z.string().optional(),
@@ -80,8 +85,8 @@ function ParticipantName({
     enabled: !!contactId,
   })
 
-  if (userId && userId === user?.id) return <span>{user.displayName || user.email}</span>
-  if (contact) return <span>{contact.firstName} {contact.lastName}</span>
+  if (userId && userId === user?.id) return <span className="font-medium">{user.displayName || user.email}</span>
+  if (contact) return <span className="font-medium">{contact.firstName} {contact.lastName}</span>
   return <span className="text-muted-foreground">{fallback}</span>
 }
 
@@ -90,6 +95,7 @@ export default function DebtDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { user } = useAuthStore()
 
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [archiveOpen, setArchiveOpen] = useState(false)
@@ -114,24 +120,38 @@ export default function DebtDetailPage() {
     enabled: !!id,
   })
 
+  const { data: installments, isLoading: loadingInstallments } = useQuery({
+    queryKey: ['debts', 'installments-of', id],
+    queryFn: async () => {
+      const response = await listDebts({ size: 200 })
+      return response.content
+        .filter((d) => d.parentDebtId === id)
+        .sort((a, b) => (a.installmentNumber ?? 0) - (b.installmentNumber ?? 0))
+    },
+    enabled: !!id && !!debt?.recurringConfig?.recurringEnabled,
+  })
+
   const { mutate: doDelete, isPending: deleting } = useMutation({
     mutationFn: () => deleteDebt(id!),
     onSuccess: () => {
+      toast({ title: t('debts.deleteSuccess') })
       void queryClient.invalidateQueries({ queryKey: ['debts'] })
       navigate('/app/debts', { replace: true })
     },
+    onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
   })
 
   const { mutate: doArchive, isPending: archiving } = useMutation({
     mutationFn: () => archiveDebt(id!),
     onSuccess: () => {
+      toast({ title: t('debts.archiveSuccess') })
       void queryClient.invalidateQueries({ queryKey: ['debts'] })
       void queryClient.invalidateQueries({ queryKey: ['debts', id] })
       setArchiveOpen(false)
     },
+    onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
   })
 
-  // Payment form
   const paymentForm = useForm<PaymentFormValues>({
     resolver: zodResolver(paymentSchema),
     defaultValues: {
@@ -150,14 +170,18 @@ export default function DebtDetailPage() {
         exchangeRate: values.exchangeRate ?? null,
       }),
     onSuccess: () => {
+      toast({ title: t('payments.createSuccess') })
       void queryClient.invalidateQueries({ queryKey: ['payments', id] })
       void queryClient.invalidateQueries({ queryKey: ['debts', id] })
-      paymentForm.reset()
+      paymentForm.reset({
+        currency: debt?.originalCurrency ?? 'ARS',
+        paidAt: new Date().toISOString().split('T')[0],
+      })
       setPaymentOpen(false)
     },
+    onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
   })
 
-  // Invite form
   const inviteForm = useForm<InviteFormValues>({
     resolver: zodResolver(inviteSchema),
     defaultValues: { email: '' },
@@ -167,10 +191,12 @@ export default function DebtDetailPage() {
     mutationFn: (values: InviteFormValues) =>
       createInvitation({ debtId: id!, invitedEmail: values.email }),
     onSuccess: () => {
+      toast({ title: t('invitations.createSuccess') })
       void queryClient.invalidateQueries({ queryKey: ['invitations'] })
       inviteForm.reset()
       setInviteOpen(false)
     },
+    onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
   })
 
   if (isLoading) {
@@ -191,58 +217,128 @@ export default function DebtDetailPage() {
     )
   }
 
-  const hasUnlinkedParticipant =
-    (debt.creditorContactId && !debt.creditorUserId) ||
-    (debt.debtorContactId && !debt.debtorUserId)
+  const isCreditor = debt.creditorUserId === user?.id
+  const isDebtor = debt.debtorUserId === user?.id
+  const isRecurring = debt.recurringConfig?.recurringEnabled
+  const isParentDebt = isRecurring && !debt.parentDebtId
+
+  const paid = debt.originalAmount - debt.balance
+  const paidPct = debt.originalAmount > 0 ? Math.min(100, (paid / debt.originalAmount) * 100) : 0
+
+  const totalInstallmentsCount = installments?.length ?? 0
 
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={() => navigate('/app/debts')}>
+      <div className="flex items-start gap-3">
+        <Button variant="ghost" size="icon" onClick={() => navigate('/app/debts')} className="shrink-0 mt-0.5">
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div className="flex-1 min-w-0">
-          <h1 className="text-xl font-bold text-foreground truncate">{debt.description}</h1>
-          <DebtStatusBadge status={debt.status} className="mt-1" />
-        </div>
-        <div className="flex gap-2 shrink-0">
-          {hasUnlinkedParticipant && (
-            <Button variant="outline" size="sm" onClick={() => setInviteOpen(true)}>
-              <Mail className="h-4 w-4" />
-              {t('invitations.newInvitation')}
-            </Button>
-          )}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setArchiveOpen(true)}
-            disabled={debt.archived}
-          >
-            <Archive className="h-4 w-4" />
-            {t('debts.archiveDebt')}
-          </Button>
-          <Button variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
-            <Trash2 className="h-4 w-4" />
-            {t('debts.deleteDebt')}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 mb-1">
+            <h1 className="text-xl font-bold text-foreground truncate">{debt.description}</h1>
+            {debt.installmentNumber && (
+              <Badge variant="secondary">
+                {t('debts.installmentN', { n: debt.installmentNumber })}
+              </Badge>
+            )}
+            {isParentDebt && (
+              <Badge variant="outline" className="gap-1">
+                <Repeat className="h-3 w-3" />
+                {t('debts.recurringConfig')}
+              </Badge>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <DebtStatusBadge status={debt.status} />
+            {isCreditor && (
+              <Badge variant="outline" className="text-green-600 border-green-200 bg-green-50 dark:bg-green-950 dark:border-green-800">
+                {t('debts.youAreCreditor')}
+              </Badge>
+            )}
+            {isDebtor && (
+              <Badge variant="outline" className="text-red-600 border-red-200 bg-red-50 dark:bg-red-950 dark:border-red-800">
+                {t('debts.youAreDebtor')}
+              </Badge>
+            )}
+          </div>
         </div>
       </div>
 
+      {/* Action buttons */}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" onClick={() => setPaymentOpen(true)} disabled={debt.status === 'PAGADA' || debt.archived}>
+          <Plus className="h-4 w-4" />
+          {t('payments.newPayment')}
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => setInviteOpen(true)}>
+          <Mail className="h-4 w-4" />
+          {t('invitations.newInvitation')}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setArchiveOpen(true)}
+          disabled={debt.archived}
+        >
+          <Archive className="h-4 w-4" />
+          {t('debts.archiveDebt')}
+        </Button>
+        <Button variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
+          <Trash2 className="h-4 w-4" />
+          {t('debts.deleteDebt')}
+        </Button>
+      </div>
+
+      {/* Payment progress */}
+      {debt.originalAmount > 0 && (
+        <div className="space-y-1">
+          <div className="flex justify-between text-xs text-muted-foreground">
+            <span>{t('debts.paidAmount')}</span>
+            <span>
+              <CurrencyAmount amount={paid} currency={debt.settlementCurrency} />
+              {' / '}
+              <CurrencyAmount amount={debt.originalAmount} currency={debt.originalCurrency} />
+            </span>
+          </div>
+          <Progress value={paidPct} className="h-2" />
+        </div>
+      )}
+
       <Tabs defaultValue="overview">
-        <TabsList>
+        <TabsList className="flex-wrap h-auto gap-1">
           <TabsTrigger value="overview">{t('common.details')}</TabsTrigger>
-          <TabsTrigger value="payments">{t('payments.title')}</TabsTrigger>
+          <TabsTrigger value="payments">
+            {t('payments.title')}
+            {(payments?.content.length ?? 0) > 0 && (
+              <Badge variant="secondary" className="ml-1.5 h-4 text-xs px-1">
+                {payments?.content.length}
+              </Badge>
+            )}
+          </TabsTrigger>
+          {isParentDebt && (
+            <TabsTrigger value="installments">
+              {t('debts.installments')}
+              {totalInstallmentsCount > 0 && (
+                <Badge variant="secondary" className="ml-1.5 h-4 text-xs px-1">
+                  {totalInstallmentsCount}
+                </Badge>
+              )}
+            </TabsTrigger>
+          )}
           <TabsTrigger value="audit">{t('common.history')}</TabsTrigger>
         </TabsList>
 
         {/* Overview */}
         <TabsContent value="overview" className="space-y-4 mt-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Amounts */}
+            {/* Amounts card */}
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-muted-foreground">{t('debts.originalAmount')}</CardTitle>
+                <CardTitle className="text-sm font-medium flex items-center gap-1.5 text-muted-foreground">
+                  <TrendingUp className="h-4 w-4" />
+                  {t('debts.originalAmount')}
+                </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -254,16 +350,24 @@ export default function DebtDetailPage() {
                   />
                 </div>
                 <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">{t('debts.paidAmount')}</span>
+                  <CurrencyAmount
+                    amount={paid}
+                    currency={debt.settlementCurrency}
+                    className="font-semibold text-green-600"
+                  />
+                </div>
+                <div className="flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">{t('debts.balance')}</span>
                   <CurrencyAmount
                     amount={debt.balance}
                     currency={debt.settlementCurrency}
-                    className="font-semibold"
+                    className="font-semibold text-primary"
                   />
                 </div>
                 {debt.accruedInterest > 0 && (
                   <div className="flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">{t('debts.interest.rate')}</span>
+                    <span className="text-sm text-muted-foreground">{t('debts.interestConfig')}</span>
                     <CurrencyAmount
                       amount={debt.accruedInterest}
                       currency={debt.settlementCurrency}
@@ -274,10 +378,13 @@ export default function DebtDetailPage() {
               </CardContent>
             </Card>
 
-            {/* Participants */}
+            {/* Participants card */}
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-muted-foreground">{t('common.details')}</CardTitle>
+                <CardTitle className="text-sm font-medium flex items-center gap-1.5 text-muted-foreground">
+                  <Users className="h-4 w-4" />
+                  {t('common.details')}
+                </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -307,19 +414,107 @@ export default function DebtDetailPage() {
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">{t('common.currency')}</span>
                   <span className="text-sm font-medium">
-                    {debt.originalCurrency} → {debt.settlementCurrency}
+                    {debt.originalCurrency}
+                    {debt.settlementCurrency !== debt.originalCurrency
+                      ? ` → ${debt.settlementCurrency}`
+                      : ''}
                   </span>
                 </div>
               </CardContent>
             </Card>
           </div>
+
+          {/* Interest info */}
+          {debt.interestConfig?.interestEnabled && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
+                  {t('debts.interestConfig')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+                <div>
+                  <p className="text-xs text-muted-foreground">{t('debts.interest.rate')}</p>
+                  <p className="font-medium">{debt.interestConfig.rate}%</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">{t('debts.interest.type')}</p>
+                  <p className="font-medium">
+                    {debt.interestConfig.interestType
+                      ? t(`debts.interest.${debt.interestConfig.interestType}`)
+                      : '-'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">{t('debts.interest.frequency')}</p>
+                  <p className="font-medium">
+                    {debt.interestConfig.accrualFrequency
+                      ? t(`debts.interest.${debt.interestConfig.accrualFrequency}`)
+                      : '-'}
+                  </p>
+                </div>
+                {debt.interestConfig.startDate && (
+                  <div>
+                    <p className="text-xs text-muted-foreground">{t('debts.interest.startDate')}</p>
+                    <p className="font-medium">
+                      {format(new Date(debt.interestConfig.startDate), 'dd/MM/yyyy')}
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Recurring info */}
+          {isRecurring && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-1.5">
+                  <Repeat className="h-4 w-4" />
+                  {t('debts.recurringConfig')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+                <div>
+                  <p className="text-xs text-muted-foreground">{t('debts.recurring.frequency')}</p>
+                  <p className="font-medium">
+                    {debt.recurringConfig.frequency
+                      ? t(`debts.recurring.${debt.recurringConfig.frequency}`)
+                      : '-'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">{t('debts.recurring.interval')}</p>
+                  <p className="font-medium">{debt.recurringConfig.intervalValue ?? '-'}</p>
+                </div>
+                {debt.recurringConfig.endDate && (
+                  <div>
+                    <p className="text-xs text-muted-foreground">{t('debts.recurring.endDate')}</p>
+                    <p className="font-medium">
+                      {format(new Date(debt.recurringConfig.endDate), 'dd/MM/yyyy')}
+                    </p>
+                  </div>
+                )}
+                {isParentDebt && totalInstallmentsCount > 0 && (
+                  <div>
+                    <p className="text-xs text-muted-foreground">{t('debts.installments')}</p>
+                    <p className="font-medium">{totalInstallmentsCount}</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
 
         {/* Payments */}
         <TabsContent value="payments" className="mt-4">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold">{t('payments.title')}</h2>
-            <Button size="sm" onClick={() => setPaymentOpen(true)}>
+            <Button
+              size="sm"
+              onClick={() => setPaymentOpen(true)}
+              disabled={debt.status === 'PAGADA' || debt.archived}
+            >
               <Plus className="h-4 w-4" />
               {t('payments.newPayment')}
             </Button>
@@ -330,7 +525,11 @@ export default function DebtDetailPage() {
           ) : (payments?.content.length ?? 0) === 0 ? (
             <EmptyState
               title={t('payments.noPayments')}
-              action={{ label: t('payments.newPayment'), onClick: () => setPaymentOpen(true) }}
+              action={
+                debt.status !== 'PAGADA' && !debt.archived
+                  ? { label: t('payments.newPayment'), onClick: () => setPaymentOpen(true) }
+                  : undefined
+              }
             />
           ) : (
             <div className="space-y-2">
@@ -356,6 +555,49 @@ export default function DebtDetailPage() {
             </div>
           )}
         </TabsContent>
+
+        {/* Installments */}
+        {isParentDebt && (
+          <TabsContent value="installments" className="mt-4">
+            <h2 className="text-lg font-semibold mb-4">{t('debts.installments')}</h2>
+            {loadingInstallments ? (
+              <ListSkeleton rows={6} />
+            ) : (installments?.length ?? 0) === 0 ? (
+              <EmptyState title={t('debts.noInstallments')} />
+            ) : (
+              <div className="space-y-2">
+                {installments?.map((inst) => (
+                  <Card
+                    key={inst.id}
+                    className="cursor-pointer hover:bg-muted/50 transition-colors"
+                    onClick={() => navigate(`/app/debts/${inst.id}`)}
+                  >
+                    <CardContent className="flex items-center gap-4 py-3 px-4">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium text-foreground">
+                          {t('debts.installmentN', { n: inst.installmentNumber })}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 mt-1">
+                          <DebtStatusBadge status={inst.status} />
+                          {inst.dueDate && (
+                            <span className="text-xs text-muted-foreground">
+                              {t('debts.dueDate')}: {format(new Date(inst.dueDate), 'dd/MM/yyyy')}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <CurrencyAmount
+                        amount={inst.originalAmount}
+                        currency={inst.originalCurrency}
+                        className="font-semibold shrink-0"
+                      />
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </TabsContent>
+        )}
 
         {/* Audit */}
         <TabsContent value="audit" className="mt-4">
@@ -527,11 +769,7 @@ export default function DebtDetailPage() {
                 )}
               />
               <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setPaymentOpen(false)}
-                >
+                <Button type="button" variant="outline" onClick={() => setPaymentOpen(false)}>
                   {t('common.cancel')}
                 </Button>
                 <Button type="submit" disabled={recordingPayment}>
@@ -568,11 +806,7 @@ export default function DebtDetailPage() {
                 )}
               />
               <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setInviteOpen(false)}
-                >
+                <Button type="button" variant="outline" onClick={() => setInviteOpen(false)}>
                   {t('common.cancel')}
                 </Button>
                 <Button type="submit" disabled={inviting}>

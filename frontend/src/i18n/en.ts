@@ -154,13 +154,21 @@ const en = {
     recurring: {
       enabled: 'Recurring',
       frequency: 'Frequency',
-      interval: 'Interval',
+      interval: 'Interval (every how many periods)',
       startDate: 'Start date',
       endDate: 'End date',
+      totalInstallments: 'Number of installments',
       WEEKLY: 'Weekly',
       MONTHLY: 'Monthly',
       YEARLY: 'Yearly',
     },
+    installments: 'Installments',
+    noInstallments: 'No installments generated',
+    installmentN: 'Installment {{n}}',
+    paidAmount: 'Paid',
+    youAreCreditor: 'You are the creditor',
+    youAreDebtor: 'You are the debtor',
+    role: 'Your role',
   },
 
   contacts: {
@@ -313,6 +321,8 @@ const en = {
 
   errors: {
     generic: 'Something went wrong. Please try again.',
+    selectContact: 'Select a contact',
+    sameParty: 'Creditor and debtor cannot be the same person',
     notFound: 'What you were looking for was not found',
     unauthorized: 'You are not authorized to do this',
     networkError: 'Network error. Check your connection.',
