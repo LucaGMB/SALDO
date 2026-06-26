@@ -40,6 +40,7 @@ const en = {
     today: 'Today',
     yesterday: 'Yesterday',
     unknown: 'Unknown',
+    me: 'Me',
   },
 
   auth: {

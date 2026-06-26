@@ -45,10 +45,12 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
             SELECT d FROM Debt d
             WHERE d.deleted = false
               AND (:status IS NULL OR d.status = :status)
+              AND (:showArchived = true OR d.archived = false)
               AND (d.creditorUser = :user OR d.debtorUser = :user OR d.creator = :user)
             """)
     Page<Debt> findPageForUserFiltered(@Param("user") User user,
                                         @Param("status") DebtStatus status,
+                                        @Param("showArchived") boolean showArchived,
                                         Pageable pageable);
 
     @Query("""

@@ -42,10 +42,10 @@ public class DebtService {
     private final SecurityUtils securityUtils;
 
     @Transactional(readOnly = true)
-    public PageResponse<DebtSummaryDto> listForCurrentUser(DebtStatus status, Pageable pageable) {
+    public PageResponse<DebtSummaryDto> listForCurrentUser(DebtStatus status, boolean showArchived, Pageable pageable) {
         User user = securityUtils.getCurrentUser();
         return PageResponse.from(
-                debtRepository.findPageForUserFiltered(user, status, pageable)
+                debtRepository.findPageForUserFiltered(user, status, showArchived, pageable)
                               .map(this::toSummaryDto)
         );
     }
