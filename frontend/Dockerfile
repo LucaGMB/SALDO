@@ -1,8 +1,9 @@
 # ---- Build stage ----
-FROM node:20-alpine AS build
+# pnpm 11.x requires Node.js >= 22.13
+FROM node:22-alpine AS build
 WORKDIR /app
 
-# Enable pnpm via corepack (matches version from package.json engines field)
+# Enable pnpm via corepack
 RUN corepack enable
 
 # Install dependencies first for layer caching
