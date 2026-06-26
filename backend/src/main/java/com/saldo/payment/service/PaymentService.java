@@ -2,6 +2,7 @@ package com.saldo.payment.service;
 
 import com.saldo.audit.service.AuditService;
 import com.saldo.common.SecurityUtils;
+import com.saldo.common.dto.PageResponse;
 import com.saldo.common.exception.BadRequestException;
 import com.saldo.common.exception.ResourceNotFoundException;
 import com.saldo.currency.Currency;
@@ -14,6 +15,8 @@ import com.saldo.payment.model.Payment;
 import com.saldo.payment.repository.PaymentRepository;
 import com.saldo.user.model.User;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +26,7 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class PaymentService {
 
     private final PaymentRepository paymentRepository;
@@ -38,6 +42,16 @@ public class PaymentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Deuda no encontrada"));
         return paymentRepository.findByDebtOrderByPaidAtAsc(debt)
                 .stream().map(this::toDto).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<PaymentDto> listForDebtPaged(UUID debtId, Pageable pageable) {
+        User user = securityUtils.getCurrentUser();
+        Debt debt = debtRepository.findByIdForUser(debtId, user)
+                .orElseThrow(() -> new ResourceNotFoundException("Deuda no encontrada"));
+        return PageResponse.from(
+                paymentRepository.findByDebt(debt, pageable).map(this::toDto)
+        );
     }
 
     @Transactional

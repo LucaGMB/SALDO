@@ -12,7 +12,14 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(name = "payments")
+@Table(
+    name = "payments",
+    indexes = {
+        @Index(name = "idx_payments_debt_id", columnList = "debt_id"),
+        @Index(name = "idx_payments_debt_paid_at", columnList = "debt_id, paid_at"),
+        @Index(name = "idx_payments_recorded_by", columnList = "recorded_by")
+    }
+)
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor

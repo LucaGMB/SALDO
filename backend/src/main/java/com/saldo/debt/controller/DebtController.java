@@ -1,17 +1,21 @@
 package com.saldo.debt.controller;
 
+import com.saldo.common.dto.PageResponse;
 import com.saldo.debt.dto.CreateDebtRequest;
 import com.saldo.debt.dto.DebtDto;
+import com.saldo.debt.dto.DebtSummaryDto;
 import com.saldo.debt.dto.UpdateDebtRequest;
 import com.saldo.debt.model.DebtStatus;
 import com.saldo.debt.service.DebtService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -22,8 +26,15 @@ public class DebtController {
     private final DebtService debtService;
 
     @GetMapping
-    public ResponseEntity<List<DebtDto>> list(@RequestParam(required = false) DebtStatus status) {
-        return ResponseEntity.ok(debtService.listForCurrentUser(status));
+    public ResponseEntity<PageResponse<DebtSummaryDto>> list(
+            @RequestParam(required = false) DebtStatus status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDir) {
+        Sort sort = sortDir.equalsIgnoreCase("asc") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(page, size, sort);
+        return ResponseEntity.ok(debtService.listForCurrentUser(status, pageable));
     }
 
     @GetMapping("/{id}")

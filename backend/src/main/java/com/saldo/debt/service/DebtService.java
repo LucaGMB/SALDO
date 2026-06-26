@@ -2,6 +2,7 @@ package com.saldo.debt.service;
 
 import com.saldo.audit.service.AuditService;
 import com.saldo.common.SecurityUtils;
+import com.saldo.common.dto.PageResponse;
 import com.saldo.common.exception.BadRequestException;
 import com.saldo.common.exception.ResourceNotFoundException;
 import com.saldo.contact.model.Contact;
@@ -16,6 +17,8 @@ import com.saldo.payment.service.BalanceCalculator;
 import com.saldo.user.model.User;
 import com.saldo.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +29,7 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class DebtService {
 
     private final DebtRepository debtRepository;
@@ -38,12 +42,12 @@ public class DebtService {
     private final SecurityUtils securityUtils;
 
     @Transactional(readOnly = true)
-    public List<DebtDto> listForCurrentUser(DebtStatus status) {
+    public PageResponse<DebtSummaryDto> listForCurrentUser(DebtStatus status, Pageable pageable) {
         User user = securityUtils.getCurrentUser();
-        List<Debt> debts = status != null
-                ? debtRepository.findAllForUserByStatus(user, status)
-                : debtRepository.findAllForUser(user);
-        return debts.stream().map(this::toDto).toList();
+        return PageResponse.from(
+                debtRepository.findPageForUserFiltered(user, status, pageable)
+                              .map(this::toSummaryDto)
+        );
     }
 
     @Transactional(readOnly = true)
@@ -219,11 +223,16 @@ public class DebtService {
         if (debtorUserId != null && debtorContactId != null) {
             throw new BadRequestException("El deudor no puede ser usuario y contacto al mismo tiempo");
         }
+        if (creditorUserId != null && creditorUserId.equals(debtorUserId)) {
+            throw new BadRequestException("El acreedor y el deudor no pueden ser el mismo usuario");
+        }
     }
 
     private void resolveCreditor(Debt.DebtBuilder builder, UUID userId, UUID contactId) {
         if (userId != null) {
-            builder.creditorUser(userRepository.getReferenceById(userId));
+            User u = userRepository.findById(userId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Usuario acreedor no encontrado"));
+            builder.creditorUser(u);
         } else {
             Contact c = contactRepository.findById(contactId)
                     .orElseThrow(() -> new ResourceNotFoundException("Contacto acreedor no encontrado"));
@@ -233,7 +242,9 @@ public class DebtService {
 
     private void resolveDebtor(Debt.DebtBuilder builder, UUID userId, UUID contactId) {
         if (userId != null) {
-            builder.debtorUser(userRepository.getReferenceById(userId));
+            User u = userRepository.findById(userId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Usuario deudor no encontrado"));
+            builder.debtorUser(u);
         } else {
             Contact c = contactRepository.findById(contactId)
                     .orElseThrow(() -> new ResourceNotFoundException("Contacto deudor no encontrado"));
@@ -259,6 +270,28 @@ public class DebtService {
                 .startDate(dto.startDate())
                 .endDate(dto.endDate())
                 .build();
+    }
+
+    public DebtSummaryDto toSummaryDto(Debt debt) {
+        return new DebtSummaryDto(
+                debt.getId(),
+                debt.getCreator().getId(),
+                debt.getCreditorUser() != null ? debt.getCreditorUser().getId() : null,
+                debt.getCreditorContact() != null ? debt.getCreditorContact().getId() : null,
+                debt.getDebtorUser() != null ? debt.getDebtorUser().getId() : null,
+                debt.getDebtorContact() != null ? debt.getDebtorContact().getId() : null,
+                debt.getDescription(),
+                debt.getOriginalAmount(),
+                debt.getOriginalCurrency(),
+                debt.getSettlementCurrency(),
+                debt.getDueDate(),
+                debt.getStatus(),
+                debt.getInstallmentNumber(),
+                debt.getParentDebt() != null ? debt.getParentDebt().getId() : null,
+                debt.isArchived(),
+                debt.getCreatedAt(),
+                debt.getUpdatedAt()
+        );
     }
 
     public DebtDto toDto(Debt debt) {

@@ -1,15 +1,18 @@
 package com.saldo.invitation.controller;
 
+import com.saldo.common.dto.PageResponse;
 import com.saldo.invitation.dto.CreateInvitationRequest;
 import com.saldo.invitation.dto.InvitationDto;
 import com.saldo.invitation.service.InvitationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -20,13 +23,19 @@ public class InvitationController {
     private final InvitationService invitationService;
 
     @GetMapping("/sent")
-    public ResponseEntity<List<InvitationDto>> listSent() {
-        return ResponseEntity.ok(invitationService.listSent());
+    public ResponseEntity<PageResponse<InvitationDto>> listSent(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+        return ResponseEntity.ok(invitationService.listSentPaged(pageable));
     }
 
     @GetMapping("/received")
-    public ResponseEntity<List<InvitationDto>> listReceived() {
-        return ResponseEntity.ok(invitationService.listReceived());
+    public ResponseEntity<PageResponse<InvitationDto>> listReceived(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+        return ResponseEntity.ok(invitationService.listReceivedPaged(pageable));
     }
 
     @PostMapping
@@ -34,7 +43,7 @@ public class InvitationController {
         return ResponseEntity.status(HttpStatus.CREATED).body(invitationService.create(request));
     }
 
-    @GetMapping("/{token}")
+    @GetMapping("/preview/{token}")
     public ResponseEntity<InvitationDto> getByToken(@PathVariable String token) {
         return ResponseEntity.ok(invitationService.getByToken(token));
     }

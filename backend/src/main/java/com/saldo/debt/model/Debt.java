@@ -13,7 +13,19 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(name = "debts")
+@Table(
+    name = "debts",
+    indexes = {
+        @Index(name = "idx_debts_creator_id", columnList = "creator_id"),
+        @Index(name = "idx_debts_creditor_user_id", columnList = "creditor_user_id"),
+        @Index(name = "idx_debts_debtor_user_id", columnList = "debtor_user_id"),
+        @Index(name = "idx_debts_creditor_contact_id", columnList = "creditor_contact_id"),
+        @Index(name = "idx_debts_debtor_contact_id", columnList = "debtor_contact_id"),
+        @Index(name = "idx_debts_status_deleted", columnList = "status, deleted"),
+        @Index(name = "idx_debts_due_date", columnList = "due_date"),
+        @Index(name = "idx_debts_parent_debt_id", columnList = "parent_debt_id")
+    }
+)
 @Getter
 @Setter
 @NoArgsConstructor

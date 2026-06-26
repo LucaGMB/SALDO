@@ -10,7 +10,15 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(name = "invitations")
+@Table(
+    name = "invitations",
+    indexes = {
+        @Index(name = "idx_invitations_token", columnList = "token"),
+        @Index(name = "idx_invitations_debt_id", columnList = "debt_id"),
+        @Index(name = "idx_invitations_invited_by", columnList = "invited_by"),
+        @Index(name = "idx_invitations_invited_email_status", columnList = "invited_email, status")
+    }
+)
 @Getter
 @Setter
 @NoArgsConstructor
