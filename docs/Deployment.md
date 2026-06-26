@@ -6,13 +6,12 @@
 
 - Java 17+
 - Node.js 20+ and pnpm
-- Docker and Docker Compose
+- Docker
 - Google OAuth2 credentials (Client ID + Secret)
 
 ### 1. Start infrastructure
 
 ```bash
-# Minimal docker-compose for local dev (postgres only)
 docker run -d \
   --name saldo-postgres \
   -e POSTGRES_DB=saldo \

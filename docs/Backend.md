@@ -17,8 +17,10 @@
 ## Running locally
 
 ```bash
-# Start PostgreSQL and MinIO via Docker
-docker compose up -d postgres minio
+# Start PostgreSQL
+docker run -d --name saldo-postgres \
+  -e POSTGRES_DB=saldo -e POSTGRES_USER=saldo -e POSTGRES_PASSWORD=saldo \
+  -p 5432:5432 postgres:16-alpine
 
 # Run the application
 ./mvnw spring-boot:run

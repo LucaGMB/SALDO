@@ -74,7 +74,7 @@ saldo/
 
 - Java 17+
 - Node.js 20+ y pnpm
-- Docker y Docker Compose
+- Docker
 - Credenciales de Google OAuth2
 
 ## Desarrollo local
@@ -82,7 +82,9 @@ saldo/
 ### 1. Infraestructura
 
 ```bash
-docker compose up -d
+docker run -d --name saldo-postgres \
+  -e POSTGRES_DB=saldo -e POSTGRES_USER=saldo -e POSTGRES_PASSWORD=saldo \
+  -p 5432:5432 postgres:16-alpine
 ```
 
 ### 2. Backend
