@@ -2,6 +2,7 @@ package com.saldo.common.config;
 
 import com.saldo.auth.filter.JwtAuthFilter;
 import com.saldo.auth.handler.OAuth2SuccessHandler;
+import com.saldo.auth.oauth2.CookieOAuth2AuthorizationRequestRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,6 +25,7 @@ public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
     private final OAuth2SuccessHandler oAuth2SuccessHandler;
+    private final CookieOAuth2AuthorizationRequestRepository cookieAuthorizationRequestRepository;
 
     @Value("${app.frontend-url}")
     private String frontendUrl;
@@ -52,6 +54,8 @@ public class SecurityConfig {
                         .anyRequest().authenticated()
                 )
                 .oauth2Login(oauth2 -> oauth2
+                        .authorizationEndpoint(auth -> auth
+                                .authorizationRequestRepository(cookieAuthorizationRequestRepository))
                         .successHandler(oAuth2SuccessHandler)
                         .failureHandler((req, res, ex) -> {
                             log.error("OAuth2 authentication failed: {}", ex.getMessage(), ex);
