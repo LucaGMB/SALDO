@@ -53,7 +53,7 @@ import { format } from 'date-fns'
 const CURRENCIES = ['ARS', 'USD', 'EUR', 'BRL', 'UYU', 'USDT'] as const
 
 const paymentSchema = z.object({
-  amount: z.number({ invalid_type_error: 'Ingresa un monto' }).positive(),
+  amount: z.number({ message: 'Ingresa un monto' }).positive(),
   currency: z.string().min(1),
   paidAt: z.string().min(1),
   description: z.string().optional(),
