@@ -76,6 +76,8 @@ public class AttachmentService {
         User user = securityUtils.getCurrentUser();
         Payment payment = paymentRepository.findById(paymentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Pago no encontrado"));
+        debtRepository.findByIdForUser(payment.getDebt().getId(), user)
+                .orElseThrow(() -> new ResourceNotFoundException("Pago no encontrado"));
 
         validateFile(contentType, fileSizeBytes);
 
@@ -97,18 +99,28 @@ public class AttachmentService {
 
     public String getDownloadUrl(UUID attachmentId) {
         assertMinioAvailable();
+        User user = securityUtils.getCurrentUser();
         Attachment attachment = attachmentRepository.findById(attachmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Archivo adjunto no encontrado"));
+        verifyAttachmentAccess(attachment, user);
         return minioService.generatePresignedGetUrl(attachment.getFileKey());
     }
 
     @Transactional(readOnly = true)
     public List<AttachmentDto> listForDebt(UUID debtId) {
+        User user = securityUtils.getCurrentUser();
+        debtRepository.findByIdForUser(debtId, user)
+                .orElseThrow(() -> new ResourceNotFoundException("Deuda no encontrada"));
         return attachmentRepository.findByDebtId(debtId).stream().map(this::toDto).toList();
     }
 
     @Transactional(readOnly = true)
     public List<AttachmentDto> listForPayment(UUID paymentId) {
+        User user = securityUtils.getCurrentUser();
+        Payment payment = paymentRepository.findById(paymentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Pago no encontrado"));
+        debtRepository.findByIdForUser(payment.getDebt().getId(), user)
+                .orElseThrow(() -> new ResourceNotFoundException("Pago no encontrado"));
         return attachmentRepository.findByPaymentId(paymentId).stream().map(this::toDto).toList();
     }
 
@@ -117,11 +129,25 @@ public class AttachmentService {
         User user = securityUtils.getCurrentUser();
         Attachment attachment = attachmentRepository.findById(attachmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Archivo adjunto no encontrado"));
+        verifyAttachmentAccess(attachment, user);
         if (minioService != null) {
             minioService.deleteObject(attachment.getFileKey());
         }
         auditService.log(user.getId(), "ATTACHMENT", attachmentId, "status", null, "DELETED", "DELETE");
         attachmentRepository.delete(attachment);
+    }
+
+    private void verifyAttachmentAccess(Attachment attachment, User user) {
+        if (attachment.getDebt() != null) {
+            debtRepository.findByIdForUser(attachment.getDebt().getId(), user)
+                    .orElseThrow(() -> new ResourceNotFoundException("Archivo adjunto no encontrado"));
+        } else if (attachment.getPayment() != null) {
+            Payment attPayment = attachment.getPayment();
+            if (attPayment.getDebt() != null) {
+                debtRepository.findByIdForUser(attPayment.getDebt().getId(), user)
+                        .orElseThrow(() -> new ResourceNotFoundException("Archivo adjunto no encontrado"));
+            }
+        }
     }
 
     private void validateFile(String contentType, long fileSizeBytes) {

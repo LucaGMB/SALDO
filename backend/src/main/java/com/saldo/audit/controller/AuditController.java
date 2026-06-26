@@ -2,7 +2,12 @@ package com.saldo.audit.controller;
 
 import com.saldo.audit.dto.AuditLogDto;
 import com.saldo.audit.service.AuditService;
+import com.saldo.common.SecurityUtils;
 import com.saldo.common.dto.PageResponse;
+import com.saldo.common.exception.ResourceNotFoundException;
+import com.saldo.contact.repository.ContactRepository;
+import com.saldo.debt.repository.DebtRepository;
+import com.saldo.payment.repository.PaymentRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -21,6 +26,10 @@ import java.util.UUID;
 public class AuditController {
 
     private final AuditService auditService;
+    private final SecurityUtils securityUtils;
+    private final DebtRepository debtRepository;
+    private final PaymentRepository paymentRepository;
+    private final ContactRepository contactRepository;
 
     @GetMapping
     public ResponseEntity<PageResponse<AuditLogDto>> getForEntity(
@@ -28,7 +37,26 @@ public class AuditController {
             @RequestParam UUID entityId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
+        var user = securityUtils.getCurrentUser();
+        verifyAccess(entityType.toUpperCase(), entityId, user);
         Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
         return ResponseEntity.ok(auditService.getForEntityPaged(entityType.toUpperCase(), entityId, pageable));
+    }
+
+    private void verifyAccess(String entityType, UUID entityId, com.saldo.user.model.User user) {
+        switch (entityType) {
+            case "DEBT" ->
+                debtRepository.findByIdForUser(entityId, user)
+                    .orElseThrow(() -> new ResourceNotFoundException("Auditoría no encontrada"));
+            case "PAYMENT" ->
+                paymentRepository.findById(entityId)
+                    .ifPresent(p -> debtRepository.findByIdForUser(p.getDebt().getId(), user)
+                        .orElseThrow(() -> new ResourceNotFoundException("Auditoría no encontrada")));
+            case "CONTACT" ->
+                contactRepository.findByIdAndOwner(entityId, user)
+                    .orElseThrow(() -> new ResourceNotFoundException("Auditoría no encontrada"));
+            default ->
+                throw new ResourceNotFoundException("Auditoría no encontrada");
+        }
     }
 }
