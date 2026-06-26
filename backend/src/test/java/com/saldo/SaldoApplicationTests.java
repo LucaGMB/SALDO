@@ -18,7 +18,8 @@ import org.springframework.test.context.TestPropertySource;
         "app.jwt.expiration-ms=900000",
         "app.refresh-token.expiration-days=30",
         "app.frontend-url=http://localhost:5173",
-        "app.cors.allowed-origins=http://localhost:5173"
+        "app.cors.allowed-origins=http://localhost:5173",
+        "app.minio.enabled=false"
 })
 class SaldoApplicationTests {
 

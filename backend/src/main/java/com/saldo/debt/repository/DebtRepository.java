@@ -1,0 +1,79 @@
+package com.saldo.debt.repository;
+
+import com.saldo.contact.model.Contact;
+import com.saldo.debt.model.Debt;
+import com.saldo.debt.model.DebtStatus;
+import com.saldo.user.model.User;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface DebtRepository extends JpaRepository<Debt, UUID> {
+
+    @Query("""
+            SELECT d FROM Debt d
+            WHERE d.deleted = false
+              AND (d.creditorUser = :user OR d.debtorUser = :user OR d.creator = :user)
+            ORDER BY d.createdAt DESC
+            """)
+    List<Debt> findAllForUser(@Param("user") User user);
+
+    @Query("""
+            SELECT d FROM Debt d
+            WHERE d.deleted = false
+              AND (d.creditorUser = :user OR d.debtorUser = :user OR d.creator = :user)
+            """)
+    Page<Debt> findPageForUser(@Param("user") User user, Pageable pageable);
+
+    @Query("""
+            SELECT d FROM Debt d
+            WHERE d.deleted = false
+              AND d.status = :status
+              AND (d.creditorUser = :user OR d.debtorUser = :user OR d.creator = :user)
+            ORDER BY d.createdAt DESC
+            """)
+    List<Debt> findAllForUserByStatus(@Param("user") User user, @Param("status") DebtStatus status);
+
+    @Query("""
+            SELECT d FROM Debt d
+            WHERE d.deleted = false
+              AND (:status IS NULL OR d.status = :status)
+              AND (d.creditorUser = :user OR d.debtorUser = :user OR d.creator = :user)
+            """)
+    Page<Debt> findPageForUserFiltered(@Param("user") User user,
+                                        @Param("status") DebtStatus status,
+                                        Pageable pageable);
+
+    @Query("""
+            SELECT d FROM Debt d
+            WHERE d.deleted = false
+              AND d.status = :status
+              AND d.dueDate <= :today
+            """)
+    List<Debt> findOverdueByStatus(@Param("status") DebtStatus status,
+                                    @Param("today") LocalDate today);
+
+    @Query("""
+            SELECT d FROM Debt d
+            WHERE d.id = :id
+              AND d.deleted = false
+              AND (d.creditorUser = :user OR d.debtorUser = :user OR d.creator = :user)
+            """)
+    Optional<Debt> findByIdForUser(@Param("id") UUID id, @Param("user") User user);
+
+    List<Debt> findByParentDebtOrderByInstallmentNumberAsc(Debt parentDebt);
+
+    @Query("""
+            SELECT d FROM Debt d
+            WHERE d.deleted = false
+              AND (d.creditorContact = :contact OR d.debtorContact = :contact)
+            """)
+    List<Debt> findAllForContact(@Param("contact") Contact contact);
+}
