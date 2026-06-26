@@ -49,11 +49,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
         try {
             String userId = jwtService.extractUserId(token);
-            var existingAuth = SecurityContextHolder.getContext().getAuthentication();
-            log.info("JwtAuthFilter: extracted userId='{}', existingAuth={} for {}", userId,
-                    existingAuth != null ? existingAuth.getClass().getSimpleName() + "(" + existingAuth.getName() + ")" : "null", uri);
+            log.info("JwtAuthFilter: extracted userId='{}' for {}", userId, uri);
 
-            if (userId != null && existingAuth == null) {
+            if (userId != null) {
                 var userOpt = userRepository.findById(UUID.fromString(userId));
                 if (userOpt.isPresent()) {
                     var user = userOpt.get();
