@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -20,15 +21,16 @@ import ThemePage from '@/pages/settings/ThemePage'
 import CurrencyPage from '@/pages/settings/CurrencyPage'
 
 function NotFoundPage() {
+  const { t } = useTranslation()
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 text-center p-8">
       <h1 className="text-4xl font-bold text-foreground">404</h1>
-      <p className="text-muted-foreground">Pagina no encontrada</p>
+      <p className="text-muted-foreground">{t('errors.pageNotFound')}</p>
       <a
         href="/"
         className="text-sm font-medium text-primary underline-offset-4 hover:underline"
       >
-        Volver al inicio
+        {t('errors.goHome')}
       </a>
     </div>
   )

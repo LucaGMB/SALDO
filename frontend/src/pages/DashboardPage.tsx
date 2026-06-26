@@ -30,7 +30,7 @@ export default function DashboardPage() {
 
   const { data: recentDebts, isLoading: loadingRecent } = useQuery({
     queryKey: ['debts', 'recent'],
-    queryFn: () => listDebts({ sort: 'updatedAt,desc', size: 5 }),
+    queryFn: () => listDebts({ sortBy: 'updatedAt', sortDir: 'desc', size: 5 }),
   })
 
   const { data: receivedInvitations } = useQuery({
@@ -42,9 +42,11 @@ export default function DashboardPage() {
     receivedInvitations?.content.filter((i) => i.status === 'PENDIENTE').length ?? 0
 
   function computeBalances(debts: DebtSummaryDto[]) {
+    const preferred = user?.preferredCurrency ?? 'ARS'
     let owedToMe = 0
     let iOwe = 0
     for (const d of debts) {
+      if (d.originalCurrency !== preferred) continue
       if (d.creditorUserId === user?.id) {
         owedToMe += d.originalAmount
       } else if (d.debtorUserId === user?.id) {

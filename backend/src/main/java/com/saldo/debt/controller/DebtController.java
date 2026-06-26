@@ -28,13 +28,14 @@ public class DebtController {
     @GetMapping
     public ResponseEntity<PageResponse<DebtSummaryDto>> list(
             @RequestParam(required = false) DebtStatus status,
+            @RequestParam(defaultValue = "false") boolean showArchived,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String sortDir) {
         Sort sort = sortDir.equalsIgnoreCase("asc") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
         Pageable pageable = PageRequest.of(page, size, sort);
-        return ResponseEntity.ok(debtService.listForCurrentUser(status, pageable));
+        return ResponseEntity.ok(debtService.listForCurrentUser(status, showArchived, pageable));
     }
 
     @GetMapping("/{id}")

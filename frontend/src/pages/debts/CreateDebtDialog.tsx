@@ -255,7 +255,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                     onChange={() => form.setValue('creditorType', 'me')}
                     className="accent-primary"
                   />
-                  {t('common.yes')} (Me)
+                  {t('common.me')}
                 </label>
                 <label className="flex items-center gap-2 text-sm cursor-pointer">
                   <input
@@ -307,7 +307,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                     onChange={() => form.setValue('debtorType', 'me')}
                     className="accent-primary"
                   />
-                  {t('common.yes')} (Me)
+                  {t('common.me')}
                 </label>
                 <label className="flex items-center gap-2 text-sm cursor-pointer">
                   <input

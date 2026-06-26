@@ -39,20 +39,23 @@ export default function DebtsPage() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL')
   const [showArchived, setShowArchived] = useState(false)
-  const [sortBy, setSortBy] = useState('updatedAt,desc')
+  const [sortValue, setSortValue] = useState('updatedAt,desc')
   const [page, setPage] = useState(0)
   const [createOpen, setCreateOpen] = useState(false)
 
   const { data, isLoading } = useQuery({
-    queryKey: ['debts', 'list', statusFilter, showArchived, sortBy, page],
-    queryFn: () =>
-      listDebts({
+    queryKey: ['debts', 'list', statusFilter, showArchived, sortValue, page],
+    queryFn: () => {
+      const [sortBy, sortDir] = sortValue.split(',')
+      return listDebts({
         status: statusFilter === 'ALL' ? undefined : statusFilter,
-        archived: showArchived ? true : undefined,
-        sort: sortBy,
+        showArchived: showArchived || undefined,
+        sortBy,
+        sortDir,
         page,
         size: 20,
-      }),
+      })
+    },
   })
 
   const debts = data?.content ?? []
@@ -106,9 +109,9 @@ export default function DebtsPage() {
         </Select>
 
         <Select
-          value={sortBy}
+          value={sortValue}
           onValueChange={(v) => {
-            setSortBy(v)
+            setSortValue(v)
             setPage(0)
           }}
         >

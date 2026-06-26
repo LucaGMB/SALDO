@@ -5,8 +5,9 @@ export interface ListDebtsParams {
   page?: number
   size?: number
   status?: string
-  archived?: boolean
-  sort?: string
+  showArchived?: boolean
+  sortBy?: string
+  sortDir?: string
 }
 
 export async function listDebts(
