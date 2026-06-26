@@ -47,9 +47,11 @@ public class InvitationService {
         Debt debt = debtRepository.findByIdForUser(req.debtId(), sender)
                 .orElseThrow(() -> new ResourceNotFoundException("Deuda no encontrada"));
 
-        String normalizedEmail = req.invitedEmail().toLowerCase();
-        if (invitationRepository.existsByDebtAndInvitedEmailAndStatus(debt, normalizedEmail, InvitationStatus.PENDIENTE)) {
-            throw new BadRequestException("Ya existe una invitación pendiente para este email en esta deuda");
+        String normalizedEmail = req.invitedEmail() != null ? req.invitedEmail().toLowerCase() : null;
+        if (normalizedEmail != null) {
+            if (invitationRepository.existsByDebtAndInvitedEmailAndStatus(debt, normalizedEmail, InvitationStatus.PENDIENTE)) {
+                throw new BadRequestException("Ya existe una invitación pendiente para este email en esta deuda");
+            }
         }
 
         String token = generateToken();

@@ -10,6 +10,5 @@ public record CreateInvitationRequest(
         UUID debtId,
 
         @Email(message = "El correo electrónico no es válido")
-        @NotNull(message = "El correo electrónico del invitado es obligatorio")
         String invitedEmail
 ) {}
