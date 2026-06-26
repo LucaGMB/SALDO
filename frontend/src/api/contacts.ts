@@ -1,0 +1,38 @@
+import api from '@/lib/axios'
+import type { ContactDto, PageResponse } from '@/types/api'
+
+export interface ListContactsParams {
+  page?: number
+  size?: number
+  search?: string
+  sort?: string
+}
+
+export async function listContacts(
+  params?: ListContactsParams
+): Promise<PageResponse<ContactDto>> {
+  const { data } = await api.get<PageResponse<ContactDto>>('/api/contacts', { params })
+  return data
+}
+
+export async function getContact(id: string): Promise<ContactDto> {
+  const { data } = await api.get<ContactDto>(`/api/contacts/${id}`)
+  return data
+}
+
+export async function createContact(payload: Record<string, unknown>): Promise<ContactDto> {
+  const { data } = await api.post<ContactDto>('/api/contacts', payload)
+  return data
+}
+
+export async function updateContact(
+  id: string,
+  payload: Record<string, unknown>
+): Promise<ContactDto> {
+  const { data } = await api.patch<ContactDto>(`/api/contacts/${id}`, payload)
+  return data
+}
+
+export async function deleteContact(id: string): Promise<void> {
+  await api.delete(`/api/contacts/${id}`)
+}
