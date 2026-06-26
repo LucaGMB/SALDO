@@ -41,7 +41,7 @@ const CURRENCIES = ['ARS', 'USD', 'EUR', 'BRL', 'UYU', 'USDT'] as const
 const schema = z
   .object({
     description: z.string().min(1, 'La descripcion es requerida'),
-    originalAmount: z.number({ invalid_type_error: 'Ingresa un monto' }).positive('El monto debe ser mayor a cero'),
+    originalAmount: z.number({ message: 'Ingresa un monto' }).positive('El monto debe ser mayor a cero'),
     originalCurrency: z.string().min(1),
     settlementCurrency: z.string().optional(),
     dueDate: z.string().optional(),
