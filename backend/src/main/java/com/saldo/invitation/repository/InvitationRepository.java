@@ -1,8 +1,11 @@
 package com.saldo.invitation.repository;
 
+import com.saldo.debt.model.Debt;
 import com.saldo.invitation.model.Invitation;
 import com.saldo.invitation.model.InvitationStatus;
 import com.saldo.user.model.User;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -15,5 +18,11 @@ public interface InvitationRepository extends JpaRepository<Invitation, UUID> {
 
     List<Invitation> findByInvitedByOrderByCreatedAtDesc(User user);
 
+    Page<Invitation> findByInvitedBy(User user, Pageable pageable);
+
     List<Invitation> findByInvitedEmailAndStatusOrderByCreatedAtDesc(String email, InvitationStatus status);
+
+    Page<Invitation> findByInvitedEmailAndStatus(String email, InvitationStatus status, Pageable pageable);
+
+    boolean existsByDebtAndInvitedEmailAndStatus(Debt debt, String invitedEmail, InvitationStatus status);
 }

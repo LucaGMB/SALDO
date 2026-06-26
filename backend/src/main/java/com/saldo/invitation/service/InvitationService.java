@@ -2,6 +2,7 @@ package com.saldo.invitation.service;
 
 import com.saldo.audit.service.AuditService;
 import com.saldo.common.SecurityUtils;
+import com.saldo.common.dto.PageResponse;
 import com.saldo.common.exception.BadRequestException;
 import com.saldo.common.exception.ResourceNotFoundException;
 import com.saldo.debt.model.Debt;
@@ -15,6 +16,8 @@ import com.saldo.invitation.repository.InvitationRepository;
 import com.saldo.user.model.User;
 import com.saldo.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +29,7 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class InvitationService {
 
     private static final int TOKEN_BYTES = 32;
@@ -43,12 +47,17 @@ public class InvitationService {
         Debt debt = debtRepository.findByIdForUser(req.debtId(), sender)
                 .orElseThrow(() -> new ResourceNotFoundException("Deuda no encontrada"));
 
+        String normalizedEmail = req.invitedEmail().toLowerCase();
+        if (invitationRepository.existsByDebtAndInvitedEmailAndStatus(debt, normalizedEmail, InvitationStatus.PENDIENTE)) {
+            throw new BadRequestException("Ya existe una invitación pendiente para este email en esta deuda");
+        }
+
         String token = generateToken();
 
         Invitation invitation = invitationRepository.save(Invitation.builder()
                 .debt(debt)
                 .invitedBy(sender)
-                .invitedEmail(req.invitedEmail().toLowerCase())
+                .invitedEmail(normalizedEmail)
                 .token(token)
                 .status(InvitationStatus.PENDIENTE)
                 .expiresAt(LocalDateTime.now().plusDays(EXPIRY_DAYS))
@@ -143,11 +152,29 @@ public class InvitationService {
     }
 
     @Transactional(readOnly = true)
+    public PageResponse<InvitationDto> listSentPaged(Pageable pageable) {
+        User user = securityUtils.getCurrentUser();
+        return PageResponse.from(
+                invitationRepository.findByInvitedBy(user, pageable).map(this::toDto)
+        );
+    }
+
+    @Transactional(readOnly = true)
     public List<InvitationDto> listReceived() {
         User user = securityUtils.getCurrentUser();
         return invitationRepository.findByInvitedEmailAndStatusOrderByCreatedAtDesc(
                 user.getEmail().toLowerCase(), InvitationStatus.PENDIENTE
         ).stream().map(this::toDto).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<InvitationDto> listReceivedPaged(Pageable pageable) {
+        User user = securityUtils.getCurrentUser();
+        return PageResponse.from(
+                invitationRepository.findByInvitedEmailAndStatus(
+                        user.getEmail().toLowerCase(), InvitationStatus.PENDIENTE, pageable
+                ).map(this::toDto)
+        );
     }
 
     private void assertResponsable(Invitation invitation) {

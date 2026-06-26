@@ -3,7 +3,9 @@ package com.saldo.audit.service;
 import com.saldo.audit.dto.AuditLogDto;
 import com.saldo.audit.model.AuditLog;
 import com.saldo.audit.repository.AuditLogRepository;
+import com.saldo.common.dto.PageResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +40,14 @@ public class AuditService {
         return auditLogRepository
                 .findByEntityTypeAndEntityIdOrderByCreatedAtDesc(entityType, entityId)
                 .stream().map(this::toDto).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<AuditLogDto> getForEntityPaged(String entityType, UUID entityId, Pageable pageable) {
+        return PageResponse.from(
+                auditLogRepository.findByEntityTypeAndEntityId(entityType, entityId, pageable)
+                                  .map(this::toDto)
+        );
     }
 
     private AuditLogDto toDto(AuditLog log) {

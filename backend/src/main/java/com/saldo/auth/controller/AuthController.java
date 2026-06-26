@@ -7,6 +7,8 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,6 +23,9 @@ public class AuthController {
 
     private final AuthService authService;
 
+    @Value("${app.refresh-token.expiration-days}")
+    private int refreshTokenExpirationDays;
+
     @PostMapping("/refresh")
     public ResponseEntity<AuthResponse> refresh(HttpServletRequest request,
                                                 HttpServletResponse response) {
@@ -29,11 +34,7 @@ public class AuthController {
         String newRefreshToken = authService.rotateRefreshToken(refreshToken);
         String accessToken     = authService.generateAccessToken(newRefreshToken);
 
-        Cookie cookie = new Cookie("refresh_token", newRefreshToken);
-        cookie.setHttpOnly(true);
-        cookie.setSecure(true);
-        cookie.setPath("/api/auth");
-        response.addCookie(cookie);
+        response.addHeader("Set-Cookie", refreshCookie(newRefreshToken).toString());
 
         return ResponseEntity.ok(new AuthResponse(accessToken));
     }
@@ -44,14 +45,26 @@ public class AuthController {
         String refreshToken = extractCookie(request, "refresh_token");
         authService.revokeRefreshToken(refreshToken);
 
-        Cookie expired = new Cookie("refresh_token", "");
-        expired.setHttpOnly(true);
-        expired.setSecure(true);
-        expired.setPath("/api/auth");
-        expired.setMaxAge(0);
-        response.addCookie(expired);
+        ResponseCookie expired = ResponseCookie.from("refresh_token", "")
+                .httpOnly(true)
+                .secure(true)
+                .path("/api/auth")
+                .maxAge(0)
+                .sameSite("Lax")
+                .build();
+        response.addHeader("Set-Cookie", expired.toString());
 
         return ResponseEntity.noContent().build();
+    }
+
+    private ResponseCookie refreshCookie(String token) {
+        return ResponseCookie.from("refresh_token", token)
+                .httpOnly(true)
+                .secure(true)
+                .path("/api/auth")
+                .maxAge((long) refreshTokenExpirationDays * 24 * 60 * 60)
+                .sameSite("Lax")
+                .build();
     }
 
     private String extractCookie(HttpServletRequest request, String name) {

@@ -37,10 +37,11 @@ public class SecurityConfig {
                                 "/login/**",
                                 "/api/auth/refresh",
                                 "/api/auth/logout",
-                                "/api/invitations/*/accept",
-                                "/api/invitations/*/decline",
-                                "/api/invitations/*",
-                                "/actuator/health"
+                                "/api/invitations/preview/*",
+                                "/actuator/health",
+                                "/v3/api-docs/**",
+                                "/swagger-ui/**",
+                                "/swagger-ui.html"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )

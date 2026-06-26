@@ -60,6 +60,12 @@ app:
     bucket: ${MINIO_BUCKET:saldo}
     max-file-size-mb: ${MINIO_MAX_FILE_SIZE_MB:10}
 
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
 logging:
   level:
     com.saldo: DEBUG

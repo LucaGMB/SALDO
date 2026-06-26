@@ -2,6 +2,7 @@ package com.saldo.contact.service;
 
 import com.saldo.audit.service.AuditService;
 import com.saldo.common.SecurityUtils;
+import com.saldo.common.dto.PageResponse;
 import com.saldo.common.exception.ResourceNotFoundException;
 import com.saldo.contact.dto.ContactDto;
 import com.saldo.contact.dto.CreateContactRequest;
@@ -11,6 +12,7 @@ import com.saldo.contact.repository.ContactRepository;
 import com.saldo.user.model.User;
 import com.saldo.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +33,14 @@ public class ContactService {
         User currentUser = securityUtils.getCurrentUser();
         return contactRepository.findByOwnerOrderByFirstNameAsc(currentUser)
                 .stream().map(this::toDto).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ContactDto> listOwnPaged(Pageable pageable) {
+        User currentUser = securityUtils.getCurrentUser();
+        return PageResponse.from(
+                contactRepository.findByOwner(currentUser, pageable).map(this::toDto)
+        );
     }
 
     @Transactional(readOnly = true)

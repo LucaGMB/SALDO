@@ -8,7 +8,14 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(name = "audit_logs")
+@Table(
+    name = "audit_logs",
+    indexes = {
+        @Index(name = "idx_audit_entity", columnList = "entity_type, entity_id"),
+        @Index(name = "idx_audit_actor_id", columnList = "actor_id"),
+        @Index(name = "idx_audit_created_at", columnList = "created_at")
+    }
+)
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
