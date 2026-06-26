@@ -47,23 +47,28 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             return;
         }
 
-        String userId = jwtService.extractUserId(token);
-        log.info("JwtAuthFilter: extracted userId='{}' from token for {}", userId, uri);
+        try {
+            String userId = jwtService.extractUserId(token);
+            log.info("JwtAuthFilter: extracted userId='{}' from token for {}", userId, uri);
 
-        if (userId != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-            var userOpt = userRepository.findById(UUID.fromString(userId));
-            if (userOpt.isPresent()) {
-                var user = userOpt.get();
-                log.info("JwtAuthFilter: authenticated user {} ({})", user.getId(), user.getEmail());
-                UsernamePasswordAuthenticationToken auth =
-                        new UsernamePasswordAuthenticationToken(user, null, List.of());
-                auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                SecurityContextHolder.getContext().setAuthentication(auth);
-            } else {
-                log.warn("JwtAuthFilter: user {} NOT FOUND in database for {}", userId, uri);
+            if (userId != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+                var userOpt = userRepository.findById(UUID.fromString(userId));
+                if (userOpt.isPresent()) {
+                    var user = userOpt.get();
+                    log.info("JwtAuthFilter: authenticated user {} ({})", user.getId(), user.getEmail());
+                    UsernamePasswordAuthenticationToken auth =
+                            new UsernamePasswordAuthenticationToken(user, null, List.of());
+                    auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    SecurityContextHolder.getContext().setAuthentication(auth);
+                } else {
+                    log.warn("JwtAuthFilter: user {} NOT FOUND in database for {}", userId, uri);
+                }
             }
+        } catch (Exception e) {
+            log.error("JwtAuthFilter: EXCEPTION for {}: {}: {}", uri, e.getClass().getSimpleName(), e.getMessage(), e);
         }
 
+        log.info("JwtAuthFilter: continuing chain for {}", uri);
         chain.doFilter(request, response);
     }
 }
