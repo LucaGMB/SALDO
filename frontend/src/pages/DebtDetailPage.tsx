@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -187,6 +187,8 @@ export default function DebtDetailPage() {
     defaultValues: { email: '' },
   })
 
+  const [inviteLink, setInviteLink] = useState<string | null>(null)
+
   const { mutate: doInvite, isPending: inviting } = useMutation({
     mutationFn: (values: InviteFormValues) =>
       createInvitation({ debtId: id!, invitedEmail: values.email }),
@@ -198,6 +200,22 @@ export default function DebtDetailPage() {
     },
     onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
   })
+
+  const { mutate: doGenerateLink, isPending: generatingLink } = useMutation({
+    mutationFn: () => createInvitation({ debtId: id! }),
+    onSuccess: (invitation) => {
+      const link = `${window.location.origin}/invitations/preview/${invitation.token}`
+      setInviteLink(link)
+    },
+    onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
+  })
+
+  const copyLink = useCallback(async () => {
+    if (inviteLink) {
+      await navigator.clipboard.writeText(inviteLink)
+      toast({ title: t('common.copied') })
+    }
+  }, [inviteLink, t])
 
   if (isLoading) {
     return (
@@ -681,7 +699,10 @@ export default function DebtDetailPage() {
                           step="0.01"
                           placeholder="0.00"
                           value={Number.isNaN(field.value) ? '' : field.value}
-                          onChange={(e) => field.onChange(e.target.valueAsNumber)}
+                          onChange={(e) => {
+                            const val = e.target.valueAsNumber;
+                            field.onChange(Number.isNaN(val) ? undefined : val);
+                          }}
                           onBlur={field.onBlur}
                           name={field.name}
                           ref={field.ref}
@@ -758,7 +779,10 @@ export default function DebtDetailPage() {
                         step="0.0001"
                         placeholder="1.0"
                         value={Number.isNaN(field.value) ? '' : (field.value ?? '')}
-                        onChange={(e) => field.onChange(e.target.valueAsNumber)}
+                        onChange={(e) => {
+                          const val = e.target.valueAsNumber;
+                          field.onChange(Number.isNaN(val) ? undefined : val);
+                        }}
                         onBlur={field.onBlur}
                         name={field.name}
                         ref={field.ref}
@@ -782,39 +806,64 @@ export default function DebtDetailPage() {
       </Dialog>
 
       {/* Invite Dialog */}
-      <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+      <Dialog open={inviteOpen} onOpenChange={(open) => { setInviteOpen(open); if (!open) setInviteLink(null) }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t('invitations.newInvitation')}</DialogTitle>
           </DialogHeader>
-          <Form {...inviteForm}>
-            <form
-              onSubmit={inviteForm.handleSubmit((v) => doInvite(v))}
-              className="space-y-4"
-            >
-              <FormField
-                control={inviteForm.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('invitations.invitedEmail')}</FormLabel>
-                    <FormControl>
-                      <Input type="email" placeholder="email@example.com" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setInviteOpen(false)}>
-                  {t('common.cancel')}
+
+          {inviteLink ? (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">Compartí este link con quien quieras invitar:</p>
+              <div className="flex items-center gap-2">
+                <Input readOnly value={inviteLink} className="flex-1 text-xs" />
+                <Button size="sm" onClick={copyLink}>
+                  Copiar
                 </Button>
-                <Button type="submit" disabled={inviting}>
-                  {inviting ? t('common.saving') : t('invitations.newInvitation')}
+              </div>
+              <DialogFooter>
+                <Button type="button" onClick={() => setInviteOpen(false)}>
+                  Listo
                 </Button>
               </DialogFooter>
-            </form>
-          </Form>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <Form {...inviteForm}>
+                <form
+                  onSubmit={inviteForm.handleSubmit((v) => doInvite(v))}
+                  className="space-y-4"
+                >
+                  <FormField
+                    control={inviteForm.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t('invitations.invitedEmail')}</FormLabel>
+                        <FormControl>
+                          <Input type="email" placeholder="email@example.com" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <DialogFooter className="gap-2">
+                    <Button type="button" variant="outline" onClick={() => setInviteOpen(false)}>
+                      {t('common.cancel')}
+                    </Button>
+                    <div className="flex gap-2">
+                      <Button type="submit" disabled={inviting}>
+                        {inviting ? t('common.saving') : 'Invitar'}
+                      </Button>
+                      <Button type="button" variant="secondary" disabled={generatingLink} onClick={() => doGenerateLink()}>
+                        {generatingLink ? t('common.saving') : 'Generar link'}
+                      </Button>
+                    </div>
+                  </DialogFooter>
+                </form>
+              </Form>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>
