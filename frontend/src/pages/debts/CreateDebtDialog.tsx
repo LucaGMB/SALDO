@@ -202,10 +202,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                         step="0.01"
                         placeholder="0.00"
                         value={Number.isNaN(field.value) ? '' : field.value}
-                        onChange={(e) => {
-                          const val = e.target.valueAsNumber;
-                          field.onChange(Number.isNaN(val) ? undefined : val);
-                        }}
+                        onChange={(e) => { const val = e.target.valueAsNumber; field.onChange(Number.isNaN(val) ? undefined : val); }}
                         onBlur={field.onBlur}
                         name={field.name}
                         ref={field.ref}
@@ -215,6 +212,216 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                   </FormItem>
                 )}
               />
+              <FormField
+                control={form.control}
+                name="originalCurrency"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('common.currency')}</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {CURRENCIES.map((c) => (
+                          <SelectItem key={c} value={c}>
+                            {c}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Settlement currency */}
+            <FormField
+              control={form.control}
+              name="settlementCurrency"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>
+                    {t('common.currency')} ({t('common.optional')})
+                  </FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value ?? ''}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder={t('common.optional')} />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {CURRENCIES.map((c) => (
+                        <SelectItem key={c} value={c}>
+                          {c}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {/* Due date */}
+            <FormField
+              control={form.control}
+              name="dueDate"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>
+                    {t('debts.dueDate')} ({t('common.optional')})
+                  </FormLabel>
+                  <FormControl>
+                    <Input type="date" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <Separator />
+
+            {/* Creditor */}
+            <div className="space-y-2">
+              <Label>{t('debts.creditor')}</Label>
+              <div className="flex gap-4">
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input
+                    type="radio"
+                    value="me"
+                    checked={creditorType === 'me'}
+                    onChange={() => form.setValue('creditorType', 'me')}
+                    className="accent-primary"
+                  />
+                  {t('common.me')}
+                </label>
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input
+                    type="radio"
+                    value="contact"
+                    checked={creditorType === 'contact'}
+                    onChange={() => form.setValue('creditorType', 'contact')}
+                    className="accent-primary"
+                  />
+                  {t('contacts.titleSingular')}
+                </label>
+              </div>
+              {creditorType === 'contact' && (
+                <FormField
+                  control={form.control}
+                  name="creditorContactId"
+                  render={({ field }) => (
+                    <FormItem>
+                      {contactList.length === 0 ? (
+                        <p className="text-xs text-muted-foreground">
+                          No tenés contactos. Creá uno primero en la sección Contactos.
+                        </p>
+                      ) : (
+                        <Select onValueChange={field.onChange} value={field.value ?? ''}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder={t('contacts.titleSingular')} />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {contactList.map((c) => (
+                              <SelectItem key={c.id} value={c.id}>
+                                {c.firstName} {c.lastName}
+                                {c.nickname ? ` (${c.nickname})` : ''}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
+            </div>
+
+            {/* Debtor */}
+            <div className="space-y-2">
+              <Label>{t('debts.debtor')}</Label>
+              <div className="flex gap-4">
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input
+                    type="radio"
+                    value="me"
+                    checked={debtorType === 'me'}
+                    onChange={() => form.setValue('debtorType', 'me')}
+                    className="accent-primary"
+                  />
+                  {t('common.me')}
+                </label>
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input
+                    type="radio"
+                    value="contact"
+                    checked={debtorType === 'contact'}
+                    onChange={() => form.setValue('debtorType', 'contact')}
+                    className="accent-primary"
+                  />
+                  {t('contacts.titleSingular')}
+                </label>
+              </div>
+              {form.formState.errors.debtorType && (
+                <p className="text-sm text-destructive">
+                  {form.formState.errors.debtorType.message}
+                </p>
+              )}
+              {debtorType === 'contact' && (
+                <FormField
+                  control={form.control}
+                  name="debtorContactId"
+                  render={({ field }) => (
+                    <FormItem>
+                      {contactList.length === 0 ? (
+                        <p className="text-xs text-muted-foreground">
+                          No tenés contactos. Creá uno primero en la sección Contactos.
+                        </p>
+                      ) : (
+                        <Select onValueChange={field.onChange} value={field.value ?? ''}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder={t('contacts.titleSingular')} />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {contactList.map((c) => (
+                              <SelectItem key={c.id} value={c.id}>
+                                {c.firstName} {c.lastName}
+                                {c.nickname ? ` (${c.nickname})` : ''}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
+            </div>
+
+            <Separator />
+
+            {/* Interest config */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <Label>{t('debts.interestConfig')}</Label>
+                <Switch
+                  checked={interestEnabled}
+                  onCheckedChange={(v) => {
+                    setInterestEnabled(v)
+                    form.setValue('interestEnabled', v)
+                  }}
+                />
+              </div>
 
               {interestEnabled && (
                 <div className="space-y-3 pl-4 border-l-2 border-border">
@@ -231,15 +438,125 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                               step="0.01"
                               placeholder="0.00"
                               value={Number.isNaN(field.value) ? '' : (field.value ?? '')}
-                              onChange={(e) => {
-                                const val = e.target.valueAsNumber;
-                                field.onChange(Number.isNaN(val) ? undefined : val);
-                              }}
+                              onChange={(e) => { const val = e.target.valueAsNumber; field.onChange(Number.isNaN(val) ? undefined : val); }}
                               onBlur={field.onBlur}
                               name={field.name}
                               ref={field.ref}
                             />
                           </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="interestType"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{t('debts.interest.type')}</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value ?? ''}>
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="SIMPLE">{t('debts.interest.SIMPLE')}</SelectItem>
+                              <SelectItem value="COMPOUND">
+                                {t('debts.interest.COMPOUND')}
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <FormField
+                      control={form.control}
+                      name="accrualFrequency"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{t('debts.interest.frequency')}</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value ?? ''}>
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="DAILY">{t('debts.interest.DAILY')}</SelectItem>
+                              <SelectItem value="MONTHLY">
+                                {t('debts.interest.MONTHLY')}
+                              </SelectItem>
+                              <SelectItem value="YEARLY">
+                                {t('debts.interest.YEARLY')}
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="interestStartDate"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{t('debts.interest.startDate')}</FormLabel>
+                          <FormControl>
+                            <Input type="date" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Recurring config */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <Label>{t('debts.recurringConfig')}</Label>
+                <Switch
+                  checked={recurringEnabled}
+                  onCheckedChange={(v) => {
+                    setRecurringEnabled(v)
+                    form.setValue('recurringEnabled', v)
+                  }}
+                />
+              </div>
+
+              {recurringEnabled && (
+                <div className="space-y-3 pl-4 border-l-2 border-border">
+                  <div className="grid grid-cols-2 gap-3">
+                    <FormField
+                      control={form.control}
+                      name="recurringFrequency"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{t('debts.recurring.frequency')}</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value ?? ''}>
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="WEEKLY">
+                                {t('debts.recurring.WEEKLY')}
+                              </SelectItem>
+                              <SelectItem value="MONTHLY">
+                                {t('debts.recurring.MONTHLY')}
+                              </SelectItem>
+                              <SelectItem value="YEARLY">
+                                {t('debts.recurring.YEARLY')}
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
                           <FormMessage />
                         </FormItem>
                       )}
@@ -256,10 +573,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                               min="1"
                               placeholder="1"
                               value={Number.isNaN(field.value) ? '' : (field.value ?? '')}
-                              onChange={(e) => {
-                                const val = e.target.valueAsNumber;
-                                field.onChange(Number.isNaN(val) ? undefined : val);
-                              }}
+                              onChange={(e) => { const val = e.target.valueAsNumber; field.onChange(Number.isNaN(val) ? undefined : val); }}
                               onBlur={field.onBlur}
                               name={field.name}
                               ref={field.ref}
@@ -269,9 +583,40 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                         </FormItem>
                       )}
                     />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
                     <FormField
                       control={form.control}
-                      name="recurringTotalInstallments"
+                      name="recurringStartDate"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{t('debts.recurring.startDate')}</FormLabel>
+                          <FormControl>
+                            <Input type="date" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="recurringEndDate"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>
+                            {t('debts.recurring.endDate')} ({t('common.optional')})
+                          </FormLabel>
+                          <FormControl>
+                            <Input type="date" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  <FormField
+                    control={form.control}
+                    name="recurringTotalInstallments"
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>
@@ -283,10 +628,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                             min="1"
                             placeholder="12"
                             value={Number.isNaN(field.value) ? '' : (field.value ?? '')}
-                            onChange={(e) => {
-                              const val = e.target.valueAsNumber;
-                              field.onChange(Number.isNaN(val) ? undefined : val);
-                            }}
+                            onChange={(e) => { const val = e.target.valueAsNumber; field.onChange(Number.isNaN(val) ? undefined : val); }}
                             onBlur={field.onBlur}
                             name={field.name}
                             ref={field.ref}
