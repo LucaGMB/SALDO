@@ -1,0 +1,194 @@
+package com.saldo.invitation.service;
+
+import com.saldo.audit.service.AuditService;
+import com.saldo.common.SecurityUtils;
+import com.saldo.common.exception.BadRequestException;
+import com.saldo.common.exception.ResourceNotFoundException;
+import com.saldo.debt.model.Debt;
+import com.saldo.debt.model.DebtStatus;
+import com.saldo.debt.repository.DebtRepository;
+import com.saldo.invitation.dto.CreateInvitationRequest;
+import com.saldo.invitation.dto.InvitationDto;
+import com.saldo.invitation.model.Invitation;
+import com.saldo.invitation.model.InvitationStatus;
+import com.saldo.invitation.repository.InvitationRepository;
+import com.saldo.user.model.User;
+import com.saldo.user.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class InvitationService {
+
+    private static final int TOKEN_BYTES = 32;
+    private static final int EXPIRY_DAYS = 7;
+
+    private final InvitationRepository invitationRepository;
+    private final DebtRepository debtRepository;
+    private final UserRepository userRepository;
+    private final AuditService auditService;
+    private final SecurityUtils securityUtils;
+
+    @Transactional
+    public InvitationDto create(CreateInvitationRequest req) {
+        User sender = securityUtils.getCurrentUser();
+        Debt debt = debtRepository.findByIdForUser(req.debtId(), sender)
+                .orElseThrow(() -> new ResourceNotFoundException("Deuda no encontrada"));
+
+        String token = generateToken();
+
+        Invitation invitation = invitationRepository.save(Invitation.builder()
+                .debt(debt)
+                .invitedBy(sender)
+                .invitedEmail(req.invitedEmail().toLowerCase())
+                .token(token)
+                .status(InvitationStatus.PENDIENTE)
+                .expiresAt(LocalDateTime.now().plusDays(EXPIRY_DAYS))
+                .build());
+
+        if (debt.getStatus() == DebtStatus.BORRADOR) {
+            debt.setStatus(DebtStatus.PENDIENTE_CONFIRMACION);
+            debtRepository.save(debt);
+            auditService.log(sender.getId(), "DEBT", debt.getId(), "status",
+                    DebtStatus.BORRADOR.name(), DebtStatus.PENDIENTE_CONFIRMACION.name(), "STATUS_CHANGE");
+        }
+
+        auditService.log(sender.getId(), "INVITATION", invitation.getId(), "status",
+                null, InvitationStatus.PENDIENTE.name(), "CREATE");
+        return toDto(invitation);
+    }
+
+    @Transactional(readOnly = true)
+    public InvitationDto getByToken(String token) {
+        Invitation invitation = invitationRepository.findByToken(token)
+                .orElseThrow(() -> new ResourceNotFoundException("Invitación no encontrada"));
+        return toDto(invitation);
+    }
+
+    @Transactional
+    public InvitationDto accept(String token) {
+        User acceptor = securityUtils.getCurrentUser();
+        Invitation invitation = invitationRepository.findByToken(token)
+                .orElseThrow(() -> new ResourceNotFoundException("Invitación no encontrada"));
+
+        assertResponsable(invitation);
+
+        invitation.setStatus(InvitationStatus.ACEPTADA);
+        invitation.setAcceptedBy(acceptor);
+        invitation.setRespondedAt(LocalDateTime.now());
+        invitationRepository.save(invitation);
+
+        Debt debt = invitation.getDebt();
+        linkAcceptorToDebt(debt, acceptor);
+        debt.setStatus(DebtStatus.ACTIVA);
+        debtRepository.save(debt);
+
+        auditService.log(acceptor.getId(), "INVITATION", invitation.getId(), "status",
+                InvitationStatus.PENDIENTE.name(), InvitationStatus.ACEPTADA.name(), "STATUS_CHANGE");
+        auditService.log(acceptor.getId(), "DEBT", debt.getId(), "status",
+                DebtStatus.PENDIENTE_CONFIRMACION.name(), DebtStatus.ACTIVA.name(), "STATUS_CHANGE");
+
+        return toDto(invitation);
+    }
+
+    @Transactional
+    public InvitationDto decline(String token) {
+        User decliner = securityUtils.getCurrentUser();
+        Invitation invitation = invitationRepository.findByToken(token)
+                .orElseThrow(() -> new ResourceNotFoundException("Invitación no encontrada"));
+
+        assertResponsable(invitation);
+
+        invitation.setStatus(InvitationStatus.RECHAZADA);
+        invitation.setRespondedAt(LocalDateTime.now());
+        invitationRepository.save(invitation);
+
+        auditService.log(decliner.getId(), "INVITATION", invitation.getId(), "status",
+                InvitationStatus.PENDIENTE.name(), InvitationStatus.RECHAZADA.name(), "STATUS_CHANGE");
+        return toDto(invitation);
+    }
+
+    @Transactional
+    public void cancel(UUID invitationId) {
+        User user = securityUtils.getCurrentUser();
+        Invitation invitation = invitationRepository.findById(invitationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Invitación no encontrada"));
+
+        if (!invitation.getInvitedBy().getId().equals(user.getId())) {
+            throw new BadRequestException("Solo el remitente puede cancelar la invitación");
+        }
+        if (invitation.getStatus() != InvitationStatus.PENDIENTE) {
+            throw new BadRequestException("Solo se pueden cancelar invitaciones pendientes");
+        }
+
+        invitation.setStatus(InvitationStatus.CANCELADA);
+        invitationRepository.save(invitation);
+        auditService.log(user.getId(), "INVITATION", invitationId, "status",
+                InvitationStatus.PENDIENTE.name(), InvitationStatus.CANCELADA.name(), "STATUS_CHANGE");
+    }
+
+    @Transactional(readOnly = true)
+    public List<InvitationDto> listSent() {
+        User user = securityUtils.getCurrentUser();
+        return invitationRepository.findByInvitedByOrderByCreatedAtDesc(user)
+                .stream().map(this::toDto).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<InvitationDto> listReceived() {
+        User user = securityUtils.getCurrentUser();
+        return invitationRepository.findByInvitedEmailAndStatusOrderByCreatedAtDesc(
+                user.getEmail().toLowerCase(), InvitationStatus.PENDIENTE
+        ).stream().map(this::toDto).toList();
+    }
+
+    private void assertResponsable(Invitation invitation) {
+        if (invitation.getStatus() != InvitationStatus.PENDIENTE) {
+            throw new BadRequestException("Esta invitación ya fue respondida");
+        }
+        if (invitation.getExpiresAt().isBefore(LocalDateTime.now())) {
+            invitation.setStatus(InvitationStatus.EXPIRADA);
+            invitationRepository.save(invitation);
+            throw new BadRequestException("La invitación ha expirado");
+        }
+    }
+
+    private void linkAcceptorToDebt(Debt debt, User acceptor) {
+        if (debt.getDebtorUser() == null && debt.getDebtorContact() != null) {
+            debt.setDebtorUser(acceptor);
+            debt.setDebtorContact(null);
+        } else if (debt.getCreditorUser() == null && debt.getCreditorContact() != null) {
+            debt.setCreditorUser(acceptor);
+            debt.setCreditorContact(null);
+        }
+    }
+
+    private String generateToken() {
+        byte[] bytes = new byte[TOKEN_BYTES];
+        new SecureRandom().nextBytes(bytes);
+        return HexFormat.of().formatHex(bytes);
+    }
+
+    public InvitationDto toDto(Invitation inv) {
+        return new InvitationDto(
+                inv.getId(),
+                inv.getDebt().getId(),
+                inv.getInvitedBy().getId(),
+                inv.getInvitedEmail(),
+                inv.getAcceptedBy() != null ? inv.getAcceptedBy().getId() : null,
+                inv.getToken(),
+                inv.getStatus(),
+                inv.getExpiresAt(),
+                inv.getCreatedAt(),
+                inv.getRespondedAt()
+        );
+    }
+}
