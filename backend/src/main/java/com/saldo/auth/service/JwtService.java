@@ -6,12 +6,15 @@ import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.util.Date;
 
+@Slf4j
 @Service
 public class JwtService {
 
@@ -20,6 +23,17 @@ public class JwtService {
 
     @Value("${app.jwt.expiration-ms}")
     private long expirationMs;
+
+    @PostConstruct
+    void logKeyInfo() {
+        try {
+            SecretKey key = signingKey();
+            log.info("JWT signing key loaded: algorithm={}, keyLength={}bits", 
+                key.getAlgorithm(), key.getEncoded().length * 8);
+        } catch (Exception e) {
+            log.error("JWT signing key INVALID: {}", e.getMessage());
+        }
+    }
 
     public String generate(User user) {
         return Jwts.builder()
@@ -37,6 +51,7 @@ public class JwtService {
             parseClaims(token);
             return true;
         } catch (JwtException | IllegalArgumentException e) {
+            log.warn("JWT validation failed: {}: {}", e.getClass().getSimpleName(), e.getMessage());
             return false;
         }
     }
