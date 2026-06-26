@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '@/store/authStore'
 import { Button } from '@/components/ui/button'
@@ -9,6 +9,8 @@ export default function LoginPage() {
   const { t, i18n } = useTranslation()
   const { isAuthenticated } = useAuthStore()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const hasError = searchParams.has('error')
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -33,6 +35,11 @@ export default function LoginPage() {
             <CardDescription>{t('auth.loginSubtitle')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            {hasError && (
+              <div className="rounded-md bg-destructive/10 border border-destructive/20 px-3 py-2 text-sm text-destructive text-center">
+                {t('auth.authError')}
+              </div>
+            )}
             <Button
               className="w-full"
               size="lg"
