@@ -287,6 +287,25 @@ const es = {
         description: 'Recibí alertas antes de los vencimientos para nunca perderte un pago.',
       },
     },
+    faq: {
+      title: 'Preguntas frecuentes',
+      q1: {
+        q: 'Necesito una cuenta para usar Saldo?',
+        a: 'Si, podés registrarte fácilmente con tu cuenta de Google en segundos.',
+      },
+      q2: {
+        q: 'Puedo agregar deudas en distintas monedas?',
+        a: 'Si, Saldo soporta ARS, USD, EUR, BRL, UYU y USDT con conversión automática.',
+      },
+      q3: {
+        q: 'Mis contactos necesitan tener una cuenta?',
+        a: 'No necesariamente. Podés invitar a tus contactos por email y ellos decidirán si se unen.',
+      },
+      q4: {
+        q: 'Los datos son seguros?',
+        a: 'Tus datos están protegidos con autenticación segura y almacenamiento cifrado.',
+      },
+    },
     footer: {
       rights: 'Todos los derechos reservados',
     },

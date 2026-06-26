@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { Button } from '@/components/ui/button'
+import i18n from '@/i18n'
 
 interface ErrorBoundaryState {
   hasError: boolean
@@ -55,7 +56,9 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             </svg>
           </div>
           <div className="space-y-1">
-            <h2 className="text-xl font-semibold text-foreground">Algo salio mal</h2>
+            <h2 className="text-xl font-semibold text-foreground">
+              {i18n.t('errors.somethingWentWrong')}
+            </h2>
             {this.state.error?.message && (
               <p className="text-sm text-muted-foreground max-w-md">
                 {this.state.error.message}
@@ -63,7 +66,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             )}
           </div>
           <Button onClick={this.handleReset} variant="outline">
-            Intentar de nuevo
+            {i18n.t('errors.tryAgain')}
           </Button>
         </div>
       )

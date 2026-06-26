@@ -22,25 +22,6 @@ const FEATURES = [
 
 const FAQ_KEYS = ['q1', 'q2', 'q3', 'q4'] as const
 
-const FAQ_QA: Record<string, { q: string; a: string }> = {
-  q1: {
-    q: '¿Necesito una cuenta para usar Saldo?',
-    a: 'Sí, podés registrarte fácilmente con tu cuenta de Google en segundos.',
-  },
-  q2: {
-    q: '¿Puedo agregar deudas en distintas monedas?',
-    a: 'Sí, Saldo soporta ARS, USD, EUR, BRL, UYU y USDT con conversión automática.',
-  },
-  q3: {
-    q: '¿Mis contactos necesitan tener una cuenta?',
-    a: 'No necesariamente. Podés invitar a tus contactos por email y ellos decidirán si se unen.',
-  },
-  q4: {
-    q: '¿Los datos son seguros?',
-    a: 'Tus datos están protegidos con autenticación segura y almacenamiento cifrado.',
-  },
-}
-
 export default function LandingPage() {
   const { t } = useTranslation()
   const [openFaq, setOpenFaq] = useState<string | null>(null)
@@ -125,7 +106,9 @@ export default function LandingPage() {
       {/* FAQ */}
       <section className="py-20 px-4 bg-muted/30">
         <div className="container mx-auto max-w-2xl">
-          <h2 className="text-3xl font-bold text-center text-foreground mb-12">FAQ</h2>
+          <h2 className="text-3xl font-bold text-center text-foreground mb-12">
+            {t('landing.faq.title')}
+          </h2>
           <div className="space-y-3">
             {FAQ_KEYS.map((key) => (
               <div key={key} className="border rounded-lg bg-card overflow-hidden">
@@ -133,7 +116,7 @@ export default function LandingPage() {
                   className="w-full flex items-center justify-between p-4 text-left text-sm font-medium text-foreground hover:bg-muted/50 transition-colors"
                   onClick={() => setOpenFaq(openFaq === key ? null : key)}
                 >
-                  {FAQ_QA[key].q}
+                  {t(`landing.faq.${key}.q`)}
                   <ChevronDown
                     className={`h-4 w-4 text-muted-foreground transition-transform shrink-0 ml-4 ${
                       openFaq === key ? 'rotate-180' : ''
@@ -142,7 +125,7 @@ export default function LandingPage() {
                 </button>
                 {openFaq === key && (
                   <div className="px-4 pb-4 text-sm text-muted-foreground">
-                    {FAQ_QA[key].a}
+                    {t(`landing.faq.${key}.a`)}
                   </div>
                 )}
               </div>
