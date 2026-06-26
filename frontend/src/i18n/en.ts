@@ -287,6 +287,25 @@ const en = {
         description: 'Get alerts before due dates so you never miss a payment.',
       },
     },
+    faq: {
+      title: 'Frequently asked questions',
+      q1: {
+        q: 'Do I need an account to use Saldo?',
+        a: 'Yes, you can sign up easily with your Google account in seconds.',
+      },
+      q2: {
+        q: 'Can I add debts in different currencies?',
+        a: 'Yes, Saldo supports ARS, USD, EUR, BRL, UYU and USDT with automatic conversion.',
+      },
+      q3: {
+        q: 'Do my contacts need to have an account?',
+        a: 'Not necessarily. You can invite your contacts by email and they decide whether to join.',
+      },
+      q4: {
+        q: 'Is my data secure?',
+        a: 'Your data is protected with secure authentication and encrypted storage.',
+      },
+    },
     footer: {
       rights: 'All rights reserved',
     },
