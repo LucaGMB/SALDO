@@ -3,6 +3,7 @@ package com.saldo.common.config;
 import com.saldo.auth.filter.JwtAuthFilter;
 import com.saldo.auth.handler.OAuth2SuccessHandler;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,6 +16,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 import static org.springframework.security.config.Customizer.withDefaults;
 
+@Slf4j
 @Configuration
 @EnableWebSecurity
 @RequiredArgsConstructor
@@ -51,8 +53,10 @@ public class SecurityConfig {
                 )
                 .oauth2Login(oauth2 -> oauth2
                         .successHandler(oAuth2SuccessHandler)
-                        .failureHandler((req, res, ex) ->
-                                res.sendRedirect(frontendUrl + "/login?error=auth_error"))
+                        .failureHandler((req, res, ex) -> {
+                            log.error("OAuth2 authentication failed: {}", ex.getMessage(), ex);
+                            res.sendRedirect(frontendUrl + "/login?error=auth_error");
+                        })
                 )
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();
