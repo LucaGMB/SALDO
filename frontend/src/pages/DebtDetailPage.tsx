@@ -6,14 +6,12 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import {
-  ArrowLeft, Archive, Trash2, Plus, TrendingUp, Users, Repeat, Upload, FileText, Paperclip,
+  ArrowLeft, Archive, Trash2, Plus, TrendingUp, Users, Repeat, Paperclip,
 } from 'lucide-react'
 import { getDebt, archiveDebt, deleteDebt, listDebts } from '@/api/debts'
 import { listPayments, recordPayment } from '@/api/payments'
 import { getAuditLog } from '@/api/audit'
-import {
-  listAttachments, uploadAttachment, uploadPaymentAttachment, deleteAttachment, getDownloadUrl,
-} from '@/api/attachments'
+import { uploadPaymentAttachment } from '@/api/attachments'
 import { getContact } from '@/api/contacts'
 import { useAuthStore } from '@/store/authStore'
 import { toast } from '@/hooks/useToast'
@@ -119,30 +117,6 @@ export default function DebtDetailPage() {
     queryKey: ['audit', id],
     queryFn: () => getAuditLog('DEBT', id!),
     enabled: !!id,
-  })
-
-  const { data: attachmentsList, isLoading: loadingAttachments } = useQuery({
-    queryKey: ['attachments', id],
-    queryFn: () => listAttachments(id!),
-    enabled: !!id,
-  })
-
-  const { mutate: doUpload, isPending: uploading } = useMutation({
-    mutationFn: ({ debtId, file }: { debtId: string; file: File }) => uploadAttachment(debtId, file),
-    onSuccess: () => {
-      toast({ title: t('attachments.uploadSuccess') })
-      void queryClient.invalidateQueries({ queryKey: ['attachments', id] })
-    },
-    onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
-  })
-
-  const { mutate: doDeleteAttachment, isPending: deletingAttachment } = useMutation({
-    mutationFn: (attachmentId: string) => deleteAttachment(attachmentId),
-    onSuccess: () => {
-      toast({ title: t('attachments.deleteSuccess') })
-      void queryClient.invalidateQueries({ queryKey: ['attachments', id] })
-    },
-    onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
   })
 
   const { data: installments, isLoading: loadingInstallments } = useQuery({
