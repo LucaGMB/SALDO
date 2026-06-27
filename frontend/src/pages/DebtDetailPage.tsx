@@ -6,9 +6,10 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import {
-  ArrowLeft, Archive, Trash2, Plus, TrendingUp, Users, Repeat, Paperclip,
+  ArrowLeft, Archive, Pencil, Plus, TrendingUp, Users, Repeat, Paperclip,
 } from 'lucide-react'
-import { getDebt, archiveDebt, deleteDebt, listDebts } from '@/api/debts'
+import { getDebt, archiveDebt, listDebts } from '@/api/debts'
+import { EditDebtDialog } from '@/pages/debts/EditDebtDialog'
 import { listPayments, recordPayment } from '@/api/payments'
 import { getAuditLog } from '@/api/audit'
 import { uploadPaymentAttachment } from '@/api/attachments'
@@ -96,7 +97,7 @@ export default function DebtDetailPage() {
   const queryClient = useQueryClient()
   const { user } = useAuthStore()
 
-  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [paymentFile, setPaymentFile] = useState<File | null>(null)
@@ -140,22 +141,13 @@ export default function DebtDetailPage() {
   const showInstallmentsTab = isInstallmentParent || isRecurringParent
   const loadingInstallments = isInstallmentParent ? false : loadingRecurring
 
-  const { mutate: doDelete, isPending: deleting } = useMutation({
-    mutationFn: () => deleteDebt(id!),
-    onSuccess: () => {
-      toast({ title: t('debts.deleteSuccess') })
-      void queryClient.invalidateQueries({ queryKey: ['debts'] })
-      navigate('/app/debts', { replace: true })
-    },
-    onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
-  })
-
   const { mutate: doArchive, isPending: archiving } = useMutation({
     mutationFn: () => archiveDebt(id!),
     onSuccess: () => {
       toast({ title: t('debts.archiveSuccess') })
       void queryClient.invalidateQueries({ queryKey: ['debts'] })
       void queryClient.invalidateQueries({ queryKey: ['debts', id] })
+      navigate('/app/debts', { replace: true })
       setArchiveOpen(false)
     },
     onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
@@ -218,6 +210,8 @@ export default function DebtDetailPage() {
 
   const isCreditor = debt.creditorUserId === user?.id
   const isDebtor = debt.debtorUserId === user?.id
+  const EDITABLE_STATUSES = ['FUTURA', 'ACTIVA', 'PARCIALMENTE_PAGADA', 'VENCIDA'] as const
+  const canEdit = EDITABLE_STATUSES.includes(debt.status as typeof EDITABLE_STATUSES[number])
 
   const paid = debt.originalAmount - debt.balance
   const paidPct = debt.originalAmount > 0 ? Math.min(100, (paid / debt.originalAmount) * 100) : 0
@@ -280,18 +274,21 @@ export default function DebtDetailPage() {
           <Plus className="h-4 w-4" />
           {t('payments.newPayment')}
         </Button>
+        {canEdit && (
+          <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+            <Pencil className="h-4 w-4" />
+            {t('common.edit')}
+          </Button>
+        )}
         <Button
           variant="outline"
           size="sm"
           onClick={() => setArchiveOpen(true)}
           disabled={debt.archived}
+          className="text-destructive border-destructive/30 hover:bg-destructive/10"
         >
           <Archive className="h-4 w-4" />
           {t('debts.archiveDebt')}
-        </Button>
-        <Button variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
-          <Trash2 className="h-4 w-4" />
-          {t('debts.deleteDebt')}
         </Button>
       </div>
 
@@ -688,9 +685,14 @@ export default function DebtDetailPage() {
                 <Card key={log.id}>
                   <CardContent className="py-3 px-4">
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-muted-foreground">
-                        {log.action}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-muted-foreground">
+                          {log.action}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {log.actorName ?? t('common.unknown')}
+                        </span>
+                      </div>
                       <span className="text-xs text-muted-foreground">
                         {format(new Date(log.createdAt), 'dd/MM/yyyy HH:mm')}
                       </span>
@@ -711,17 +713,10 @@ export default function DebtDetailPage() {
 
       </Tabs>
 
-      {/* Confirm Delete */}
-      <ConfirmDialog
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
-        title={t('debts.confirmDelete')}
-        description={t('debts.confirmDeleteMessage')}
-        confirmLabel={t('common.delete')}
-        onConfirm={() => doDelete()}
-        destructive
-        loading={deleting}
-      />
+      {/* Edit Dialog */}
+      {debt && canEdit && (
+        <EditDebtDialog open={editOpen} onOpenChange={setEditOpen} debt={debt} />
+      )}
 
       {/* Confirm Archive */}
       <ConfirmDialog
@@ -731,6 +726,7 @@ export default function DebtDetailPage() {
         description={t('debts.confirmArchiveMessage')}
         confirmLabel={t('debts.archiveDebt')}
         onConfirm={() => doArchive()}
+        destructive
         loading={archiving}
       />
 

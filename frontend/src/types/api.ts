@@ -169,7 +169,8 @@ export interface InvitationDto {
 
 export interface AuditLogDto {
   id: string
-  actorId: string
+  actorId: string | null
+  actorName: string | null
   entityType: string
   entityId: string
   fieldName: string | null
