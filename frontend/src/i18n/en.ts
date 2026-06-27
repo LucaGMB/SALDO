@@ -194,6 +194,13 @@ const en = {
     createSuccess: 'Contact created',
     updateSuccess: 'Contact updated',
     search: 'Search contacts...',
+    invite: 'Invite to SALDO',
+    linked: 'Linked',
+    inviteResult: {
+      linked: 'Contact linked successfully',
+      already_linked: 'This contact is already linked to a user',
+      no_match: 'No registered user found with that email. You can link them once they sign up.',
+    },
   },
 
   payments: {
@@ -236,6 +243,7 @@ const en = {
     preview: {
       title: 'Debt invitation',
       description: 'You have been invited to join a debt on Saldo',
+      joinDescription: 'You have been invited to join SALDO',
       loginRequired: 'You need to sign in to accept this invitation',
     },
     statusLabels: {

@@ -3,6 +3,7 @@ package com.saldo.contact.controller;
 import com.saldo.common.dto.PageResponse;
 import com.saldo.contact.dto.ContactDto;
 import com.saldo.contact.dto.CreateContactRequest;
+import com.saldo.contact.dto.InviteContactResult;
 import com.saldo.contact.dto.UpdateContactRequest;
 import com.saldo.contact.service.ContactService;
 import jakarta.validation.Valid;
@@ -55,5 +56,10 @@ public class ContactController {
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         contactService.delete(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/invite")
+    public ResponseEntity<InviteContactResult> inviteContact(@PathVariable UUID id) {
+        return ResponseEntity.ok(contactService.inviteContact(id));
     }
 }

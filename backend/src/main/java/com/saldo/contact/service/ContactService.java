@@ -3,9 +3,11 @@ package com.saldo.contact.service;
 import com.saldo.audit.service.AuditService;
 import com.saldo.common.SecurityUtils;
 import com.saldo.common.dto.PageResponse;
+import com.saldo.common.exception.BadRequestException;
 import com.saldo.common.exception.ResourceNotFoundException;
 import com.saldo.contact.dto.ContactDto;
 import com.saldo.contact.dto.CreateContactRequest;
+import com.saldo.contact.dto.InviteContactResult;
 import com.saldo.contact.dto.UpdateContactRequest;
 import com.saldo.contact.model.Contact;
 import com.saldo.contact.repository.ContactRepository;
@@ -106,6 +108,35 @@ public class ContactService {
                 .orElseThrow(() -> new ResourceNotFoundException("Contacto no encontrado"));
         auditService.log(currentUser.getId(), "CONTACT", contact.getId(), "status", null, "DELETED", "DELETE");
         contactRepository.delete(contact);
+    }
+
+    @Transactional
+    public InviteContactResult inviteContact(UUID id) {
+        User currentUser = securityUtils.getCurrentUser();
+        Contact contact = contactRepository.findByIdAndOwner(id, currentUser)
+                .orElseThrow(() -> new ResourceNotFoundException("Contacto no encontrado"));
+
+        if (contact.getLinkedUser() != null) {
+            return new InviteContactResult("already_linked", toDto(contact));
+        }
+
+        if (contact.getEmail() != null) {
+            String normalizedEmail = contact.getEmail().toLowerCase();
+            var maybeUser = userRepository.findByEmail(normalizedEmail);
+            if (maybeUser.isPresent()) {
+                User linked = maybeUser.get();
+                if (linked.getId().equals(currentUser.getId())) {
+                    throw new BadRequestException("No puedes vincularte a ti mismo como contacto");
+                }
+                contact.setLinkedUser(linked);
+                Contact saved = contactRepository.save(contact);
+                auditService.log(currentUser.getId(), "CONTACT", saved.getId(),
+                        "linkedUser", null, linked.getId().toString(), "LINK");
+                return new InviteContactResult("linked", toDto(saved));
+            }
+        }
+
+        return new InviteContactResult("no_match", toDto(contact));
     }
 
     public ContactDto toDto(Contact contact) {
