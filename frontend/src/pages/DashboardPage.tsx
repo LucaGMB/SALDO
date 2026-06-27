@@ -21,21 +21,25 @@ export default function DashboardPage() {
   const { data: activeDebts, isLoading: loadingActive } = useQuery({
     queryKey: ['debts', 'active'],
     queryFn: () => listDebts({ status: 'ACTIVA', size: 100 }),
+    refetchInterval: 1000 * 30,
   })
 
   const { data: overdueDebts, isLoading: loadingOverdue } = useQuery({
     queryKey: ['debts', 'overdue'],
     queryFn: () => listDebts({ status: 'VENCIDA', size: 10 }),
+    refetchInterval: 1000 * 30,
   })
 
   const { data: recentDebts, isLoading: loadingRecent } = useQuery({
     queryKey: ['debts', 'recent'],
     queryFn: () => listDebts({ sortBy: 'updatedAt', sortDir: 'desc', size: 5 }),
+    refetchInterval: 1000 * 30,
   })
 
   const { data: receivedInvitations } = useQuery({
     queryKey: ['invitations', 'received'],
     queryFn: () => listReceived(),
+    refetchInterval: 1000 * 30,
   })
 
   const pendingCount =

@@ -57,6 +57,7 @@ export default function DebtsPage() {
         size: 20,
       })
     },
+    refetchInterval: 1000 * 30,
   })
 
   const debts = data?.content ?? []

@@ -105,18 +105,21 @@ export default function DebtDetailPage() {
     queryKey: ['debts', id],
     queryFn: () => getDebt(id!),
     enabled: !!id,
+    refetchInterval: 1000 * 30,
   })
 
   const { data: payments, isLoading: loadingPayments } = useQuery({
     queryKey: ['payments', id],
     queryFn: () => listPayments(id!),
     enabled: !!id,
+    refetchInterval: 1000 * 30,
   })
 
   const { data: auditLog, isLoading: loadingAudit } = useQuery({
     queryKey: ['audit', id],
     queryFn: () => getAuditLog('DEBT', id!),
     enabled: !!id,
+    refetchInterval: 1000 * 60,
   })
 
   const { data: installments, isLoading: loadingInstallments } = useQuery({
