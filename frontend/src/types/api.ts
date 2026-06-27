@@ -1,5 +1,5 @@
 export type DebtStatus =
-  | 'BORRADOR'
+  | 'CREADA'
   | 'PENDIENTE'
   | 'PENDIENTE_CONFIRMACION'
   | 'ACTIVA'

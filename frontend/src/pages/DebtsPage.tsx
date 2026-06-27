@@ -32,7 +32,7 @@ const STATUS_FILTERS: StatusFilter[] = [
   'ACTIVA',
   'VENCIDA',
   'PAGADA',
-  'BORRADOR',
+  'CREADA',
   'ARCHIVADA',
 ]
 

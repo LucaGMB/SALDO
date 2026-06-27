@@ -133,7 +133,7 @@ const es = {
       archived: 'Archivadas',
     },
     statusLabels: {
-      BORRADOR: 'Borrador',
+      CREADA: 'Creada',
       PENDIENTE: 'Pendiente',
       PENDIENTE_CONFIRMACION: 'Pendiente de confirmacion',
       ACTIVA: 'Activa',
