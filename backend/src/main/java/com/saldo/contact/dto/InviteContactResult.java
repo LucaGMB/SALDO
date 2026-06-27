@@ -2,5 +2,6 @@ package com.saldo.contact.dto;
 
 public record InviteContactResult(
         String type,
-        ContactDto contact
+        ContactDto contact,
+        String inviteLink
 ) {}

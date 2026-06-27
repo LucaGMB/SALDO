@@ -1,7 +1,5 @@
 export type DebtStatus =
-  | 'CREADA'
-  | 'PENDIENTE'
-  | 'PENDIENTE_CONFIRMACION'
+  | 'BORRADOR'
   | 'ACTIVA'
   | 'PARCIALMENTE_PAGADA'
   | 'PAGADA'
@@ -107,11 +105,13 @@ export interface PaymentDto {
   description: string | null
   recordedById: string
   createdAt: string
+  hasAttachment: boolean
 }
 
 export interface InvitationDto {
   id: string
-  debtId: string
+  debtId: string | null
+  contactId: string | null
   invitedById: string
   invitedEmail: string | null
   acceptedById: string | null

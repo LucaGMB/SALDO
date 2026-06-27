@@ -135,9 +135,7 @@ const es = {
       archived: 'Archivadas',
     },
     statusLabels: {
-      CREADA: 'Creada',
-      PENDIENTE: 'Pendiente',
-      PENDIENTE_CONFIRMACION: 'Pendiente de confirmacion',
+      BORRADOR: 'Borrador',
       ACTIVA: 'Activa',
       PARCIALMENTE_PAGADA: 'Parcialmente pagada',
       PAGADA: 'Pagada',
@@ -203,7 +201,12 @@ const es = {
       linked: 'Contacto vinculado exitosamente',
       already_linked: 'Este contacto ya esta vinculado a un usuario',
       no_match: 'No se encontro un usuario registrado con ese email. Podras vincularlo cuando se registre.',
+      invite_sent: 'Invitacion enviada',
+      no_email: 'Este contacto no tiene email. Agrega un email para poder invitarlo.',
     },
+    inviteLinkTitle: 'Link de invitacion',
+    inviteLinkDescription: 'Comparti este link por WhatsApp o cualquier otro medio para que tu contacto se una a SALDO y quede vinculado automaticamente.',
+    inviteLinkCopied: 'Link copiado',
   },
 
   payments: {

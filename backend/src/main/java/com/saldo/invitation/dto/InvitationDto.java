@@ -8,6 +8,7 @@ import java.util.UUID;
 public record InvitationDto(
         UUID id,
         UUID debtId,
+        UUID contactId,
         UUID invitedById,
         String invitedEmail,
         UUID acceptedById,

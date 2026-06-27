@@ -5,6 +5,8 @@ import com.saldo.common.SecurityUtils;
 import com.saldo.common.dto.PageResponse;
 import com.saldo.common.exception.BadRequestException;
 import com.saldo.common.exception.ResourceNotFoundException;
+import com.saldo.contact.model.Contact;
+import com.saldo.contact.repository.ContactRepository;
 import com.saldo.debt.model.Debt;
 import com.saldo.debt.model.DebtStatus;
 import com.saldo.debt.repository.DebtRepository;
@@ -38,6 +40,7 @@ public class InvitationService {
 
     private final InvitationRepository invitationRepository;
     private final DebtRepository debtRepository;
+    private final ContactRepository contactRepository;
     private final UserRepository userRepository;
     private final AuditService auditService;
     private final SecurityUtils securityUtils;
@@ -66,13 +69,6 @@ public class InvitationService {
                 .expiresAt(LocalDateTime.now().plusDays(EXPIRY_DAYS))
                 .build());
 
-        if (debt.getStatus() == DebtStatus.CREADA) {
-            debt.setStatus(DebtStatus.PENDIENTE_CONFIRMACION);
-            debtRepository.save(debt);
-            auditService.log(sender.getId(), "DEBT", debt.getId(), "status",
-                    DebtStatus.CREADA.name(), DebtStatus.PENDIENTE_CONFIRMACION.name(), "STATUS_CHANGE");
-        }
-
         auditService.log(sender.getId(), "INVITATION", invitation.getId(), "status",
                 null, InvitationStatus.PENDIENTE.name(), "CREATE");
         return toDto(invitation);
@@ -98,15 +94,23 @@ public class InvitationService {
         invitation.setRespondedAt(LocalDateTime.now());
         invitationRepository.save(invitation);
 
-        Debt debt = invitation.getDebt();
-        linkAcceptorToDebt(debt, acceptor);
-        debt.setStatus(DebtStatus.ACTIVA);
-        debtRepository.save(debt);
-
         auditService.log(acceptor.getId(), "INVITATION", invitation.getId(), "status",
                 InvitationStatus.PENDIENTE.name(), InvitationStatus.ACEPTADA.name(), "STATUS_CHANGE");
-        auditService.log(acceptor.getId(), "DEBT", debt.getId(), "status",
-                DebtStatus.PENDIENTE_CONFIRMACION.name(), DebtStatus.ACTIVA.name(), "STATUS_CHANGE");
+
+        if (invitation.getContact() != null) {
+            Contact contact = invitation.getContact();
+            contact.setLinkedUser(acceptor);
+            contactRepository.save(contact);
+            auditService.log(acceptor.getId(), "CONTACT", contact.getId(),
+                    "linkedUser", null, acceptor.getId().toString(), "LINK");
+        } else {
+            Debt debt = invitation.getDebt();
+            linkAcceptorToDebt(debt, acceptor);
+            debt.setStatus(DebtStatus.ACTIVA);
+            debtRepository.save(debt);
+            auditService.log(acceptor.getId(), "DEBT", debt.getId(), "status",
+                    DebtStatus.ACTIVA.name(), DebtStatus.ACTIVA.name(), "STATUS_CHANGE");
+        }
 
         return toDto(invitation);
     }
@@ -202,7 +206,8 @@ public class InvitationService {
     public InvitationDto toDto(Invitation inv) {
         return new InvitationDto(
                 inv.getId(),
-                inv.getDebt().getId(),
+                inv.getDebt() != null ? inv.getDebt().getId() : null,
+                inv.getContact() != null ? inv.getContact().getId() : null,
                 inv.getInvitedBy().getId(),
                 inv.getInvitedEmail(),
                 inv.getAcceptedBy() != null ? inv.getAcceptedBy().getId() : null,

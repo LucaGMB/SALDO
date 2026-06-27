@@ -1,5 +1,6 @@
 package com.saldo.invitation.model;
 
+import com.saldo.contact.model.Contact;
 import com.saldo.debt.model.Debt;
 import com.saldo.user.model.User;
 import jakarta.persistence.*;
@@ -31,8 +32,12 @@ public class Invitation {
     private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "debt_id", nullable = false)
+    @JoinColumn(name = "debt_id", nullable = true)
     private Debt debt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "contact_id")
+    private Contact contact;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "invited_by", nullable = false)
