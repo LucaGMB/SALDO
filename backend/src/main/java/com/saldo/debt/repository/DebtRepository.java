@@ -7,6 +7,7 @@ import com.saldo.user.model.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -78,4 +79,12 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
               AND (d.creditorContact = :contact OR d.debtorContact = :contact)
             """)
     List<Debt> findAllForContact(@Param("contact") Contact contact);
+
+    @Modifying
+    @Query("UPDATE Debt d SET d.creditorContact = NULL WHERE d.creditorContact = :contact")
+    void clearCreditorContact(@Param("contact") Contact contact);
+
+    @Modifying
+    @Query("UPDATE Debt d SET d.debtorContact = NULL WHERE d.debtorContact = :contact")
+    void clearDebtorContact(@Param("contact") Contact contact);
 }

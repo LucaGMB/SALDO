@@ -126,6 +126,8 @@ public class ContactService {
             );
         }
 
+        debtRepository.clearCreditorContact(contact);
+        debtRepository.clearDebtorContact(contact);
         invitationRepository.deleteByContact(contact);
         auditService.log(currentUser.getId(), "CONTACT", contact.getId(), "status", null, "DELETED", "DELETE");
         contactRepository.delete(contact);
