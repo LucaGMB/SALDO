@@ -85,7 +85,7 @@ public class ContactService {
         }
 
         Contact saved = contactRepository.save(builder.build());
-        auditService.log(currentUser.getId(), "CONTACT", saved.getId(), "status", null, "CREATED", "CREATE");
+        auditService.log(currentUser, "CONTACT", saved.getId(), "status", null, "CREATED", "CREATE");
         return toDto(saved);
     }
 
@@ -110,7 +110,7 @@ public class ContactService {
         }
 
         Contact saved = contactRepository.save(contact);
-        auditService.log(currentUser.getId(), "CONTACT", saved.getId(), "update", null, "UPDATED", "UPDATE");
+        auditService.log(currentUser, "CONTACT", saved.getId(), "update", null, "UPDATED", "UPDATE");
         return toDto(saved);
     }
 
@@ -136,12 +136,12 @@ public class ContactService {
                     .ifPresent(mirror -> {
                         mirror.setLinkedUser(null);
                         contactRepository.save(mirror);
-                        auditService.log(contact.getLinkedUser().getId(), "CONTACT", mirror.getId(),
+                        auditService.log(contact.getLinkedUser(), "CONTACT", mirror.getId(),
                                 "linkedUser", currentUser.getId().toString(), null, "UNLINK");
                     });
         }
 
-        auditService.log(currentUser.getId(), "CONTACT", contact.getId(), "status", null, "DELETED", "DELETE");
+        auditService.log(currentUser, "CONTACT", contact.getId(), "status", null, "DELETED", "DELETE");
         contactRepository.delete(contact);
     }
 
@@ -185,7 +185,7 @@ public class ContactService {
                 .expiresAt(LocalDateTime.now().plusDays(30))
                 .build());
 
-        auditService.log(currentUser.getId(), "CONTACT", contact.getId(),
+        auditService.log(currentUser, "CONTACT", contact.getId(),
                 "invitation", null, targetUser.getId().toString(), "INVITE");
         return new InviteContactResult("invitation_sent", toDto(contact), null);
     }

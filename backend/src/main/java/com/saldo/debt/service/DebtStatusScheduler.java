@@ -30,13 +30,13 @@ public class DebtStatusScheduler {
 
         int count = 0;
         for (Debt debt : active) {
-            auditService.log(debt.getCreator().getId(), "DEBT", debt.getId(),
+            auditService.logSystem("DEBT", debt.getId(),
                     "status", DebtStatus.ACTIVA.name(), DebtStatus.VENCIDA.name(), "STATUS_CHANGE");
             debt.setStatus(DebtStatus.VENCIDA);
             count++;
         }
         for (Debt debt : partial) {
-            auditService.log(debt.getCreator().getId(), "DEBT", debt.getId(),
+            auditService.logSystem("DEBT", debt.getId(),
                     "status", DebtStatus.PARCIALMENTE_PAGADA.name(), DebtStatus.VENCIDA.name(), "STATUS_CHANGE");
             debt.setStatus(DebtStatus.VENCIDA);
             count++;
@@ -56,7 +56,7 @@ public class DebtStatusScheduler {
         List<Debt> toActivate = debtRepository.findInstallmentsToActivate(today);
 
         for (Debt debt : toActivate) {
-            auditService.log(debt.getCreator().getId(), "DEBT", debt.getId(),
+            auditService.logSystem("DEBT", debt.getId(),
                     "status", DebtStatus.FUTURA.name(), DebtStatus.ACTIVA.name(), "STATUS_CHANGE");
             debt.setStatus(DebtStatus.ACTIVA);
         }

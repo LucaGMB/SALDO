@@ -70,7 +70,7 @@ public class DebtController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
-        debtService.delete(id);
+        debtService.archive(id);
         return ResponseEntity.noContent().build();
     }
 }

@@ -65,7 +65,7 @@ public class AttachmentService {
                 .uploadedBy(user)
                 .build());
 
-        auditService.log(user.getId(), "ATTACHMENT", attachment.getId(), "fileKey", null, key, "CREATE");
+        auditService.log(user, "ATTACHMENT", attachment.getId(), "fileKey", null, key, "CREATE");
         return new PresignedUrlResponse(attachment.getId(), uploadUrl, key);
     }
 
@@ -93,7 +93,7 @@ public class AttachmentService {
                 .uploadedBy(user)
                 .build());
 
-        auditService.log(user.getId(), "ATTACHMENT", attachment.getId(), "fileKey", null, key, "CREATE");
+        auditService.log(user, "ATTACHMENT", attachment.getId(), "fileKey", null, key, "CREATE");
         return new PresignedUrlResponse(attachment.getId(), uploadUrl, key);
     }
 
@@ -134,7 +134,7 @@ public class AttachmentService {
         if (minioService != null) {
             minioService.deleteObject(attachment.getFileKey());
         }
-        auditService.log(user.getId(), "ATTACHMENT", attachmentId, "status", null, "DELETED", "DELETE");
+        auditService.log(user, "ATTACHMENT", attachmentId, "status", null, "DELETED", "DELETE");
         attachmentRepository.delete(attachment);
     }
 

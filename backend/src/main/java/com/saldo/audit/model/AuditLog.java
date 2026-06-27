@@ -26,8 +26,11 @@ public class AuditLog {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "actor_id", nullable = false)
+    @Column(name = "actor_id")
     private UUID actorId;
+
+    @Column(name = "actor_name", length = 255)
+    private String actorName;
 
     @Column(name = "entity_type", nullable = false, length = 50)
     private String entityType;

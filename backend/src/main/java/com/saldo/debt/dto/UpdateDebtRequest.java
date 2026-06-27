@@ -6,6 +6,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Size;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -25,6 +26,8 @@ public record UpdateDebtRequest(
         LocalDate dueDate,
 
         @DecimalMin(value = "0.01") BigDecimal originalAmount,
+
+        @Min(1) Integer totalInstallments,
 
         DebtStatus status,
 

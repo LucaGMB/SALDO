@@ -68,7 +68,7 @@ public class InvitationService {
                 .expiresAt(LocalDateTime.now().plusDays(EXPIRY_DAYS))
                 .build());
 
-        auditService.log(sender.getId(), "INVITATION", invitation.getId(), "status",
+        auditService.log(sender, "INVITATION", invitation.getId(), "status",
                 null, InvitationStatus.PENDIENTE.name(), "CREATE");
         return toDto(invitation);
     }
@@ -93,14 +93,14 @@ public class InvitationService {
         invitation.setRespondedAt(LocalDateTime.now());
         invitationRepository.save(invitation);
 
-        auditService.log(acceptor.getId(), "INVITATION", invitation.getId(), "status",
+        auditService.log(acceptor, "INVITATION", invitation.getId(), "status",
                 InvitationStatus.PENDIENTE.name(), InvitationStatus.ACEPTADA.name(), "STATUS_CHANGE");
 
         if (invitation.getContact() != null) {
             Contact contact = invitation.getContact();
             contact.setLinkedUser(acceptor);
             contactRepository.save(contact);
-            auditService.log(acceptor.getId(), "CONTACT", contact.getId(),
+            auditService.log(acceptor, "CONTACT", contact.getId(),
                     "linkedUser", null, acceptor.getId().toString(), "LINK");
 
             User sender = invitation.getInvitedBy();
@@ -113,14 +113,14 @@ public class InvitationService {
                         .autoAcceptDebts(false)
                         .build();
                 Contact savedMirror = contactRepository.save(mirror);
-                auditService.log(acceptor.getId(), "CONTACT", savedMirror.getId(), "status", null, "CREATED", "CREATE");
+                auditService.log(acceptor, "CONTACT", savedMirror.getId(), "status", null, "CREATED", "CREATE");
             }
         } else {
             Debt debt = invitation.getDebt();
             linkAcceptorToDebt(debt, acceptor);
             debt.setStatus(DebtStatus.ACTIVA);
             debtRepository.save(debt);
-            auditService.log(acceptor.getId(), "DEBT", debt.getId(), "status",
+            auditService.log(acceptor, "DEBT", debt.getId(), "status",
                     DebtStatus.ACTIVA.name(), DebtStatus.ACTIVA.name(), "STATUS_CHANGE");
         }
 
@@ -139,7 +139,7 @@ public class InvitationService {
         invitation.setRespondedAt(LocalDateTime.now());
         invitationRepository.save(invitation);
 
-        auditService.log(decliner.getId(), "INVITATION", invitation.getId(), "status",
+        auditService.log(decliner, "INVITATION", invitation.getId(), "status",
                 InvitationStatus.PENDIENTE.name(), InvitationStatus.RECHAZADA.name(), "STATUS_CHANGE");
         return toDto(invitation);
     }
@@ -159,7 +159,7 @@ public class InvitationService {
 
         invitation.setStatus(InvitationStatus.CANCELADA);
         invitationRepository.save(invitation);
-        auditService.log(user.getId(), "INVITATION", invitationId, "status",
+        auditService.log(user, "INVITATION", invitationId, "status",
                 InvitationStatus.PENDIENTE.name(), InvitationStatus.CANCELADA.name(), "STATUS_CHANGE");
     }
 

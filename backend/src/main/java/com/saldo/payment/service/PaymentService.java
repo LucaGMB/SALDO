@@ -77,7 +77,7 @@ public class PaymentService {
                 .build();
 
         Payment saved = paymentRepository.save(payment);
-        auditService.log(user.getId(), "PAYMENT", saved.getId(), "amount",
+        auditService.log(user, "PAYMENT", saved.getId(), "amount",
                 null, req.amount().toPlainString(), "CREATE");
 
         updateDebtStatus(debt);

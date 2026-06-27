@@ -1,0 +1,2 @@
+ALTER TABLE audit_logs ADD COLUMN actor_name VARCHAR(255);
+ALTER TABLE audit_logs ALTER COLUMN actor_id DROP NOT NULL;

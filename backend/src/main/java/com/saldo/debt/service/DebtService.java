@@ -31,6 +31,7 @@ import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -150,7 +151,7 @@ public class DebtService {
         if (req.recurringConfig() != null) builder.recurringConfig(toRecurringConfig(req.recurringConfig()));
 
         Debt saved = debtRepository.save(builder.build());
-        auditService.log(creator.getId(), "DEBT", saved.getId(), "status", null, DebtStatus.ACTIVA.name(), "CREATE");
+        auditService.log(creator, "DEBT", saved.getId(), "status", null, DebtStatus.ACTIVA.name(), "CREATE");
 
         if (isInstallmentParent) {
             generateInstallments(saved, instCfg);
@@ -297,7 +298,7 @@ public class DebtService {
                 .expiresAt(LocalDateTime.now().plusDays(30))
                 .build());
 
-        auditService.log(creator.getId(), "INVITATION", invitation.getId(), "status",
+        auditService.log(creator, "INVITATION", invitation.getId(), "status",
                 null, InvitationStatus.PENDIENTE.name(), "CREATE");
 
         contactRepository.findByOwnerAndLinkedUser(linkedUser, creator).ifPresent(mirrorContact -> {
@@ -306,11 +307,15 @@ public class DebtService {
                 invitation.setAcceptedBy(linkedUser);
                 invitation.setRespondedAt(LocalDateTime.now());
                 invitationRepository.save(invitation);
-                auditService.log(linkedUser.getId(), "INVITATION", invitation.getId(), "status",
+                auditService.log(linkedUser, "INVITATION", invitation.getId(), "status",
                         InvitationStatus.PENDIENTE.name(), InvitationStatus.ACEPTADA.name(), "AUTO_ACCEPT");
             }
         });
     }
+
+    private static final Set<DebtStatus> EDITABLE_STATUSES = Set.of(
+            DebtStatus.FUTURA, DebtStatus.ACTIVA, DebtStatus.PARCIALMENTE_PAGADA, DebtStatus.VENCIDA
+    );
 
     @Transactional
     public DebtDto update(UUID id, UpdateDebtRequest req) {
@@ -318,34 +323,38 @@ public class DebtService {
         Debt debt = debtRepository.findByIdForUser(id, user)
                 .orElseThrow(() -> new ResourceNotFoundException("Deuda no encontrada"));
 
+        if (!EDITABLE_STATUSES.contains(debt.getStatus())) {
+            throw new BadRequestException("Solo se pueden editar deudas activas, futuras, parcialmente pagadas o vencidas");
+        }
+
         if (req.description() != null) {
-            auditService.log(user.getId(), "DEBT", id, "description", debt.getDescription(), req.description(), "UPDATE");
+            auditService.log(user, "DEBT", id, "description", debt.getDescription(), req.description(), "UPDATE");
             debt.setDescription(req.description());
         }
         if (req.originalAmount() != null) {
-            auditService.log(user.getId(), "DEBT", id, "originalAmount", str(debt.getOriginalAmount()), str(req.originalAmount()), "UPDATE");
+            auditService.log(user, "DEBT", id, "originalAmount", str(debt.getOriginalAmount()), str(req.originalAmount()), "UPDATE");
             debt.setOriginalAmount(req.originalAmount());
         }
         if (req.estimatedExchangeRate() != null) {
-            auditService.log(user.getId(), "DEBT", id, "estimatedExchangeRate",
+            auditService.log(user, "DEBT", id, "estimatedExchangeRate",
                     str(debt.getEstimatedExchangeRate()), str(req.estimatedExchangeRate()), "UPDATE");
             debt.setEstimatedExchangeRate(req.estimatedExchangeRate());
         }
         if (req.manualExchangeRate() != null) {
-            auditService.log(user.getId(), "DEBT", id, "manualExchangeRate",
+            auditService.log(user, "DEBT", id, "manualExchangeRate",
                     str(debt.getManualExchangeRate()), str(req.manualExchangeRate()), "UPDATE");
             debt.setManualExchangeRate(req.manualExchangeRate());
         }
         if (req.closingDate() != null) {
-            auditService.log(user.getId(), "DEBT", id, "closingDate", str(debt.getClosingDate()), str(req.closingDate()), "UPDATE");
+            auditService.log(user, "DEBT", id, "closingDate", str(debt.getClosingDate()), str(req.closingDate()), "UPDATE");
             debt.setClosingDate(req.closingDate());
         }
         if (req.dueDate() != null) {
-            auditService.log(user.getId(), "DEBT", id, "dueDate", str(debt.getDueDate()), str(req.dueDate()), "UPDATE");
+            auditService.log(user, "DEBT", id, "dueDate", str(debt.getDueDate()), str(req.dueDate()), "UPDATE");
             debt.setDueDate(req.dueDate());
         }
         if (req.status() != null) {
-            auditService.log(user.getId(), "DEBT", id, "status", debt.getStatus().name(), req.status().name(), "STATUS_CHANGE");
+            auditService.log(user, "DEBT", id, "status", debt.getStatus().name(), req.status().name(), "STATUS_CHANGE");
             debt.setStatus(req.status());
 
             if (req.status() == DebtStatus.ARCHIVADA || req.status() == DebtStatus.PAGADA) {
@@ -354,21 +363,78 @@ public class DebtService {
         }
         if (req.interestConfig() != null) {
             debt.setInterestConfig(toInterestConfig(req.interestConfig()));
-            auditService.log(user.getId(), "DEBT", id, "interestConfig", null, "updated", "UPDATE");
+            auditService.log(user, "DEBT", id, "interestConfig", null, "actualizado", "UPDATE");
         }
         if (req.recurringConfig() != null) {
             debt.setRecurringConfig(toRecurringConfig(req.recurringConfig()));
-            auditService.log(user.getId(), "DEBT", id, "recurringConfig", null, "updated", "UPDATE");
+            auditService.log(user, "DEBT", id, "recurringConfig", null, "actualizado", "UPDATE");
+        }
+
+        boolean isInstallmentParent = debt.getInstallmentCount() != null && debt.getInstallmentCount() > 0;
+        if (isInstallmentParent && (req.originalAmount() != null || req.totalInstallments() != null)) {
+            int newCount = req.totalInstallments() != null ? req.totalInstallments() : debt.getInstallmentCount();
+            recalculateInstallments(debt, newCount, req.originalAmount() != null ? req.originalAmount() : debt.getOriginalAmount(), user);
+            if (req.totalInstallments() != null) {
+                auditService.log(user, "DEBT", id, "installmentCount", str(debt.getInstallmentCount()), str(newCount), "UPDATE");
+                debt.setInstallmentCount(newCount);
+            }
         }
 
         return toDto(debtRepository.save(debt));
+    }
+
+    private void recalculateInstallments(Debt parent, int newCount, BigDecimal newTotalAmount, User actor) {
+        List<Debt> all = debtRepository.findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(parent);
+        List<Debt> paid = all.stream().filter(d -> d.getStatus() == DebtStatus.PAGADA).toList();
+        List<Debt> pending = all.stream().filter(d -> d.getStatus() != DebtStatus.PAGADA).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+
+        if (paid.size() > newCount) {
+            throw new BadRequestException("No se puede reducir las cuotas a " + newCount + " porque ya hay " + paid.size() + " pagadas");
+        }
+
+        int pendingTarget = newCount - paid.size();
+        BigDecimal perInstallment = newTotalAmount.divide(BigDecimal.valueOf(newCount), 4, RoundingMode.HALF_UP);
+        LocalDate today = LocalDate.now();
+
+        if (pending.size() > pendingTarget) {
+            List<Debt> toRemove = pending.subList(pendingTarget, pending.size());
+            for (Debt d : toRemove) {
+                auditService.log(actor, "DEBT", d.getId(), "deleted", "false", "true", "RECALCULATE");
+                d.setDeleted(true);
+            }
+            debtRepository.saveAll(toRemove);
+            pending = pending.subList(0, pendingTarget);
+        } else if (pending.size() < pendingTarget) {
+            Debt last = all.isEmpty() ? null : all.get(all.size() - 1);
+            LocalDate nextClosing = last != null && last.getClosingDate() != null ? advanceOneMonth(last.getClosingDate()) : today;
+            LocalDate nextDue = last != null && last.getDueDate() != null ? advanceOneMonth(last.getDueDate()) : today;
+            int nextNumber = all.isEmpty() ? paid.size() + pending.size() + 1 : all.get(all.size() - 1).getInstallmentNumber() + 1;
+
+            List<Debt> toAdd = new ArrayList<>();
+            for (int i = pending.size(); i < pendingTarget; i++) {
+                DebtStatus status = nextClosing.isAfter(today) ? DebtStatus.FUTURA : DebtStatus.ACTIVA;
+                toAdd.add(buildInstallment(parent, nextNumber++, perInstallment, nextClosing, nextDue, status));
+                nextClosing = advanceOneMonth(nextClosing);
+                nextDue = advanceOneMonth(nextDue);
+            }
+            List<Debt> savedNew = debtRepository.saveAll(toAdd);
+            for (Debt d : savedNew) {
+                auditService.log(actor, "DEBT", d.getId(), "installmentNumber", null, str(d.getInstallmentNumber()), "RECALCULATE");
+            }
+            pending.addAll(savedNew);
+        }
+
+        for (Debt d : pending) {
+            d.setOriginalAmount(perInstallment);
+        }
+        debtRepository.saveAll(pending);
     }
 
     private void cascadeStatusToInstallments(Debt parent, DebtStatus newStatus, User user) {
         List<Debt> children = debtRepository.findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(parent);
         for (Debt child : children) {
             if (child.getStatus() != DebtStatus.PAGADA) {
-                auditService.log(user.getId(), "DEBT", child.getId(), "status",
+                auditService.log(user, "DEBT", child.getId(), "status",
                         child.getStatus().name(), newStatus.name(), "CASCADE");
                 child.setStatus(newStatus);
                 if (newStatus == DebtStatus.ARCHIVADA) child.setArchived(true);
@@ -382,33 +448,16 @@ public class DebtService {
         User user = securityUtils.getCurrentUser();
         Debt debt = debtRepository.findByIdForUser(id, user)
                 .orElseThrow(() -> new ResourceNotFoundException("Deuda no encontrada"));
-        auditService.log(user.getId(), "DEBT", id, "archived", "false", "true", "STATUS_CHANGE");
+        auditService.log(user, "DEBT", id, "archived", "false", "true", "STATUS_CHANGE");
         debt.setArchived(true);
         debt.setStatus(DebtStatus.ARCHIVADA);
         debtRepository.save(debt);
 
         List<Debt> children = debtRepository.findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(debt);
         for (Debt child : children) {
-            auditService.log(user.getId(), "DEBT", child.getId(), "archived", "false", "true", "CASCADE");
+            auditService.log(user, "DEBT", child.getId(), "archived", "false", "true", "CASCADE");
             child.setArchived(true);
             child.setStatus(DebtStatus.ARCHIVADA);
-        }
-        debtRepository.saveAll(children);
-    }
-
-    @Transactional
-    public void delete(UUID id) {
-        User user = securityUtils.getCurrentUser();
-        Debt debt = debtRepository.findByIdForUser(id, user)
-                .orElseThrow(() -> new ResourceNotFoundException("Deuda no encontrada"));
-        auditService.log(user.getId(), "DEBT", id, "deleted", "false", "true", "DELETE");
-        debt.setDeleted(true);
-        debtRepository.save(debt);
-
-        List<Debt> children = debtRepository.findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(debt);
-        for (Debt child : children) {
-            auditService.log(user.getId(), "DEBT", child.getId(), "deleted", "false", "true", "CASCADE");
-            child.setDeleted(true);
         }
         debtRepository.saveAll(children);
     }
