@@ -56,3 +56,7 @@ export async function sendDebtInvitation(id: string): Promise<void> {
 export async function deleteDebt(id: string): Promise<void> {
   await api.delete(`/api/debts/${id}`)
 }
+
+export async function bulkPayDebts(debtIds: string[]): Promise<void> {
+  await api.post('/api/debts/bulk-pay', { debtIds })
+}

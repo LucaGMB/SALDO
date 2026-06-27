@@ -74,6 +74,12 @@ public class DebtController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/bulk-pay")
+    public ResponseEntity<Void> bulkPay(@Valid @RequestBody BulkPayRequest request) {
+        debtService.bulkPay(request.debtIds());
+        return ResponseEntity.noContent().build();
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         debtService.archive(id);

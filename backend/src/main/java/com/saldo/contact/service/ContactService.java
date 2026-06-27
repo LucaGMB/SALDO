@@ -12,9 +12,12 @@ import com.saldo.contact.dto.UpdateContactRequest;
 import com.saldo.contact.model.Contact;
 import com.saldo.contact.repository.ContactRepository;
 import com.saldo.debt.dto.ContactBalanceDto;
+import com.saldo.debt.dto.ContactDebtItemDto;
 import com.saldo.debt.model.Debt;
 import com.saldo.debt.model.DebtStatus;
 import com.saldo.debt.repository.DebtRepository;
+import com.saldo.payment.repository.PaymentRepository;
+import com.saldo.payment.service.BalanceCalculator;
 import com.saldo.invitation.model.Invitation;
 import com.saldo.invitation.model.InvitationStatus;
 import com.saldo.invitation.repository.InvitationRepository;
@@ -38,6 +41,8 @@ public class ContactService {
     private final UserRepository userRepository;
     private final DebtRepository debtRepository;
     private final InvitationRepository invitationRepository;
+    private final PaymentRepository paymentRepository;
+    private final BalanceCalculator balanceCalculator;
     private final AuditService auditService;
     private final SecurityUtils securityUtils;
 
@@ -62,6 +67,53 @@ public class ContactService {
         Contact contact = contactRepository.findByIdAndOwner(id, currentUser)
                 .orElseThrow(() -> new ResourceNotFoundException("Contacto no encontrado"));
         return toDto(contact);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ContactDebtItemDto> getDebtsForContact(UUID contactId) {
+        User currentUser = securityUtils.getCurrentUser();
+        Contact contact = contactRepository.findByIdAndOwner(contactId, currentUser)
+                .orElseThrow(() -> new ResourceNotFoundException("Contacto no encontrado"));
+
+        List<Debt> debts = new ArrayList<>(debtRepository.findActiveDebtsForContact(contact));
+
+        if (contact.getLinkedUser() != null) {
+            List<Debt> linkedUserDebts = debtRepository.findActiveDebtsForLinkedUser(contact.getLinkedUser());
+            Set<UUID> seen = debts.stream().map(Debt::getId).collect(Collectors.toSet());
+            for (Debt d : linkedUserDebts) {
+                if (!seen.contains(d.getId())) debts.add(d);
+            }
+        }
+
+        debts.sort(Comparator.comparing(
+                (Debt d) -> d.getStatus() == DebtStatus.VENCIDA ? 0 : d.getStatus() == DebtStatus.ACTIVA ? 1 : d.getStatus() == DebtStatus.PARCIALMENTE_PAGADA ? 2 : 3
+        ).thenComparing(d -> d.getDueDate() != null ? d.getDueDate() : java.time.LocalDate.MAX));
+
+        return debts.stream().map(this::toContactDebtItemDto).toList();
+    }
+
+    private ContactDebtItemDto toContactDebtItemDto(Debt debt) {
+        var payments = paymentRepository.findByDebtOrderByPaidAtAsc(debt);
+        var remaining = balanceCalculator.calculate(debt, payments);
+        return new ContactDebtItemDto(
+                debt.getId(),
+                debt.getDescription(),
+                debt.getOriginalAmount(),
+                debt.getOriginalCurrency(),
+                debt.getSettlementCurrency(),
+                debt.getStatus(),
+                debt.getDueDate(),
+                debt.getClosingDate(),
+                debt.getCreditorUser() != null ? debt.getCreditorUser().getId() : null,
+                debt.getCreditorContact() != null ? debt.getCreditorContact().getId() : null,
+                debt.getDebtorUser() != null ? debt.getDebtorUser().getId() : null,
+                debt.getDebtorContact() != null ? debt.getDebtorContact().getId() : null,
+                remaining,
+                debt.getInstallmentCount(),
+                debt.isArchived(),
+                debt.getCreatedAt(),
+                debt.getUpdatedAt()
+        );
     }
 
     @Transactional

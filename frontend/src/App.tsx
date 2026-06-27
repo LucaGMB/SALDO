@@ -14,6 +14,7 @@ import DashboardPage from '@/pages/DashboardPage'
 import DebtsPage from '@/pages/DebtsPage'
 import DebtDetailPage from '@/pages/DebtDetailPage'
 import ContactsPage from '@/pages/ContactsPage'
+import ContactDetailPage from '@/pages/ContactDetailPage'
 import InvitationsPage from '@/pages/InvitationsPage'
 import SettingsPage from '@/pages/settings/SettingsPage'
 import ProfilePage from '@/pages/settings/ProfilePage'
@@ -61,6 +62,7 @@ export default function App() {
               <Route path="debts" element={<DebtsPage />} />
               <Route path="debts/:id" element={<DebtDetailPage />} />
               <Route path="contacts" element={<ContactsPage />} />
+              <Route path="contacts/:id" element={<ContactDetailPage />} />
               <Route path="invitations" element={<InvitationsPage />} />
               <Route path="settings" element={<SettingsPage />}>
                 <Route index element={<Navigate to="/app/settings/profile" replace />} />

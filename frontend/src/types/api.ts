@@ -131,6 +131,26 @@ export interface ContactBalanceDto {
   futureIOwe: number
 }
 
+export interface ContactDebtItemDto {
+  id: string
+  description: string
+  originalAmount: number
+  originalCurrency: string
+  settlementCurrency: string | null
+  status: DebtStatus
+  dueDate: string | null
+  closingDate: string | null
+  creditorUserId: string | null
+  creditorContactId: string | null
+  debtorUserId: string | null
+  debtorContactId: string | null
+  remainingBalance: number
+  installmentCount: number | null
+  archived: boolean
+  createdAt: string
+  updatedAt: string
+}
+
 export interface PaymentDto {
   id: string
   debtId: string

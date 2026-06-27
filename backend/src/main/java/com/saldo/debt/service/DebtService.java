@@ -484,6 +484,39 @@ public class DebtService {
         debtRepository.saveAll(children);
     }
 
+    @Transactional
+    public void bulkPay(List<UUID> debtIds) {
+        User user = securityUtils.getCurrentUser();
+        LocalDate today = LocalDate.now();
+
+        for (UUID debtId : debtIds) {
+            Debt debt = debtRepository.findByIdForUser(debtId, user)
+                    .orElseThrow(() -> new ResourceNotFoundException("Deuda no encontrada: " + debtId));
+
+            if (debt.getInstallmentCount() != null && debt.getInstallmentCount() > 0) continue;
+
+            List<com.saldo.payment.model.Payment> payments = paymentRepository.findByDebtOrderByPaidAtAsc(debt);
+            BigDecimal remaining = balanceCalculator.calculate(debt, payments);
+            if (remaining.compareTo(BigDecimal.ZERO) <= 0) continue;
+
+            String currency = debt.getSettlementCurrency() != null ? debt.getSettlementCurrency() : debt.getOriginalCurrency();
+
+            com.saldo.payment.model.Payment payment = com.saldo.payment.model.Payment.builder()
+                    .debt(debt)
+                    .amount(remaining)
+                    .currency(currency)
+                    .paidAt(today)
+                    .recordedBy(user)
+                    .build();
+            com.saldo.payment.model.Payment saved = paymentRepository.save(payment);
+            auditService.log(user, "PAYMENT", saved.getId(), "amount", null, remaining.toPlainString(), "BULK_PAY");
+
+            debt.setStatus(DebtStatus.PAGADA);
+            debtRepository.save(debt);
+            auditService.log(user, "DEBT", debtId, "status", null, DebtStatus.PAGADA.name(), "BULK_PAY");
+        }
+    }
+
     private void validateCurrency(String code) {
         if (!Currency.isValid(code)) {
             throw new BadRequestException("Moneda inválida: " + code);

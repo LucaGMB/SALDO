@@ -110,6 +110,28 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
             """)
     List<Debt> findAllForContact(@Param("contact") Contact contact);
 
+    @Query("""
+            SELECT d FROM Debt d
+            WHERE d.deleted = false
+              AND d.archived = false
+              AND d.parentDebt IS NULL
+              AND d.status IN ('ACTIVA', 'VENCIDA', 'FUTURA', 'PARCIALMENTE_PAGADA')
+              AND (d.creditorContact = :contact OR d.debtorContact = :contact)
+            ORDER BY d.dueDate ASC NULLS LAST
+            """)
+    List<Debt> findActiveDebtsForContact(@Param("contact") Contact contact);
+
+    @Query("""
+            SELECT d FROM Debt d
+            WHERE d.deleted = false
+              AND d.archived = false
+              AND d.parentDebt IS NULL
+              AND d.status IN ('ACTIVA', 'VENCIDA', 'FUTURA', 'PARCIALMENTE_PAGADA')
+              AND (d.creditorUser = :user OR d.debtorUser = :user)
+            ORDER BY d.dueDate ASC NULLS LAST
+            """)
+    List<Debt> findActiveDebtsForLinkedUser(@Param("user") User user);
+
     @Modifying
     @Query("UPDATE Debt d SET d.creditorContact = NULL WHERE d.creditorContact = :contact")
     void clearCreditorContact(@Param("contact") Contact contact);
