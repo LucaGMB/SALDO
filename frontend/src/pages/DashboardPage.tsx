@@ -24,8 +24,8 @@ export default function DashboardPage() {
   })
 
   const { data: overdueDebts, isLoading: loadingOverdue } = useQuery({
-    queryKey: ['debts', 'overdue'],
-    queryFn: () => listDebts({ status: 'VENCIDA', size: 10 }),
+    queryKey: ['debts', 'attention'],
+    queryFn: () => listDebts({ size: 10, sortBy: 'dueDate', sortDir: 'asc' }),
     refetchInterval: 1000 * 30,
   })
 
@@ -84,20 +84,20 @@ export default function DashboardPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="flex flex-col gap-0.5">
+                <div className="flex flex-col gap-0.5 min-w-0">
                   {Object.keys(owedToMe).length === 0 ? (
-                    <p className="text-2xl font-bold text-green-600">
+                    <p className="text-xl font-bold text-green-600 truncate">
                       <CurrencyAmount amount={0} currency={user?.preferredCurrency ?? 'ARS'} />
                     </p>
                   ) : (
                     Object.entries(owedToMe).map(([currency, amount]) => (
-                      <p key={currency} className="text-2xl font-bold text-green-600">
+                      <p key={currency} className="text-xl font-bold text-green-600 truncate">
                         <CurrencyAmount amount={amount} currency={currency} />
                       </p>
                     ))
                   )}
                   {Object.entries(futureOwedToMe).map(([currency, amount]) => (
-                    <p key={`f-${currency}`} className="text-sm text-purple-600">
+                    <p key={`f-${currency}`} className="text-xs text-purple-600 truncate">
                       + <CurrencyAmount amount={amount} currency={currency} /> {t('dashboard.futureLabel')}
                     </p>
                   ))}
@@ -112,20 +112,20 @@ export default function DashboardPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="flex flex-col gap-0.5">
+                <div className="flex flex-col gap-0.5 min-w-0">
                   {Object.keys(iOwe).length === 0 ? (
-                    <p className="text-2xl font-bold text-red-600">
+                    <p className="text-xl font-bold text-red-600 truncate">
                       <CurrencyAmount amount={0} currency={user?.preferredCurrency ?? 'ARS'} />
                     </p>
                   ) : (
                     Object.entries(iOwe).map(([currency, amount]) => (
-                      <p key={currency} className="text-2xl font-bold text-red-600">
+                      <p key={currency} className="text-xl font-bold text-red-600 truncate">
                         <CurrencyAmount amount={amount} currency={currency} />
                       </p>
                     ))
                   )}
                   {Object.entries(futureIOwe).map(([currency, amount]) => (
-                    <p key={`f-${currency}`} className="text-sm text-purple-600">
+                    <p key={`f-${currency}`} className="text-xs text-purple-600 truncate">
                       + <CurrencyAmount amount={amount} currency={currency} /> {t('dashboard.futureLabel')}
                     </p>
                   ))}
@@ -164,7 +164,7 @@ export default function DashboardPage() {
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-red-500" />
-              {t('dashboard.overdueDebts')}
+              {t('dashboard.activeDebts')}
             </CardTitle>
             <Button size="sm" variant="ghost" asChild>
               <Link to="/app/debts">{t('dashboard.viewAll')}</Link>
@@ -189,11 +189,16 @@ export default function DashboardPage() {
                       <p className="text-sm font-medium text-foreground truncate">
                         {debt.description}
                       </p>
-                      {debt.dueDate && (
-                        <p className="text-xs text-red-500">
-                          {format(new Date(debt.dueDate), 'dd/MM/yyyy')}
-                        </p>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {debt.status === 'VENCIDA' && (
+                          <span className="text-xs font-medium text-red-500">{t('debts.overdue')}</span>
+                        )}
+                        {debt.dueDate && (
+                          <p className="text-xs text-muted-foreground">
+                            {format(new Date(debt.dueDate), 'dd/MM/yyyy')}
+                          </p>
+                        )}
+                      </div>
                     </div>
                     <CurrencyAmount
                       amount={debt.originalAmount}
@@ -238,7 +243,12 @@ export default function DashboardPage() {
                       <p className="text-sm font-medium text-foreground truncate">
                         {debt.description}
                       </p>
-                      <DebtStatusBadge status={debt.status} className="mt-1" />
+                      <div className="flex items-center gap-2 mt-1 flex-wrap">
+                        <DebtStatusBadge status={debt.status} />
+                        <span className="text-xs text-muted-foreground">
+                          {format(new Date(debt.updatedAt), 'dd/MM/yyyy')}
+                        </span>
+                      </div>
                     </div>
                     <CurrencyAmount
                       amount={debt.originalAmount}

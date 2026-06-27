@@ -79,6 +79,7 @@ const es = {
     pendingInvitations: 'Invitaciones pendientes',
     recentActivity: 'Actividad reciente',
     overdueDebts: 'Deudas vencidas',
+    activeDebts: 'Deudas activas',
     upcomingDue: 'Proximos vencimientos',
     noActivity: 'Sin actividad reciente',
     viewAll: 'Ver todo',
