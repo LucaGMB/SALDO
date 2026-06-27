@@ -70,6 +70,7 @@ export interface DebtSummaryDto {
   installmentNumber: number | null
   parentDebtId: string | null
   archived: boolean
+  recurringEnabled: boolean
   createdAt: string
   updatedAt: string
 }

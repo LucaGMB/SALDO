@@ -290,6 +290,7 @@ public class DebtService {
                 debt.getInstallmentNumber(),
                 debt.getParentDebt() != null ? debt.getParentDebt().getId() : null,
                 debt.isArchived(),
+                debt.getRecurringConfig() != null && Boolean.TRUE.equals(debt.getRecurringConfig().getRecurringEnabled()),
                 debt.getCreatedAt(),
                 debt.getUpdatedAt()
         );
