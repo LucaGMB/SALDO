@@ -77,7 +77,7 @@ public class DebtService {
                 .estimatedExchangeRate(req.estimatedExchangeRate())
                 .manualExchangeRate(req.manualExchangeRate())
                 .dueDate(req.dueDate())
-                .status(DebtStatus.CREADA)
+                .status(DebtStatus.ACTIVA)
                 .archived(false)
                 .deleted(false);
 
@@ -88,7 +88,7 @@ public class DebtService {
         if (req.recurringConfig() != null) builder.recurringConfig(toRecurringConfig(req.recurringConfig()));
 
         Debt saved = debtRepository.save(builder.build());
-        auditService.log(creator.getId(), "DEBT", saved.getId(), "status", null, DebtStatus.CREADA.name(), "CREATE");
+        auditService.log(creator.getId(), "DEBT", saved.getId(), "status", null, DebtStatus.ACTIVA.name(), "CREATE");
 
         if (req.recurringConfig() != null && Boolean.TRUE.equals(req.recurringConfig().recurringEnabled())) {
             generateInstallments(saved, req.recurringConfig());
@@ -181,7 +181,7 @@ public class DebtService {
                     .originalCurrency(parent.getOriginalCurrency())
                     .settlementCurrency(parent.getSettlementCurrency())
                     .dueDate(dueDate)
-                    .status(DebtStatus.CREADA)
+                    .status(DebtStatus.ACTIVA)
                     .interestConfig(parent.getInterestConfig())
                     .parentDebt(parent)
                     .installmentNumber(num)
