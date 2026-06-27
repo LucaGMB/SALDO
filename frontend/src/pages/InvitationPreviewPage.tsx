@@ -72,7 +72,7 @@ export default function InvitationPreviewPage() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">{t('common.status')}</span>
-                <DebtStatusBadge status="PENDIENTE" />
+                <DebtStatusBadge status="ACTIVA" />
               </div>
             </div>
           ) : (
