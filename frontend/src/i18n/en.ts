@@ -249,6 +249,12 @@ const en = {
     typeDebt: 'Debt',
     unknownSender: 'Unknown sender',
     unknownRecipient: 'Unknown recipient',
+    from: 'From',
+    to: 'To',
+    contact: 'Contact',
+    wantsToLink: 'Wants to link their contact',
+    youAreCreditor: 'You are the creditor',
+    youAreDebtor: 'You are the debtor',
     preview: {
       title: 'Debt invitation',
       description: 'You have been invited to join a debt on Saldo',

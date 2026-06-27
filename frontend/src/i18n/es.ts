@@ -249,6 +249,12 @@ const es = {
     typeDebt: 'Deuda',
     unknownSender: 'Remitente desconocido',
     unknownRecipient: 'Destinatario desconocido',
+    from: 'De',
+    to: 'Para',
+    contact: 'Contacto',
+    wantsToLink: 'Quiere vincular su contacto',
+    youAreCreditor: 'Sos el acreedor',
+    youAreDebtor: 'Sos el deudor',
     preview: {
       title: 'Invitacion a deuda',
       description: 'Te invitaron a unirte a una deuda en Saldo',

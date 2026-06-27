@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Send, Inbox, UserCheck, FileText } from 'lucide-react'
+import { Send, Inbox, UserCheck, FileText, ArrowUpRight, ArrowDownLeft } from 'lucide-react'
 import { listSent, listReceived, cancelInvitation, acceptInvitation, declineInvitation } from '@/api/invitations'
 import type { InvitationDto } from '@/types/api'
 import { Badge } from '@/components/ui/badge'
@@ -23,24 +23,163 @@ const STATUS_COLORS: Record<string, string> = {
 function InvitationStatusBadge({ status }: { status: InvitationDto['status'] }) {
   const { t } = useTranslation()
   return (
-    <Badge
-      variant="outline"
-      className={cn(STATUS_COLORS[status] ?? 'border-gray-300 bg-gray-100 text-gray-500')}
-    >
+    <Badge variant="outline" className={cn(STATUS_COLORS[status] ?? 'border-gray-300 bg-gray-100 text-gray-500')}>
       {t(`invitations.statusLabels.${status}`)}
     </Badge>
   )
 }
 
-function InvitationTypeBadge({ type }: { type: InvitationDto['type'] }) {
+function ReceivedInvitationCard({
+  inv,
+  onAccept,
+  onDecline,
+  busy,
+}: {
+  inv: InvitationDto
+  onAccept: () => void
+  onDecline: () => void
+  busy: boolean
+}) {
   const { t } = useTranslation()
+
   return (
-    <Badge variant="secondary" className="text-xs shrink-0 flex items-center gap-1">
-      {type === 'CONTACT'
-        ? <><UserCheck className="h-3 w-3" />{t('invitations.typeContact')}</>
-        : <><FileText className="h-3 w-3" />{t('invitations.typeDebt')}</>
-      }
-    </Badge>
+    <div className="flex flex-col gap-3 p-4 rounded-lg border border-border">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Badge variant="secondary" className="text-xs flex items-center gap-1 shrink-0">
+              {inv.type === 'CONTACT'
+                ? <><UserCheck className="h-3 w-3" />{t('invitations.typeContact')}</>
+                : <><FileText className="h-3 w-3" />{t('invitations.typeDebt')}</>
+              }
+            </Badge>
+            <InvitationStatusBadge status={inv.status} />
+          </div>
+
+          <p className="text-sm font-medium text-foreground">
+            {t('invitations.from')}: <span className="font-semibold">{inv.invitedByName}</span>{' '}
+            <span className="text-muted-foreground font-normal">({inv.invitedByEmail})</span>
+          </p>
+
+          {inv.type === 'CONTACT' && inv.contactName && (
+            <p className="text-sm text-muted-foreground">
+              {t('invitations.wantsToLink')}: <span className="text-foreground font-medium">{inv.contactName}</span>
+            </p>
+          )}
+
+          {inv.type === 'DEBT' && (
+            <div className="space-y-0.5">
+              {inv.debtDescription && (
+                <p className="text-sm text-foreground">
+                  {inv.debtDescription}
+                </p>
+              )}
+              <div className="flex items-center gap-2 flex-wrap">
+                {inv.debtAmount != null && inv.debtCurrency && (
+                  <span className="text-sm font-semibold text-foreground">
+                    {inv.debtCurrency} {inv.debtAmount.toLocaleString()}
+                  </span>
+                )}
+                {inv.debtRole && (
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      'text-xs flex items-center gap-1',
+                      inv.debtRole === 'CREDITOR'
+                        ? 'border-green-300 bg-green-50 text-green-700'
+                        : 'border-red-300 bg-red-50 text-red-700'
+                    )}
+                  >
+                    {inv.debtRole === 'CREDITOR'
+                      ? <><ArrowDownLeft className="h-3 w-3" />{t('invitations.youAreCreditor')}</>
+                      : <><ArrowUpRight className="h-3 w-3" />{t('invitations.youAreDebtor')}</>
+                    }
+                  </Badge>
+                )}
+              </div>
+            </div>
+          )}
+
+          <p className="text-xs text-muted-foreground">
+            {t('invitations.expiresAt')}: {format(new Date(inv.expiresAt), 'dd/MM/yyyy')}
+          </p>
+        </div>
+      </div>
+
+      {inv.status === 'PENDIENTE' && (
+        <div className="flex gap-2">
+          <Button size="sm" onClick={onAccept} disabled={busy}>
+            {t('invitations.accept')}
+          </Button>
+          <Button size="sm" variant="outline" onClick={onDecline} disabled={busy}>
+            {t('invitations.decline')}
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function SentInvitationCard({
+  inv,
+  onCancel,
+  cancelling,
+}: {
+  inv: InvitationDto
+  onCancel: () => void
+  cancelling: boolean
+}) {
+  const { t } = useTranslation()
+
+  return (
+    <div className="flex flex-col gap-2 p-4 rounded-lg border border-border">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Badge variant="secondary" className="text-xs flex items-center gap-1 shrink-0">
+              {inv.type === 'CONTACT'
+                ? <><UserCheck className="h-3 w-3" />{t('invitations.typeContact')}</>
+                : <><FileText className="h-3 w-3" />{t('invitations.typeDebt')}</>
+              }
+            </Badge>
+            <InvitationStatusBadge status={inv.status} />
+          </div>
+
+          <p className="text-sm text-muted-foreground">
+            {t('invitations.to')}: <span className="text-foreground font-medium">{inv.invitedEmail ?? t('invitations.unknownRecipient')}</span>
+          </p>
+
+          {inv.type === 'CONTACT' && inv.contactName && (
+            <p className="text-sm text-muted-foreground">
+              {t('invitations.contact')}: <span className="text-foreground">{inv.contactName}</span>
+            </p>
+          )}
+
+          {inv.type === 'DEBT' && (
+            <div className="flex items-center gap-2 flex-wrap">
+              {inv.debtDescription && (
+                <p className="text-sm text-foreground">{inv.debtDescription}</p>
+              )}
+              {inv.debtAmount != null && inv.debtCurrency && (
+                <span className="text-sm font-semibold">
+                  {inv.debtCurrency} {inv.debtAmount.toLocaleString()}
+                </span>
+              )}
+            </div>
+          )}
+
+          <p className="text-xs text-muted-foreground">
+            {t('invitations.expiresAt')}: {format(new Date(inv.expiresAt), 'dd/MM/yyyy')}
+          </p>
+        </div>
+      </div>
+
+      {inv.status === 'PENDIENTE' && (
+        <Button size="sm" variant="outline" className="self-start" onClick={onCancel} disabled={cancelling}>
+          {t('invitations.cancel')}
+        </Button>
+      )}
+    </div>
   )
 }
 
@@ -112,45 +251,13 @@ export default function InvitationsPage() {
           ) : (
             <div className="space-y-3">
               {received?.content.map((inv) => (
-                <div
+                <ReceivedInvitationCard
                   key={inv.id}
-                  className="flex flex-col gap-2 p-3 rounded-lg border border-border"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 mb-1 flex-wrap">
-                        <InvitationTypeBadge type={inv.type} />
-                        <span className="text-sm font-medium text-foreground">
-                          {inv.invitedEmail ?? t('invitations.unknownSender')}
-                        </span>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        {t('invitations.expiresAt')}:{' '}
-                        {format(new Date(inv.expiresAt), 'dd/MM/yyyy')}
-                      </p>
-                    </div>
-                    <InvitationStatusBadge status={inv.status} />
-                  </div>
-                  {inv.status === 'PENDIENTE' && (
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        onClick={() => doAccept(inv.token)}
-                        disabled={accepting || declining}
-                      >
-                        {t('invitations.accept')}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => doDecline(inv.token)}
-                        disabled={accepting || declining}
-                      >
-                        {t('invitations.decline')}
-                      </Button>
-                    </div>
-                  )}
-                </div>
+                  inv={inv}
+                  onAccept={() => doAccept(inv.token)}
+                  onDecline={() => doDecline(inv.token)}
+                  busy={accepting || declining}
+                />
               ))}
             </div>
           )}
@@ -170,37 +277,12 @@ export default function InvitationsPage() {
           ) : (
             <div className="space-y-3">
               {sent?.content.map((inv) => (
-                <div
+                <SentInvitationCard
                   key={inv.id}
-                  className="flex flex-col gap-2 p-3 rounded-lg border border-border"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 mb-1 flex-wrap">
-                        <InvitationTypeBadge type={inv.type} />
-                        <span className="text-sm font-medium text-foreground">
-                          {inv.invitedEmail ?? t('invitations.unknownRecipient')}
-                        </span>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        {t('invitations.expiresAt')}:{' '}
-                        {format(new Date(inv.expiresAt), 'dd/MM/yyyy')}
-                      </p>
-                    </div>
-                    <InvitationStatusBadge status={inv.status} />
-                  </div>
-                  {inv.status === 'PENDIENTE' && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="self-start"
-                      onClick={() => doCancel(inv.id)}
-                      disabled={cancelling}
-                    >
-                      {t('invitations.cancel')}
-                    </Button>
-                  )}
-                </div>
+                  inv={inv}
+                  onCancel={() => doCancel(inv.id)}
+                  cancelling={cancelling}
+                />
               ))}
             </div>
           )}

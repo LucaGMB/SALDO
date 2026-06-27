@@ -115,6 +115,8 @@ export interface InvitationDto {
   debtId: string | null
   contactId: string | null
   invitedById: string
+  invitedByName: string
+  invitedByEmail: string
   invitedUserId: string | null
   invitedEmail: string | null
   acceptedById: string | null
@@ -123,6 +125,11 @@ export interface InvitationDto {
   expiresAt: string
   createdAt: string
   respondedAt: string | null
+  contactName: string | null
+  debtDescription: string | null
+  debtAmount: number | null
+  debtCurrency: string | null
+  debtRole: 'CREDITOR' | 'DEBTOR' | null
 }
 
 export interface AuditLogDto {

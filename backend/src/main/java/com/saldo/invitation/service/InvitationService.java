@@ -222,12 +222,44 @@ public class InvitationService {
 
     public InvitationDto toDto(Invitation inv) {
         String type = inv.getDebt() != null ? "DEBT" : "CONTACT";
+
+        String contactName = null;
+        String debtDescription = null;
+        java.math.BigDecimal debtAmount = null;
+        String debtCurrency = null;
+        String debtRole = null;
+
+        if (inv.getContact() != null) {
+            var c = inv.getContact();
+            contactName = c.getFirstName()
+                    + (c.getLastName() != null ? " " + c.getLastName() : "")
+                    + (c.getNickname() != null ? " \"" + c.getNickname() + "\"" : "");
+        }
+
+        if (inv.getDebt() != null) {
+            var d = inv.getDebt();
+            debtDescription = d.getDescription();
+            debtAmount = d.getOriginalAmount();
+            debtCurrency = d.getOriginalCurrency();
+
+            User recipient = inv.getInvitedUser();
+            if (recipient != null) {
+                boolean recipientIsCreditor =
+                        (d.getCreditorContact() != null && d.getCreditorContact().getLinkedUser() != null
+                                && d.getCreditorContact().getLinkedUser().getId().equals(recipient.getId()))
+                        || (d.getCreditorUser() != null && d.getCreditorUser().getId().equals(recipient.getId()));
+                debtRole = recipientIsCreditor ? "CREDITOR" : "DEBTOR";
+            }
+        }
+
         return new InvitationDto(
                 inv.getId(),
                 type,
                 inv.getDebt() != null ? inv.getDebt().getId() : null,
                 inv.getContact() != null ? inv.getContact().getId() : null,
                 inv.getInvitedBy().getId(),
+                inv.getInvitedBy().getDisplayName(),
+                inv.getInvitedBy().getEmail(),
                 inv.getInvitedUser() != null ? inv.getInvitedUser().getId() : null,
                 inv.getInvitedEmail(),
                 inv.getAcceptedBy() != null ? inv.getAcceptedBy().getId() : null,
@@ -235,7 +267,12 @@ public class InvitationService {
                 inv.getStatus(),
                 inv.getExpiresAt(),
                 inv.getCreatedAt(),
-                inv.getRespondedAt()
+                inv.getRespondedAt(),
+                contactName,
+                debtDescription,
+                debtAmount,
+                debtCurrency,
+                debtRole
         );
     }
 }
