@@ -1,22 +1,16 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-export type Theme = 'light' | 'dark' | 'system'
-export type ResolvedTheme = 'light' | 'dark'
+export type Theme = 'light' | 'dark'
 
-function getSystemTheme(): ResolvedTheme {
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-}
-
-function applyTheme(resolved: ResolvedTheme) {
+function applyTheme(theme: Theme) {
   const root = document.documentElement
   root.classList.remove('light', 'dark')
-  root.classList.add(resolved)
+  root.classList.add(theme)
 }
 
 interface ThemeState {
   theme: Theme
-  resolvedTheme: ResolvedTheme
   setTheme: (theme: Theme) => void
   initialize: () => void
 }
@@ -24,23 +18,24 @@ interface ThemeState {
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set, get) => ({
-      theme: 'system' as Theme,
-      resolvedTheme: 'light' as ResolvedTheme,
+      theme: 'light' as Theme,
       setTheme: (theme: Theme) => {
-        const resolved: ResolvedTheme = theme === 'system' ? getSystemTheme() : theme
-        applyTheme(resolved)
-        set({ theme, resolvedTheme: resolved })
+        applyTheme(theme)
+        set({ theme })
       },
       initialize: () => {
         const { theme } = get()
-        const resolved: ResolvedTheme = theme === 'system' ? getSystemTheme() : theme
-        applyTheme(resolved)
-        set({ resolvedTheme: resolved })
+        applyTheme(theme)
       },
     }),
     {
       name: 'saldo-theme',
       partialize: (state) => ({ theme: state.theme }),
+      onRehydrateStorage: () => (state) => {
+        if (state) {
+          applyTheme(state.theme)
+        }
+      },
     }
   )
 )

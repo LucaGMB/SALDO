@@ -1,6 +1,6 @@
 const es = {
   common: {
-    appName: 'Saldo',
+    appName: 'SALDO',
     save: 'Guardar',
     cancel: 'Cancelar',
     delete: 'Eliminar',

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Sun, Moon, Monitor } from 'lucide-react'
+import { Sun, Moon } from 'lucide-react'
 import { useThemeStore } from '@/store/themeStore'
 import type { Theme } from '@/store/themeStore'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -9,7 +9,6 @@ import { cn } from '@/lib/utils'
 const THEME_OPTIONS: { value: Theme; labelKey: string; icon: typeof Sun }[] = [
   { value: 'light', labelKey: 'settings.themeLight', icon: Sun },
   { value: 'dark', labelKey: 'settings.themeDark', icon: Moon },
-  { value: 'system', labelKey: 'settings.themeSystem', icon: Monitor },
 ]
 
 export default function ThemePage() {

@@ -31,8 +31,8 @@ public class AuthController {
                                                 HttpServletResponse response) {
         String refreshToken = extractCookie(request, "refresh_token");
 
+        String accessToken     = authService.generateAccessToken(refreshToken);
         String newRefreshToken = authService.rotateRefreshToken(refreshToken);
-        String accessToken     = authService.generateAccessToken(newRefreshToken);
 
         response.addHeader("Set-Cookie", refreshCookie(newRefreshToken).toString());
 

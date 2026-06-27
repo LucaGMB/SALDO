@@ -11,13 +11,8 @@ import {
   Menu,
   X,
   ChevronLeft,
-  Sun,
-  Moon,
-  Monitor,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
-import { useThemeStore } from '@/store/themeStore'
-import type { Theme } from '@/store/themeStore'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
@@ -39,22 +34,9 @@ const NAV_ITEMS = [
   { to: '/app/settings', icon: Settings, labelKey: 'nav.settings' },
 ] as const
 
-const THEME_ICONS: Record<Theme, typeof Sun> = {
-  light: Sun,
-  dark: Moon,
-  system: Monitor,
-}
-
-const NEXT_THEME: Record<Theme, Theme> = {
-  light: 'dark',
-  dark: 'system',
-  system: 'light',
-}
-
 export function AppLayout() {
   const { t, i18n } = useTranslation()
   const { user, clearAuth } = useAuthStore()
-  const { theme, setTheme } = useThemeStore()
   const navigate = useNavigate()
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
@@ -69,15 +51,9 @@ export function AppLayout() {
     navigate('/login')
   }
 
-  function cycleTheme() {
-    setTheme(NEXT_THEME[theme])
-  }
-
   function toggleLanguage() {
     void i18n.changeLanguage(i18n.language === 'es' ? 'en' : 'es')
   }
-
-  const ThemeIcon = THEME_ICONS[theme]
 
   const initials =
     user?.displayName
@@ -109,7 +85,7 @@ export function AppLayout() {
         <div className="flex items-center h-16 px-3 border-b border-border shrink-0">
           {!sidebarCollapsed && (
             <span className="text-lg font-bold text-foreground flex-1 truncate px-1">
-              Saldo
+              {t('common.appName')}
             </span>
           )}
           <Button
@@ -185,16 +161,6 @@ export function AppLayout() {
               aria-label="Toggle language"
             >
               {i18n.language.startsWith('es') ? 'ES' : 'EN'}
-            </Button>
-
-            {/* Theme toggle */}
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={cycleTheme}
-              aria-label="Toggle theme"
-            >
-              <ThemeIcon className="h-5 w-5" />
             </Button>
 
             {/* User menu */}
