@@ -191,6 +191,7 @@ const en = {
     confirmDelete: 'Delete contact',
     confirmDeleteMessage: 'Are you sure you want to delete this contact?',
     deleteSuccess: 'Contact deleted',
+    deleteError: 'Could not delete contact',
     createSuccess: 'Contact created',
     updateSuccess: 'Contact updated',
     search: 'Search contacts...',

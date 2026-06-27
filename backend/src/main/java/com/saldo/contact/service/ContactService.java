@@ -11,6 +11,8 @@ import com.saldo.contact.dto.InviteContactResult;
 import com.saldo.contact.dto.UpdateContactRequest;
 import com.saldo.contact.model.Contact;
 import com.saldo.contact.repository.ContactRepository;
+import com.saldo.debt.model.Debt;
+import com.saldo.debt.repository.DebtRepository;
 import com.saldo.user.model.User;
 import com.saldo.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +29,7 @@ public class ContactService {
 
     private final ContactRepository contactRepository;
     private final UserRepository userRepository;
+    private final DebtRepository debtRepository;
     private final AuditService auditService;
     private final SecurityUtils securityUtils;
 
@@ -106,6 +109,14 @@ public class ContactService {
         User currentUser = securityUtils.getCurrentUser();
         Contact contact = contactRepository.findByIdAndOwner(id, currentUser)
                 .orElseThrow(() -> new ResourceNotFoundException("Contacto no encontrado"));
+
+        List<Debt> associatedDebts = debtRepository.findAllForContact(contact);
+        if (!associatedDebts.isEmpty()) {
+            throw new BadRequestException(
+                "No se puede eliminar el contacto porque tiene " + associatedDebts.size() + " deuda(s) asociada(s)"
+            );
+        }
+
         auditService.log(currentUser.getId(), "CONTACT", contact.getId(), "status", null, "DELETED", "DELETE");
         contactRepository.delete(contact);
     }
