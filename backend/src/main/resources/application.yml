@@ -13,6 +13,12 @@ spring:
       minimum-idle: 2
       connection-timeout: 30000
 
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 0
+    locations: classpath:db/migration
+
   jpa:
     open-in-view: false
     hibernate:
