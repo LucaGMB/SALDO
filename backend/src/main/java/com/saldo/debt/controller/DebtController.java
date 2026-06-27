@@ -62,6 +62,12 @@ public class DebtController {
         return ResponseEntity.ok(debtService.update(id, request));
     }
 
+    @PostMapping("/{id}/invite")
+    public ResponseEntity<Void> sendInvitation(@PathVariable UUID id) {
+        debtService.sendInvitation(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/{id}/archive")
     public ResponseEntity<Void> archive(@PathVariable UUID id) {
         debtService.archive(id);

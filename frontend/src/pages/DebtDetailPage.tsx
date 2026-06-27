@@ -6,9 +6,9 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import {
-  ArrowLeft, Archive, Pencil, Plus, TrendingUp, Users, Repeat, Paperclip,
+  ArrowLeft, Archive, Pencil, Plus, TrendingUp, Users, Repeat, Paperclip, Share2,
 } from 'lucide-react'
-import { getDebt, archiveDebt, listDebts } from '@/api/debts'
+import { getDebt, archiveDebt, listDebts, sendDebtInvitation } from '@/api/debts'
 import { EditDebtDialog } from '@/pages/debts/EditDebtDialog'
 import { EditInstallmentDialog } from '@/pages/debts/EditInstallmentDialog'
 import { listPayments, recordPayment } from '@/api/payments'
@@ -128,6 +128,14 @@ export default function DebtDetailPage() {
   const isInstallmentParent = (debt?.installmentCount ?? 0) > 0
   const isRecurringParent = !!(debt?.recurringConfig?.recurringEnabled) && !debt?.parentDebtId
 
+  const contactParticipantId = debt?.creditorContactId ?? debt?.debtorContactId ?? null
+  const { data: contactParticipant } = useQuery({
+    queryKey: ['contacts', contactParticipantId],
+    queryFn: () => getContact(contactParticipantId!),
+    enabled: !!contactParticipantId,
+  })
+  const canSendInvitation = !!(contactParticipant?.linkedUserId)
+
   const { data: recurringInstallments, isLoading: loadingRecurring } = useQuery({
     queryKey: ['debts', 'recurring-of', id],
     queryFn: async () => {
@@ -142,6 +150,15 @@ export default function DebtDetailPage() {
   const creditInstallments = debt?.installments ?? null
   const showInstallmentsTab = isInstallmentParent || isRecurringParent
   const loadingInstallments = isInstallmentParent ? false : loadingRecurring
+
+  const { mutate: doSendInvitation, isPending: sendingInvitation } = useMutation({
+    mutationFn: () => sendDebtInvitation(id!),
+    onSuccess: () => toast({ title: t('debts.invitationSent') }),
+    onError: (err: unknown) => {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      toast({ title: msg ?? t('errors.generic'), variant: 'destructive' })
+    },
+  })
 
   const { mutate: doArchive, isPending: archiving } = useMutation({
     mutationFn: () => archiveDebt(id!),
@@ -285,6 +302,12 @@ export default function DebtDetailPage() {
           <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
             <Pencil className="h-4 w-4" />
             {t('common.edit')}
+          </Button>
+        )}
+        {canSendInvitation && !debt.archived && (
+          <Button variant="outline" size="sm" onClick={() => doSendInvitation()} disabled={sendingInvitation}>
+            <Share2 className="h-4 w-4" />
+            {t('debts.shareWithLinkedUser')}
           </Button>
         )}
         <Button

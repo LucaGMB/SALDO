@@ -98,6 +98,8 @@ const es = {
     installmentEditSuccess: 'Cuota actualizada',
     editInstallment: 'Editar cuota {{n}}',
     paymentsOnInstallmentsOnly: 'Los pagos se registran en las cuotas individuales',
+    shareWithLinkedUser: 'Compartir deuda',
+    invitationSent: 'Solicitud enviada',
     noDebts: 'No hay deudas',
     creditor: 'Acreedor',
     debtor: 'Deudor',

@@ -271,6 +271,28 @@ public class DebtService {
         };
     }
 
+    @Transactional
+    public void sendInvitation(UUID debtId) {
+        User user = securityUtils.getCurrentUser();
+        Debt debt = debtRepository.findByIdForUser(debtId, user)
+                .orElseThrow(() -> new ResourceNotFoundException("Deuda no encontrada"));
+
+        Contact contact = debt.getCreditorContact() != null ? debt.getCreditorContact() : debt.getDebtorContact();
+        if (contact == null) {
+            throw new BadRequestException("Esta deuda no tiene un contacto participante");
+        }
+        if (contact.getLinkedUser() == null) {
+            throw new BadRequestException("El contacto no tiene una cuenta vinculada");
+        }
+
+        User linkedUser = contact.getLinkedUser();
+        if (invitationRepository.existsByDebtAndInvitedUserAndStatus(debt, linkedUser, InvitationStatus.PENDIENTE)) {
+            throw new BadRequestException("Ya existe una solicitud pendiente para esta deuda con ese usuario");
+        }
+
+        sendDebtInvitationToContact(debt, user, contact);
+    }
+
     private void sendDebtInvitationIfNeeded(Debt debt, User creator) {
         sendDebtInvitationToContact(debt, creator, debt.getCreditorContact());
         sendDebtInvitationToContact(debt, creator, debt.getDebtorContact());

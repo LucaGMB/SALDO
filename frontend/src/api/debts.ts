@@ -49,6 +49,10 @@ export async function archiveDebt(id: string): Promise<void> {
   await api.post(`/api/debts/${id}/archive`)
 }
 
+export async function sendDebtInvitation(id: string): Promise<void> {
+  await api.post(`/api/debts/${id}/invite`)
+}
+
 export async function deleteDebt(id: string): Promise<void> {
   await api.delete(`/api/debts/${id}`)
 }
