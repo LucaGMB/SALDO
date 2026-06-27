@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Plus, Search, Users, Pencil, UserCheck, Link, TrendingUp, TrendingDown } from 'lucide-react'
+import { Link as RouterLink, useNavigate } from 'react-router-dom'
+import { Plus, Search, Users, Pencil, UserCheck, Link, TrendingUp, TrendingDown, Eye } from 'lucide-react'
 import { listContacts, createContact, updateContact, deleteContact, inviteContact, getContactBalances } from '@/api/contacts'
 import type { ContactBalanceDto, ContactDto } from '@/types/api'
 import { Button } from '@/components/ui/button'
@@ -252,6 +253,7 @@ function ContactFormDialog({
 
 export default function ContactsPage() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
@@ -424,6 +426,20 @@ export default function ContactsPage() {
                   )}
                 </div>
                 <div className="flex gap-1 shrink-0">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={() => navigate(`/app/contacts/${contact.id}`)}
+                        aria-label={t('contacts.viewContact')}
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">{t('contacts.viewContact')}</TooltipContent>
+                  </Tooltip>
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button

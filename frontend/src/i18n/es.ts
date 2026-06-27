@@ -240,6 +240,17 @@ const es = {
     activeIOwe: 'Le debes',
     futureOwed: 'Te va a deber',
     futureIOwe: 'Le vas a deber',
+    viewContact: 'Ver contacto',
+    debtsWith: 'Deudas con {{name}}',
+    noDebtsWithContact: 'No hay deudas activas con este contacto',
+    balance: 'Balance',
+    owedToMe: 'Te debe',
+    iOwe: 'Le debes',
+    markAsPaid: 'Marcar seleccionadas como pagadas',
+    selectedTotal: 'Total seleccionado',
+    bulkPaySuccess: 'Deudas marcadas como pagadas',
+    selectDebts: 'Selecciona deudas para marcar como pagadas',
+    installmentParentNote: 'Pagar en cuotas individuales',
   },
 
   payments: {

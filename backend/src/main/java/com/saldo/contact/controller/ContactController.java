@@ -6,6 +6,7 @@ import com.saldo.contact.dto.CreateContactRequest;
 import com.saldo.contact.dto.InviteContactResult;
 import com.saldo.contact.dto.UpdateContactRequest;
 import com.saldo.debt.dto.ContactBalanceDto;
+import com.saldo.debt.dto.ContactDebtItemDto;
 import com.saldo.contact.service.ContactService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -16,7 +17,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.List;
 import java.util.UUID;
 
@@ -63,6 +63,11 @@ public class ContactController {
     @PostMapping("/{id}/invite")
     public ResponseEntity<InviteContactResult> inviteContact(@PathVariable UUID id) {
         return ResponseEntity.ok(contactService.inviteContact(id));
+    }
+
+    @GetMapping("/{id}/debts")
+    public ResponseEntity<List<ContactDebtItemDto>> getDebts(@PathVariable UUID id) {
+        return ResponseEntity.ok(contactService.getDebtsForContact(id));
     }
 
     @GetMapping("/balances")
