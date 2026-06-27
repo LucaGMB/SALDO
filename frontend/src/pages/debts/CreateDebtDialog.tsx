@@ -86,6 +86,14 @@ const schema = z
     message: 'El acreedor y el deudor no pueden ser el mismo',
     path: ['debtorType'],
   })
+  .refine(
+    (d) => !(d.installmentsEnabled && d.installmentsDateMode === 'AUTO' && !d.installmentsFirstClosing),
+    { message: 'La fecha de primer cierre es requerida', path: ['installmentsFirstClosing'] }
+  )
+  .refine(
+    (d) => !(d.installmentsEnabled && d.installmentsDateMode === 'AUTO' && !d.installmentsFirstDue),
+    { message: 'La fecha de primer vencimiento es requerida', path: ['installmentsFirstDue'] }
+  )
 
 type FormValues = z.infer<typeof schema>
 
