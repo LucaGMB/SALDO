@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Search, CreditCard, Repeat } from 'lucide-react'
-import { listDebts } from '@/api/debts'
+import { Plus, Search, CreditCard, Repeat, ChevronDown, ChevronRight } from 'lucide-react'
+import { listDebts, listInstallments } from '@/api/debts'
 import { useAuthStore } from '@/store/authStore'
-import type { DebtStatus } from '@/types/api'
+import type { DebtStatus, DebtSummaryDto } from '@/types/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -35,6 +35,56 @@ const STATUS_FILTERS: StatusFilter[] = [
   'ARCHIVADA',
 ]
 
+function InstallmentRows({ parentDebt }: { parentDebt: DebtSummaryDto }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+
+  const { data: installments, isLoading } = useQuery({
+    queryKey: ['debts', parentDebt.id, 'installments'],
+    queryFn: () => listInstallments(parentDebt.id),
+  })
+
+  if (isLoading) {
+    return <div className="pl-6 py-2 text-xs text-muted-foreground">{t('common.loading')}</div>
+  }
+
+  return (
+    <div className="pl-4 border-l-2 border-muted ml-4 space-y-1 py-1">
+      {(installments ?? []).map((inst) => (
+        <div
+          key={inst.id}
+          className="flex items-center gap-3 px-3 py-2 rounded-md hover:bg-muted/60 cursor-pointer transition-colors"
+          onClick={() => navigate(`/app/debts/${inst.id}`)}
+        >
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-medium text-foreground">
+                {t('debts.installmentN', { n: inst.number })}
+              </span>
+              <DebtStatusBadge status={inst.status} />
+              {inst.dueDate && (
+                <span className="text-xs text-muted-foreground">
+                  {t('debts.dueDate')}: {format(new Date(inst.dueDate), 'dd/MM/yyyy')}
+                </span>
+              )}
+              {inst.amountPaid > 0 && (
+                <span className="text-xs text-green-600">
+                  {t('debts.paidAmount')}: <CurrencyAmount amount={inst.amountPaid} currency={inst.currency} />
+                </span>
+              )}
+            </div>
+          </div>
+          <CurrencyAmount
+            amount={inst.amount}
+            currency={inst.currency}
+            className="text-sm font-semibold shrink-0"
+          />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export default function DebtsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -44,6 +94,7 @@ export default function DebtsPage() {
   const [sortValue, setSortValue] = useState('updatedAt,desc')
   const [page, setPage] = useState(0)
   const [createOpen, setCreateOpen] = useState(false)
+  const [expandedParents, setExpandedParents] = useState<Set<string>>(new Set())
 
   const { data, isLoading } = useQuery({
     queryKey: ['debts', 'list', statusFilter, sortValue, page],
@@ -145,12 +196,14 @@ export default function DebtsPage() {
             const isDebtor = debt.debtorUserId === user?.id
             const isInstallment = debt.parentDebtId !== null
             const isRecurring = !isInstallment && debt.recurringEnabled
+            const isInstallmentParent = (debt.installmentCount ?? 0) > 0
+            const isExpanded = expandedParents.has(debt.id)
 
             return (
+              <div key={debt.id}>
               <Card
-                key={debt.id}
-                className="cursor-pointer hover:bg-muted/50 transition-colors"
-                onClick={() => navigate(`/app/debts/${debt.id}`)}
+                className={isInstallmentParent ? 'cursor-default' : 'cursor-pointer hover:bg-muted/50 transition-colors'}
+                onClick={() => !isInstallmentParent && navigate(`/app/debts/${debt.id}`)}
               >
                 <CardContent className="py-3 px-4">
                   <div className="flex items-start gap-4">
@@ -188,13 +241,42 @@ export default function DebtsPage() {
                         )}
                       </div>
                     </div>
-                    <div className="text-right shrink-0">
-                      <CurrencyAmount
-                        amount={debt.originalAmount}
-                        currency={debt.originalCurrency}
-                        className="font-semibold text-foreground block"
-                      />
-                      <span className="text-xs text-muted-foreground">{debt.originalCurrency}</span>
+                    <div className="flex items-start gap-2 shrink-0">
+                      <div className="text-right">
+                        <CurrencyAmount
+                          amount={debt.originalAmount}
+                          currency={debt.originalCurrency}
+                          className="font-semibold text-foreground block"
+                        />
+                        <span className="text-xs text-muted-foreground">{debt.originalCurrency}</span>
+                      </div>
+                      {isInstallmentParent && (
+                        <button
+                          className="mt-0.5 text-muted-foreground hover:text-foreground transition-colors"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setExpandedParents((prev) => {
+                              const next = new Set(prev)
+                              if (next.has(debt.id)) next.delete(debt.id)
+                              else next.add(debt.id)
+                              return next
+                            })
+                          }}
+                          aria-label={isExpanded ? 'Colapsar cuotas' : 'Expandir cuotas'}
+                        >
+                          {isExpanded
+                            ? <ChevronDown className="h-4 w-4" />
+                            : <ChevronRight className="h-4 w-4" />}
+                        </button>
+                      )}
+                      {isInstallmentParent && !isExpanded && (
+                        <button
+                          className="text-xs text-primary hover:underline"
+                          onClick={(e) => { e.stopPropagation(); navigate(`/app/debts/${debt.id}`) }}
+                        >
+                          {t('common.details')}
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -209,6 +291,10 @@ export default function DebtsPage() {
                   )}
                 </CardContent>
               </Card>
+              {isInstallmentParent && isExpanded && (
+                <InstallmentRows parentDebt={debt} />
+              )}
+              </div>
             )
           })}
         </div>

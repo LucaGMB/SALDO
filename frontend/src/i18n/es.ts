@@ -88,6 +88,7 @@ const es = {
     balance: 'Balance',
     net: 'Saldo neto',
     futureLabel: 'futuro',
+    nextMonthLabel: 'prox. mes',
   },
 
   debts: {
@@ -251,6 +252,12 @@ const es = {
     bulkPaySuccess: 'Deudas marcadas como pagadas',
     selectDebts: 'Selecciona deudas para marcar como pagadas',
     installmentParentNote: 'Pagar en cuotas individuales',
+  },
+
+  installments: {
+    title: 'Cuota {{n}}',
+    backToParent: 'Volver a deuda',
+    viewInstallment: 'Ver cuota',
   },
 
   payments: {

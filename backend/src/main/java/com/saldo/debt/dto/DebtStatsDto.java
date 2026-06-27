@@ -8,6 +8,8 @@ public record DebtStatsDto(
         Map<String, BigDecimal> activeIOwe,
         Map<String, BigDecimal> futureOwedToMe,
         Map<String, BigDecimal> futureIOwe,
+        Map<String, BigDecimal> nextMonthOwedToMe,
+        Map<String, BigDecimal> nextMonthIOwe,
         int activeCount,
         int overdueCount,
         int futureCount

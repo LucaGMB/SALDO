@@ -66,6 +66,8 @@ export default function DashboardPage() {
   const iOwe = stats?.activeIOwe ?? {}
   const futureOwedToMe = stats?.futureOwedToMe ?? {}
   const futureIOwe = stats?.futureIOwe ?? {}
+  const nextMonthOwedToMe = stats?.nextMonthOwedToMe ?? {}
+  const nextMonthIOwe = stats?.nextMonthIOwe ?? {}
   const isLoading = loadingStats || loadingOverdue || loadingRecent
 
   return (
@@ -117,6 +119,11 @@ export default function DashboardPage() {
                   {Object.entries(futureOwedToMe).map(([currency, amount]) => (
                     <p key={`f-${currency}`} className="text-xs text-purple-600 truncate">
                       + <CurrencyAmount amount={amount} currency={currency} /> {t('dashboard.futureLabel')}
+                      {nextMonthOwedToMe[currency] != null && nextMonthOwedToMe[currency] > 0 && (
+                        <span className="text-muted-foreground ml-1">
+                          (<CurrencyAmount amount={nextMonthOwedToMe[currency]} currency={currency} /> {t('dashboard.nextMonthLabel')})
+                        </span>
+                      )}
                     </p>
                   ))}
                 </div>
@@ -145,6 +152,11 @@ export default function DashboardPage() {
                   {Object.entries(futureIOwe).map(([currency, amount]) => (
                     <p key={`f-${currency}`} className="text-xs text-purple-600 truncate">
                       + <CurrencyAmount amount={amount} currency={currency} /> {t('dashboard.futureLabel')}
+                      {nextMonthIOwe[currency] != null && nextMonthIOwe[currency] > 0 && (
+                        <span className="text-muted-foreground ml-1">
+                          (<CurrencyAmount amount={nextMonthIOwe[currency]} currency={currency} /> {t('dashboard.nextMonthLabel')})
+                        </span>
+                      )}
                     </p>
                   ))}
                 </div>
