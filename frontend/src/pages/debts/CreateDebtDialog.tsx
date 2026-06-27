@@ -87,6 +87,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
   const queryClient = useQueryClient()
   const [interestEnabled, setInterestEnabled] = useState(false)
   const [recurringEnabled, setRecurringEnabled] = useState(false)
+  const [showSettlementCurrency, setShowSettlementCurrency] = useState(false)
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -242,32 +243,45 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                   />
                 </div>
 
-                <FormField
-                  control={form.control}
-                  name="settlementCurrency"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        {t('common.currency')} ({t('common.optional')})
-                      </FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value ?? ''}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder={t('common.optional')} />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {CURRENCIES.map((c) => (
-                            <SelectItem key={c} value={c}>
-                              {c}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <div className="flex items-center gap-2">
+                  <Switch
+                    id="settlement-toggle"
+                    checked={showSettlementCurrency}
+                    onCheckedChange={(v) => {
+                      setShowSettlementCurrency(v)
+                      if (!v) form.setValue('settlementCurrency', undefined)
+                    }}
+                  />
+                  <Label htmlFor="settlement-toggle" className="text-sm text-muted-foreground cursor-pointer">
+                    {t('debts.useSettlementCurrency')}
+                  </Label>
+                </div>
+                {showSettlementCurrency && (
+                  <FormField
+                    control={form.control}
+                    name="settlementCurrency"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t('debts.settlementCurrencyLabel')}</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value ?? ''}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder={t('common.optional')} />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {CURRENCIES.map((c) => (
+                              <SelectItem key={c} value={c}>
+                                {c}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
 
                 <FormField
                   control={form.control}
@@ -295,27 +309,23 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
               <CardContent className="space-y-3">
                 <div className="space-y-2">
                   <Label>{t('debts.creditor')}</Label>
-                  <div className="flex gap-4">
-                    <label className="flex items-center gap-2 text-sm cursor-pointer">
-                      <input
-                        type="radio"
-                        value="me"
-                        checked={creditorType === 'me'}
-                        onChange={() => form.setValue('creditorType', 'me')}
-                        className="accent-primary"
-                      />
+                  <div className="flex rounded-md border overflow-hidden">
+                    <Button
+                      type="button"
+                      variant={creditorType === 'me' ? 'default' : 'ghost'}
+                      className="flex-1 rounded-none h-9 text-sm"
+                      onClick={() => form.setValue('creditorType', 'me')}
+                    >
                       {t('common.me')}
-                    </label>
-                    <label className="flex items-center gap-2 text-sm cursor-pointer">
-                      <input
-                        type="radio"
-                        value="contact"
-                        checked={creditorType === 'contact'}
-                        onChange={() => form.setValue('creditorType', 'contact')}
-                        className="accent-primary"
-                      />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={creditorType === 'contact' ? 'default' : 'ghost'}
+                      className="flex-1 rounded-none h-9 text-sm border-l"
+                      onClick={() => form.setValue('creditorType', 'contact')}
+                    >
                       {t('contacts.titleSingular')}
-                    </label>
+                    </Button>
                   </div>
                   {creditorType === 'contact' && (
                     <FormField
@@ -334,7 +344,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                                   <SelectValue placeholder={t('contacts.titleSingular')} />
                                 </SelectTrigger>
                               </FormControl>
-                              <SelectContent>
+                              <SelectContent className="text-foreground">
                                 {contactList.map((c) => (
                                   <SelectItem key={c.id} value={c.id}>
                                     {c.firstName} {c.lastName}
@@ -353,27 +363,23 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
 
                 <div className="space-y-2">
                   <Label>{t('debts.debtor')}</Label>
-                  <div className="flex gap-4">
-                    <label className="flex items-center gap-2 text-sm cursor-pointer">
-                      <input
-                        type="radio"
-                        value="me"
-                        checked={debtorType === 'me'}
-                        onChange={() => form.setValue('debtorType', 'me')}
-                        className="accent-primary"
-                      />
+                  <div className="flex rounded-md border overflow-hidden">
+                    <Button
+                      type="button"
+                      variant={debtorType === 'me' ? 'default' : 'ghost'}
+                      className="flex-1 rounded-none h-9 text-sm"
+                      onClick={() => form.setValue('debtorType', 'me')}
+                    >
                       {t('common.me')}
-                    </label>
-                    <label className="flex items-center gap-2 text-sm cursor-pointer">
-                      <input
-                        type="radio"
-                        value="contact"
-                        checked={debtorType === 'contact'}
-                        onChange={() => form.setValue('debtorType', 'contact')}
-                        className="accent-primary"
-                      />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={debtorType === 'contact' ? 'default' : 'ghost'}
+                      className="flex-1 rounded-none h-9 text-sm border-l"
+                      onClick={() => form.setValue('debtorType', 'contact')}
+                    >
                       {t('contacts.titleSingular')}
-                    </label>
+                    </Button>
                   </div>
                   {form.formState.errors.debtorType && (
                     <p className="text-sm text-destructive">
@@ -397,7 +403,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                                   <SelectValue placeholder={t('contacts.titleSingular')} />
                                 </SelectTrigger>
                               </FormControl>
-                              <SelectContent>
+                              <SelectContent className="text-foreground">
                                 {contactList.map((c) => (
                                   <SelectItem key={c.id} value={c.id}>
                                     {c.firstName} {c.lastName}

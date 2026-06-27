@@ -124,6 +124,8 @@ const es = {
     noCreditor: 'Sin acreedor asignado',
     noDebtor: 'Sin deudor asignado',
     viewDetail: 'Ver detalle',
+    useSettlementCurrency: 'Moneda de liquidacion diferente',
+    settlementCurrencyLabel: 'Moneda de liquidacion',
     filters: {
       all: 'Todas',
       active: 'Activas',
