@@ -36,3 +36,13 @@ export async function updateContact(
 export async function deleteContact(id: string): Promise<void> {
   await api.delete(`/api/contacts/${id}`)
 }
+
+export interface InviteContactResult {
+  type: 'linked' | 'already_linked' | 'no_match'
+  contact: ContactDto
+}
+
+export async function inviteContact(id: string): Promise<InviteContactResult> {
+  const { data } = await api.post<InviteContactResult>(`/api/contacts/${id}/invite`)
+  return data
+}

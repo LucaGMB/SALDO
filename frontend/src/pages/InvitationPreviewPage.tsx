@@ -64,16 +64,22 @@ export default function InvitationPreviewPage() {
           <CardDescription>{t('invitations.preview.description')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="rounded-lg bg-muted p-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">{t('invitations.debt')}</span>
-              <span className="text-sm font-medium">{invitation.debtId}</span>
+          {invitation.debtId ? (
+            <div className="rounded-lg bg-muted p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">{t('invitations.debt')}</span>
+                <span className="text-sm font-medium">{invitation.debtId}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">{t('common.status')}</span>
+                <DebtStatusBadge status="PENDIENTE" />
+              </div>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">{t('common.status')}</span>
-              <DebtStatusBadge status="PENDIENTE" />
+          ) : (
+            <div className="rounded-lg bg-muted p-4 text-center">
+              <p className="text-sm text-muted-foreground">{t('invitations.preview.joinDescription')}</p>
             </div>
-          </div>
+          )}
 
           {isAuthenticated ? (
             invitation.status === 'PENDIENTE' ? (

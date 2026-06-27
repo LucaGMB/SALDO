@@ -191,6 +191,13 @@ const es = {
     createSuccess: 'Contacto creado',
     updateSuccess: 'Contacto actualizado',
     search: 'Buscar contactos...',
+    invite: 'Invitar a SALDO',
+    linked: 'Vinculado',
+    inviteResult: {
+      linked: 'Contacto vinculado exitosamente',
+      already_linked: 'Este contacto ya esta vinculado a un usuario',
+      no_match: 'No se encontro un usuario registrado con ese email. Podras vincularlo cuando se registre.',
+    },
   },
 
   payments: {
@@ -233,6 +240,7 @@ const es = {
     preview: {
       title: 'Invitacion a deuda',
       description: 'Te invitaron a unirte a una deuda en Saldo',
+      joinDescription: 'Te invitaron a unirte a SALDO',
       loginRequired: 'Necesitas iniciar sesion para aceptar esta invitacion',
     },
     statusLabels: {

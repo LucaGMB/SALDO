@@ -4,12 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Plus, Search, Users, Pencil } from 'lucide-react'
-import { listContacts, createContact, updateContact, deleteContact } from '@/api/contacts'
+import { Plus, Search, Users, Pencil, UserCheck, UserPlus } from 'lucide-react'
+import { listContacts, createContact, updateContact, deleteContact, inviteContact } from '@/api/contacts'
 import type { ContactDto } from '@/types/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
 import {
   Dialog,
   DialogContent,
@@ -30,6 +31,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ListSkeleton } from '@/components/LoadingSkeleton'
 import { EmptyState } from '@/components/EmptyState'
+import { toast } from '@/hooks/useToast'
 
 const contactSchema = z.object({
   firstName: z.string().min(1),
@@ -218,6 +220,7 @@ export default function ContactsPage() {
   const [createOpen, setCreateOpen] = useState(false)
   const [editContact, setEditContact] = useState<ContactDto | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ContactDto | null>(null)
+  const [invitingId, setInvitingId] = useState<string | null>(null)
 
   const { data, isLoading } = useQuery({
     queryKey: ['contacts'],
@@ -229,6 +232,22 @@ export default function ContactsPage() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['contacts'] })
       setDeleteTarget(null)
+    },
+  })
+
+  const { mutate: doInvite, isPending: inviting } = useMutation({
+    mutationFn: (id: string) => inviteContact(id),
+    onSuccess: (result) => {
+      setInvitingId(null)
+      const messageKey = `contacts.inviteResult.${result.type}` as const
+      toast({ title: t(messageKey as Parameters<typeof t>[0]) })
+      if (result.type === 'linked') {
+        void queryClient.invalidateQueries({ queryKey: ['contacts'] })
+      }
+    },
+    onError: () => {
+      setInvitingId(null)
+      toast({ title: t('errors.generic'), variant: 'destructive' })
     },
   })
 
@@ -282,9 +301,17 @@ export default function ContactsPage() {
                   <AvatarFallback className="text-sm">{getInitials(contact)}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium text-foreground truncate">
-                    {contact.firstName} {contact.lastName}
-                  </p>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="font-medium text-foreground truncate">
+                      {contact.firstName} {contact.lastName}
+                    </p>
+                    {contact.linkedUserId && (
+                      <Badge className="bg-green-500 text-white border-transparent text-xs shrink-0">
+                        <UserCheck className="h-3 w-3 mr-1" />
+                        {t('contacts.linked')}
+                      </Badge>
+                    )}
+                  </div>
                   {contact.nickname && (
                     <p className="text-xs text-muted-foreground">"{contact.nickname}"</p>
                   )}
@@ -293,6 +320,23 @@ export default function ContactsPage() {
                   )}
                   {contact.phone && (
                     <p className="text-sm text-muted-foreground">{contact.phone}</p>
+                  )}
+                  {!contact.linkedUserId && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-2 h-7 text-xs"
+                      disabled={inviting && invitingId === contact.id}
+                      onClick={() => {
+                        setInvitingId(contact.id)
+                        doInvite(contact.id)
+                      }}
+                    >
+                      <UserPlus className="h-3 w-3 mr-1" />
+                      {inviting && invitingId === contact.id
+                        ? t('common.loading')
+                        : t('contacts.invite')}
+                    </Button>
                   )}
                 </div>
                 <div className="flex gap-1 shrink-0">
