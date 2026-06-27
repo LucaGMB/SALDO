@@ -67,12 +67,6 @@ const paymentSchema = z.object({
 
 type PaymentFormValues = z.infer<typeof paymentSchema>
 
-const inviteSchema = z.object({
-  email: z.string().email(),
-})
-
-type InviteFormValues = z.infer<typeof inviteSchema>
-
 function ParticipantName({
   userId,
   contactId,
@@ -106,6 +100,7 @@ export default function DebtDetailPage() {
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [inviteOpen, setInviteOpen] = useState(false)
+  const [inviteLink, setInviteLink] = useState<string | null>(null)
 
   const { data: debt, isLoading } = useQuery({
     queryKey: ['debts', id],
@@ -187,25 +182,6 @@ export default function DebtDetailPage() {
     onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
   })
 
-  const inviteForm = useForm<InviteFormValues>({
-    resolver: zodResolver(inviteSchema),
-    defaultValues: { email: '' },
-  })
-
-  const [inviteLink, setInviteLink] = useState<string | null>(null)
-
-  const { mutate: doInvite, isPending: inviting } = useMutation({
-    mutationFn: (values: InviteFormValues) =>
-      createInvitation({ debtId: id!, invitedEmail: values.email }),
-    onSuccess: () => {
-      toast({ title: t('invitations.createSuccess') })
-      void queryClient.invalidateQueries({ queryKey: ['invitations'] })
-      inviteForm.reset()
-      setInviteOpen(false)
-    },
-    onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
-  })
-
   const { mutate: doGenerateLink, isPending: generatingLink } = useMutation({
     mutationFn: () => createInvitation({ debtId: id! }),
     onSuccess: (invitation) => {
@@ -215,10 +191,16 @@ export default function DebtDetailPage() {
     onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
   })
 
+  const [inviteLink, setInviteLink] = useState<string | null>(null)
+
   const copyLink = useCallback(async () => {
     if (inviteLink) {
-      await navigator.clipboard.writeText(inviteLink)
-      toast({ title: t('common.copied') })
+      try {
+        await navigator.clipboard.writeText(inviteLink)
+        toast({ title: 'Link copiado' })
+      } catch {
+        toast({ title: t('errors.generic'), variant: 'destructive' })
+      }
     }
   }, [inviteLink, t])
 
@@ -816,13 +798,17 @@ export default function DebtDetailPage() {
       </Dialog>
 
       {/* Invite Dialog */}
-      <Dialog open={inviteOpen} onOpenChange={(open) => { setInviteOpen(open); if (!open) setInviteLink(null) }}>
+      <Dialog open={inviteOpen} onOpenChange={(open) => { setInviteOpen(open); if (open) { setInviteLink(null); doGenerateLink(); } }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t('invitations.newInvitation')}</DialogTitle>
           </DialogHeader>
 
-          {inviteLink ? (
+          {generatingLink ? (
+            <div className="flex items-center justify-center py-8">
+              <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+            </div>
+          ) : inviteLink ? (
             <div className="space-y-4">
               <p className="text-sm text-muted-foreground">Compartí este link con quien quieras invitar:</p>
               <div className="flex items-center gap-2">
@@ -838,40 +824,10 @@ export default function DebtDetailPage() {
               </DialogFooter>
             </div>
           ) : (
-            <div className="space-y-4">
-              <Form {...inviteForm}>
-                <form
-                  onSubmit={inviteForm.handleSubmit((v) => doInvite(v))}
-                  className="space-y-4"
-                >
-                  <FormField
-                    control={inviteForm.control}
-                    name="email"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('invitations.invitedEmail')}</FormLabel>
-                        <FormControl>
-                          <Input type="email" placeholder="email@example.com" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <DialogFooter className="gap-2">
-                    <Button type="button" variant="outline" onClick={() => setInviteOpen(false)}>
-                      {t('common.cancel')}
-                    </Button>
-                    <div className="flex gap-2">
-                      <Button type="submit" disabled={inviting}>
-                        {inviting ? t('common.saving') : 'Invitar'}
-                      </Button>
-                      <Button type="button" variant="secondary" disabled={generatingLink} onClick={() => doGenerateLink()}>
-                        {generatingLink ? t('common.saving') : 'Generar link'}
-                      </Button>
-                    </div>
-                  </DialogFooter>
-                </form>
-              </Form>
+            <div className="flex items-center justify-center py-8">
+              <Button disabled={generatingLink} onClick={() => doGenerateLink()}>
+                {generatingLink ? t('common.loading') : 'Generar link'}
+              </Button>
             </div>
           )}
         </DialogContent>

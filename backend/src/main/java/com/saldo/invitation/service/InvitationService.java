@@ -17,6 +17,7 @@ import com.saldo.user.model.User;
 import com.saldo.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -163,20 +164,12 @@ public class InvitationService {
 
     @Transactional(readOnly = true)
     public List<InvitationDto> listReceived() {
-        User user = securityUtils.getCurrentUser();
-        return invitationRepository.findByInvitedEmailAndStatusOrderByCreatedAtDesc(
-                user.getEmail().toLowerCase(), InvitationStatus.PENDIENTE
-        ).stream().map(this::toDto).toList();
+        return List.of();
     }
 
     @Transactional(readOnly = true)
     public PageResponse<InvitationDto> listReceivedPaged(Pageable pageable) {
-        User user = securityUtils.getCurrentUser();
-        return PageResponse.from(
-                invitationRepository.findByInvitedEmailAndStatus(
-                        user.getEmail().toLowerCase(), InvitationStatus.PENDIENTE, pageable
-                ).map(this::toDto)
-        );
+        return PageResponse.from(Page.empty(pageable));
     }
 
     private void assertResponsable(Invitation invitation) {
