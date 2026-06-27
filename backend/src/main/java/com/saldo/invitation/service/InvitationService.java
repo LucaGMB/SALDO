@@ -66,13 +66,6 @@ public class InvitationService {
                 .expiresAt(LocalDateTime.now().plusDays(EXPIRY_DAYS))
                 .build());
 
-        if (debt.getStatus() == DebtStatus.CREADA) {
-            debt.setStatus(DebtStatus.PENDIENTE_CONFIRMACION);
-            debtRepository.save(debt);
-            auditService.log(sender.getId(), "DEBT", debt.getId(), "status",
-                    DebtStatus.CREADA.name(), DebtStatus.PENDIENTE_CONFIRMACION.name(), "STATUS_CHANGE");
-        }
-
         auditService.log(sender.getId(), "INVITATION", invitation.getId(), "status",
                 null, InvitationStatus.PENDIENTE.name(), "CREATE");
         return toDto(invitation);
@@ -106,7 +99,7 @@ public class InvitationService {
         auditService.log(acceptor.getId(), "INVITATION", invitation.getId(), "status",
                 InvitationStatus.PENDIENTE.name(), InvitationStatus.ACEPTADA.name(), "STATUS_CHANGE");
         auditService.log(acceptor.getId(), "DEBT", debt.getId(), "status",
-                DebtStatus.PENDIENTE_CONFIRMACION.name(), DebtStatus.ACTIVA.name(), "STATUS_CHANGE");
+                DebtStatus.ACTIVA.name(), DebtStatus.ACTIVA.name(), "STATUS_CHANGE");
 
         return toDto(invitation);
     }
