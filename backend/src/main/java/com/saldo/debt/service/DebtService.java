@@ -11,6 +11,9 @@ import com.saldo.currency.Currency;
 import com.saldo.debt.dto.*;
 import com.saldo.debt.model.*;
 import com.saldo.debt.repository.DebtRepository;
+import com.saldo.invitation.model.Invitation;
+import com.saldo.invitation.model.InvitationStatus;
+import com.saldo.invitation.repository.InvitationRepository;
 import com.saldo.payment.model.Payment;
 import com.saldo.payment.repository.PaymentRepository;
 import com.saldo.payment.service.BalanceCalculator;
@@ -22,8 +25,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 
@@ -36,6 +42,7 @@ public class DebtService {
     private final PaymentRepository paymentRepository;
     private final UserRepository userRepository;
     private final ContactRepository contactRepository;
+    private final InvitationRepository invitationRepository;
     private final AuditService auditService;
     private final InterestCalculator interestCalculator;
     private final BalanceCalculator balanceCalculator;
@@ -94,7 +101,51 @@ public class DebtService {
             generateInstallments(saved, req.recurringConfig());
         }
 
+        sendDebtInvitationIfNeeded(saved, creator);
+
         return toDto(saved);
+    }
+
+    private void sendDebtInvitationIfNeeded(Debt debt, User creator) {
+        sendDebtInvitationToContact(debt, creator, debt.getCreditorContact());
+        sendDebtInvitationToContact(debt, creator, debt.getDebtorContact());
+    }
+
+    private void sendDebtInvitationToContact(Debt debt, User creator, Contact contact) {
+        if (contact == null || contact.getLinkedUser() == null) return;
+        User linkedUser = contact.getLinkedUser();
+
+        if (invitationRepository.existsByDebtAndInvitedUserAndStatus(debt, linkedUser, InvitationStatus.PENDIENTE)) {
+            return;
+        }
+
+        byte[] bytes = new byte[32];
+        new SecureRandom().nextBytes(bytes);
+        String token = HexFormat.of().formatHex(bytes);
+
+        Invitation invitation = invitationRepository.save(Invitation.builder()
+                .debt(debt)
+                .invitedBy(creator)
+                .invitedUser(linkedUser)
+                .invitedEmail(linkedUser.getEmail())
+                .token(token)
+                .status(InvitationStatus.PENDIENTE)
+                .expiresAt(LocalDateTime.now().plusDays(30))
+                .build());
+
+        auditService.log(creator.getId(), "INVITATION", invitation.getId(), "status",
+                null, InvitationStatus.PENDIENTE.name(), "CREATE");
+
+        contactRepository.findByOwnerAndLinkedUser(linkedUser, creator).ifPresent(mirrorContact -> {
+            if (mirrorContact.isAutoAcceptDebts()) {
+                invitation.setStatus(InvitationStatus.ACEPTADA);
+                invitation.setAcceptedBy(linkedUser);
+                invitation.setRespondedAt(LocalDateTime.now());
+                invitationRepository.save(invitation);
+                auditService.log(linkedUser.getId(), "INVITATION", invitation.getId(), "status",
+                        InvitationStatus.PENDIENTE.name(), InvitationStatus.ACEPTADA.name(), "AUTO_ACCEPT");
+            }
+        });
     }
 
     @Transactional

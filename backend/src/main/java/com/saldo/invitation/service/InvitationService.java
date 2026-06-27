@@ -19,7 +19,6 @@ import com.saldo.user.model.User;
 import com.saldo.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -103,6 +102,19 @@ public class InvitationService {
             contactRepository.save(contact);
             auditService.log(acceptor.getId(), "CONTACT", contact.getId(),
                     "linkedUser", null, acceptor.getId().toString(), "LINK");
+
+            User sender = invitation.getInvitedBy();
+            boolean alreadyHasMirror = contactRepository.findByOwnerAndLinkedUser(acceptor, sender).isPresent();
+            if (!alreadyHasMirror) {
+                Contact mirror = Contact.builder()
+                        .owner(acceptor)
+                        .linkedUser(sender)
+                        .firstName(sender.getDisplayName())
+                        .autoAcceptDebts(false)
+                        .build();
+                Contact savedMirror = contactRepository.save(mirror);
+                auditService.log(acceptor.getId(), "CONTACT", savedMirror.getId(), "status", null, "CREATED", "CREATE");
+            }
         } else {
             Debt debt = invitation.getDebt();
             linkAcceptorToDebt(debt, acceptor);
@@ -168,12 +180,17 @@ public class InvitationService {
 
     @Transactional(readOnly = true)
     public List<InvitationDto> listReceived() {
-        return List.of();
+        User user = securityUtils.getCurrentUser();
+        return invitationRepository.findByInvitedUserOrderByCreatedAtDesc(user)
+                .stream().map(this::toDto).toList();
     }
 
     @Transactional(readOnly = true)
     public PageResponse<InvitationDto> listReceivedPaged(Pageable pageable) {
-        return PageResponse.from(Page.empty(pageable));
+        User user = securityUtils.getCurrentUser();
+        return PageResponse.from(
+                invitationRepository.findByInvitedUser(user, pageable).map(this::toDto)
+        );
     }
 
     private void assertResponsable(Invitation invitation) {
@@ -204,11 +221,14 @@ public class InvitationService {
     }
 
     public InvitationDto toDto(Invitation inv) {
+        String type = inv.getDebt() != null ? "DEBT" : "CONTACT";
         return new InvitationDto(
                 inv.getId(),
+                type,
                 inv.getDebt() != null ? inv.getDebt().getId() : null,
                 inv.getContact() != null ? inv.getContact().getId() : null,
                 inv.getInvitedBy().getId(),
+                inv.getInvitedUser() != null ? inv.getInvitedUser().getId() : null,
                 inv.getInvitedEmail(),
                 inv.getAcceptedBy() != null ? inv.getAcceptedBy().getId() : null,
                 inv.getToken(),

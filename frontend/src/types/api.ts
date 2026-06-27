@@ -91,6 +91,7 @@ export interface ContactDto {
   phone: string | null
   notes: string | null
   linkedUserId: string | null
+  autoAcceptDebts: boolean
   createdAt: string
   updatedAt: string
 }
@@ -110,9 +111,11 @@ export interface PaymentDto {
 
 export interface InvitationDto {
   id: string
+  type: 'CONTACT' | 'DEBT'
   debtId: string | null
   contactId: string | null
   invitedById: string
+  invitedUserId: string | null
   invitedEmail: string | null
   acceptedById: string | null
   token: string

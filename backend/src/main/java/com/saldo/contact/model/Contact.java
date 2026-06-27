@@ -51,6 +51,9 @@ public class Contact {
     @Column(length = 2000)
     private String notes;
 
+    @Column(name = "auto_accept_debts", nullable = false)
+    private boolean autoAcceptDebts;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

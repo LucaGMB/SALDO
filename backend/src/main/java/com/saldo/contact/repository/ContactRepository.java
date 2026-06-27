@@ -19,4 +19,6 @@ public interface ContactRepository extends JpaRepository<Contact, UUID> {
     Optional<Contact> findByIdAndOwner(UUID id, User owner);
 
     boolean existsByIdAndOwner(UUID id, User owner);
+
+    Optional<Contact> findByOwnerAndLinkedUser(User owner, User linkedUser);
 }

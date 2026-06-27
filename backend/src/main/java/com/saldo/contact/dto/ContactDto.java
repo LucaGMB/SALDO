@@ -12,6 +12,7 @@ public record ContactDto(
         String phone,
         String notes,
         UUID linkedUserId,
+        boolean autoAcceptDebts,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {}

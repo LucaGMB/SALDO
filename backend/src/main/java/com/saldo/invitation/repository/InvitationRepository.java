@@ -29,5 +29,13 @@ public interface InvitationRepository extends JpaRepository<Invitation, UUID> {
 
     boolean existsByContactAndStatus(Contact contact, InvitationStatus status);
 
+    boolean existsByContactAndInvitedUserAndStatus(Contact contact, User invitedUser, InvitationStatus status);
+
+    boolean existsByDebtAndInvitedUserAndStatus(Debt debt, User invitedUser, InvitationStatus status);
+
+    List<Invitation> findByInvitedUserOrderByCreatedAtDesc(User user);
+
+    Page<Invitation> findByInvitedUser(User user, Pageable pageable);
+
     void deleteByContact(Contact contact);
 }

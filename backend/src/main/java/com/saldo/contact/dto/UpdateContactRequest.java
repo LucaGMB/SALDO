@@ -24,5 +24,7 @@ public record UpdateContactRequest(
         @Size(max = 2000)
         String notes,
 
-        UUID linkedUserId
+        UUID linkedUserId,
+
+        Boolean autoAcceptDebts
 ) {}
