@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -6,12 +6,11 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import {
-  ArrowLeft, Archive, Trash2, Plus, Mail, TrendingUp, Users, Repeat, Upload, FileText,
+  ArrowLeft, Archive, Trash2, Plus, TrendingUp, Users, Repeat, Upload, FileText,
 } from 'lucide-react'
 import { getDebt, archiveDebt, deleteDebt, listDebts } from '@/api/debts'
 import { listPayments, recordPayment } from '@/api/payments'
 import { getAuditLog } from '@/api/audit'
-import { createInvitation } from '@/api/invitations'
 import {
   listAttachments, uploadAttachment, deleteAttachment, getDownloadUrl,
 } from '@/api/attachments'
@@ -102,9 +101,6 @@ export default function DebtDetailPage() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [paymentOpen, setPaymentOpen] = useState(false)
-  const [inviteOpen, setInviteOpen] = useState(false)
-  const [inviteLink, setInviteLink] = useState<string | null>(null)
-
   const { data: debt, isLoading } = useQuery({
     queryKey: ['debts', id],
     queryFn: () => getDebt(id!),
@@ -210,26 +206,6 @@ export default function DebtDetailPage() {
     onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
   })
 
-  const { mutate: doGenerateLink, isPending: generatingLink } = useMutation({
-    mutationFn: () => createInvitation({ debtId: id! }),
-    onSuccess: (invitation) => {
-      const link = `${window.location.origin}/invitations/preview/${invitation.token}`
-      setInviteLink(link)
-    },
-    onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
-  })
-
-  const copyLink = useCallback(async () => {
-    if (inviteLink) {
-      try {
-        await navigator.clipboard.writeText(inviteLink)
-        toast({ title: 'Link copiado' })
-      } catch {
-        toast({ title: t('errors.generic'), variant: 'destructive' })
-      }
-    }
-  }, [inviteLink, t])
-
   if (isLoading) {
     return (
       <div className="space-y-4">
@@ -306,10 +282,6 @@ export default function DebtDetailPage() {
         <Button size="sm" onClick={() => setPaymentOpen(true)} disabled={debt.status === 'PAGADA' || debt.archived}>
           <Plus className="h-4 w-4" />
           {t('payments.newPayment')}
-        </Button>
-        <Button variant="outline" size="sm" onClick={() => setInviteOpen(true)}>
-          <Mail className="h-4 w-4" />
-          {t('invitations.newInvitation')}
         </Button>
         <Button
           variant="outline"
@@ -913,41 +885,6 @@ export default function DebtDetailPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Invite Dialog */}
-      <Dialog open={inviteOpen} onOpenChange={(open) => { setInviteOpen(open); if (open) { setInviteLink(null); doGenerateLink(); } }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('invitations.newInvitation')}</DialogTitle>
-          </DialogHeader>
-
-          {generatingLink ? (
-            <div className="flex items-center justify-center py-8">
-              <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
-            </div>
-          ) : inviteLink ? (
-            <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">Compartí este link con quien quieras invitar:</p>
-              <div className="flex items-center gap-2">
-                <Input readOnly value={inviteLink} className="flex-1 text-xs" />
-                <Button size="sm" onClick={copyLink}>
-                  Copiar
-                </Button>
-              </div>
-              <DialogFooter>
-                <Button type="button" onClick={() => setInviteOpen(false)}>
-                  Listo
-                </Button>
-              </DialogFooter>
-            </div>
-          ) : (
-            <div className="flex items-center justify-center py-8">
-              <Button disabled={generatingLink} onClick={() => doGenerateLink()}>
-                {generatingLink ? t('common.loading') : 'Generar link'}
-              </Button>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }
