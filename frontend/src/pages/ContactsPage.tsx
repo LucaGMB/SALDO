@@ -238,6 +238,12 @@ export default function ContactsPage() {
       void queryClient.invalidateQueries({ queryKey: ['contacts'] })
       setDeleteTarget(null)
     },
+    onError: (err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        t('contacts.deleteError')
+      toast({ title: msg, variant: 'destructive' })
+    },
   })
 
   const { mutate: doInvite, isPending: inviting } = useMutation({

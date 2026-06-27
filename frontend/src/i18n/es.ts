@@ -191,6 +191,7 @@ const es = {
     confirmDelete: 'Eliminar contacto',
     confirmDeleteMessage: 'Estas seguro que queres eliminar este contacto?',
     deleteSuccess: 'Contacto eliminado',
+    deleteError: 'No se pudo eliminar el contacto',
     createSuccess: 'Contacto creado',
     updateSuccess: 'Contacto actualizado',
     search: 'Buscar contactos...',
