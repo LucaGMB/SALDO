@@ -48,9 +48,6 @@ export default function DashboardPage() {
   const iOwe = stats?.activeIOwe ?? {}
   const futureOwedToMe = stats?.futureOwedToMe ?? {}
   const futureIOwe = stats?.futureIOwe ?? {}
-  const hasFuture =
-    Object.keys(futureOwedToMe).length > 0 || Object.keys(futureIOwe).length > 0
-
   const isLoading = loadingStats || loadingOverdue || loadingRecent
 
   return (

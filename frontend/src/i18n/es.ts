@@ -159,9 +159,6 @@ const es = {
     installmentAmount: 'Monto cuota',
     installmentsPerAmount: 'Monto por cuota (auto)',
     closingDate: 'Fecha de cierre',
-    futureTotal: 'Compromisos futuros',
-    futureOwed: 'Te van a deber',
-    futureDebt: 'Vas a deber',
     interest: {
       enabled: 'Interes habilitado',
       rate: 'Tasa de interes',
