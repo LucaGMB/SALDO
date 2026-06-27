@@ -62,6 +62,10 @@ public class PaymentService {
         Debt debt = debtRepository.findByIdForUser(debtId, user)
                 .orElseThrow(() -> new ResourceNotFoundException("Deuda no encontrada"));
 
+        if (debt.getInstallmentCount() != null && debt.getInstallmentCount() > 0) {
+            throw new BadRequestException("Los pagos deben registrarse en las cuotas individuales, no en la deuda padre");
+        }
+
         if (!Currency.isValid(req.currency())) {
             throw new BadRequestException("Moneda inválida: " + req.currency());
         }

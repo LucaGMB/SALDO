@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { getDebt, archiveDebt, listDebts } from '@/api/debts'
 import { EditDebtDialog } from '@/pages/debts/EditDebtDialog'
+import { EditInstallmentDialog } from '@/pages/debts/EditInstallmentDialog'
 import { listPayments, recordPayment } from '@/api/payments'
 import { getAuditLog } from '@/api/audit'
 import { uploadPaymentAttachment } from '@/api/attachments'
@@ -101,6 +102,7 @@ export default function DebtDetailPage() {
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [paymentFile, setPaymentFile] = useState<File | null>(null)
+  const [editingInstallment, setEditingInstallment] = useState<string | null>(null)
 
   const { data: debt, isLoading } = useQuery({
     queryKey: ['debts', id],
@@ -270,7 +272,12 @@ export default function DebtDetailPage() {
 
       {/* Action buttons */}
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => setPaymentOpen(true)} disabled={debt.status === 'PAGADA' || debt.archived}>
+        <Button
+          size="sm"
+          onClick={() => setPaymentOpen(true)}
+          disabled={debt.status === 'PAGADA' || debt.archived || isInstallmentParent}
+          title={isInstallmentParent ? t('debts.paymentsOnInstallmentsOnly') : undefined}
+        >
           <Plus className="h-4 w-4" />
           {t('payments.newPayment')}
         </Button>
@@ -538,12 +545,19 @@ export default function DebtDetailPage() {
             <Button
               size="sm"
               onClick={() => setPaymentOpen(true)}
-              disabled={debt.status === 'PAGADA' || debt.archived}
+              disabled={debt.status === 'PAGADA' || debt.archived || isInstallmentParent}
+              title={isInstallmentParent ? t('debts.paymentsOnInstallmentsOnly') : undefined}
             >
               <Plus className="h-4 w-4" />
               {t('payments.newPayment')}
             </Button>
           </div>
+
+          {isInstallmentParent && (
+            <p className="text-sm text-muted-foreground mb-3">
+              {t('debts.paymentsOnInstallmentsOnly')}
+            </p>
+          )}
 
           {loadingPayments ? (
             <ListSkeleton rows={4} />
@@ -551,7 +565,7 @@ export default function DebtDetailPage() {
             <EmptyState
               title={t('payments.noPayments')}
               action={
-                debt.status !== 'PAGADA' && !debt.archived
+                debt.status !== 'PAGADA' && !debt.archived && !isInstallmentParent
                   ? { label: t('payments.newPayment'), onClick: () => setPaymentOpen(true) }
                   : undefined
               }
@@ -597,40 +611,55 @@ export default function DebtDetailPage() {
                 <EmptyState title={t('debts.noInstallments')} />
               ) : (
                 <div className="space-y-2">
-                  {creditInstallments?.map((inst) => (
-                    <Card key={inst.id}>
-                      <CardContent className="flex items-center gap-4 py-3 px-4">
-                        <div className="min-w-0 flex-1">
-                          <p className="font-medium text-foreground">
-                            {t('debts.installmentN', { n: inst.number })}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-2 mt-1">
-                            <DebtStatusBadge status={inst.status} />
-                            {inst.closingDate && (
-                              <span className="text-xs text-muted-foreground">
-                                {t('debts.closingDate')}: {format(new Date(inst.closingDate), 'dd/MM/yyyy')}
-                              </span>
-                            )}
-                            {inst.dueDate && (
-                              <span className="text-xs text-muted-foreground">
-                                {t('debts.dueDate')}: {format(new Date(inst.dueDate), 'dd/MM/yyyy')}
-                              </span>
-                            )}
-                            {inst.amountPaid > 0 && (
-                              <span className="text-xs text-green-600">
-                                {t('debts.paidAmount')}: <CurrencyAmount amount={inst.amountPaid} currency={inst.currency} />
-                              </span>
+                  {creditInstallments?.map((inst) => {
+                    const canEditInst = ['FUTURA', 'ACTIVA', 'PARCIALMENTE_PAGADA', 'VENCIDA'].includes(inst.status)
+                    return (
+                      <Card key={inst.id}>
+                        <CardContent className="flex items-center gap-4 py-3 px-4">
+                          <div className="min-w-0 flex-1">
+                            <p className="font-medium text-foreground">
+                              {t('debts.installmentN', { n: inst.number })}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2 mt-1">
+                              <DebtStatusBadge status={inst.status} />
+                              {inst.closingDate && (
+                                <span className="text-xs text-muted-foreground">
+                                  {t('debts.closingDate')}: {format(new Date(inst.closingDate), 'dd/MM/yyyy')}
+                                </span>
+                              )}
+                              {inst.dueDate && (
+                                <span className="text-xs text-muted-foreground">
+                                  {t('debts.dueDate')}: {format(new Date(inst.dueDate), 'dd/MM/yyyy')}
+                                </span>
+                              )}
+                              {inst.amountPaid > 0 && (
+                                <span className="text-xs text-green-600">
+                                  {t('debts.paidAmount')}: <CurrencyAmount amount={inst.amountPaid} currency={inst.currency} />
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <CurrencyAmount
+                              amount={inst.amount}
+                              currency={inst.currency}
+                              className="font-semibold"
+                            />
+                            {canEditInst && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7"
+                                onClick={() => setEditingInstallment(inst.id)}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
                             )}
                           </div>
-                        </div>
-                        <CurrencyAmount
-                          amount={inst.amount}
-                          currency={inst.currency}
-                          className="font-semibold shrink-0"
-                        />
-                      </CardContent>
-                    </Card>
-                  ))}
+                        </CardContent>
+                      </Card>
+                    )
+                  })}
                 </div>
               )
             ) : (
@@ -713,10 +742,24 @@ export default function DebtDetailPage() {
 
       </Tabs>
 
-      {/* Edit Dialog */}
+      {/* Edit Debt Dialog */}
       {debt && canEdit && (
         <EditDebtDialog open={editOpen} onOpenChange={setEditOpen} debt={debt} />
       )}
+
+      {/* Edit Installment Dialog */}
+      {debt && editingInstallment && (() => {
+        const inst = creditInstallments?.find(i => i.id === editingInstallment)
+        return inst ? (
+          <EditInstallmentDialog
+            open={!!editingInstallment}
+            onOpenChange={(v) => { if (!v) setEditingInstallment(null) }}
+            installment={inst}
+            parentDescription={debt.description}
+            parentDebtId={debt.id}
+          />
+        ) : null
+      })()}
 
       {/* Confirm Archive */}
       <ConfirmDialog
