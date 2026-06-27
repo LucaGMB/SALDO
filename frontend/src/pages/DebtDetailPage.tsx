@@ -200,6 +200,7 @@ export default function DebtDetailPage() {
       toast({ title: t('payments.createSuccess') })
       void queryClient.invalidateQueries({ queryKey: ['payments', id] })
       void queryClient.invalidateQueries({ queryKey: ['debts', id] })
+      void queryClient.invalidateQueries({ queryKey: ['debts'] })
       paymentForm.reset({
         currency: debt?.originalCurrency ?? 'ARS',
         paidAt: new Date().toISOString().split('T')[0],
