@@ -127,6 +127,17 @@ public class ContactService {
         debtRepository.clearCreditorContact(contact);
         debtRepository.clearDebtorContact(contact);
         invitationRepository.deleteByContact(contact);
+
+        if (contact.getLinkedUser() != null) {
+            contactRepository.findByOwnerAndLinkedUser(contact.getLinkedUser(), currentUser)
+                    .ifPresent(mirror -> {
+                        mirror.setLinkedUser(null);
+                        contactRepository.save(mirror);
+                        auditService.log(contact.getLinkedUser().getId(), "CONTACT", mirror.getId(),
+                                "linkedUser", currentUser.getId().toString(), null, "UNLINK");
+                    });
+        }
+
         auditService.log(currentUser.getId(), "CONTACT", contact.getId(), "status", null, "DELETED", "DELETE");
         contactRepository.delete(contact);
     }
