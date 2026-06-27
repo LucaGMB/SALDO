@@ -8,7 +8,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 @Service
@@ -42,7 +41,6 @@ public class MinioService {
                             .bucket(bucket)
                             .object(objectKey)
                             .expiry(15, TimeUnit.MINUTES)
-                            .reqHeaders(Map.of("Content-Type", contentType))
                             .build()
             );
         } catch (Exception e) {
