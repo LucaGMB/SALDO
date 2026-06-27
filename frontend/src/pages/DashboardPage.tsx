@@ -25,9 +25,27 @@ export default function DashboardPage() {
 
   const { data: overdueDebts, isLoading: loadingOverdue } = useQuery({
     queryKey: ['debts', 'attention'],
-    queryFn: () => listDebts({ size: 10, sortBy: 'dueDate', sortDir: 'asc' }),
+    queryFn: () => listDebts({ size: 50, sortBy: 'dueDate', sortDir: 'asc' }),
     refetchInterval: 1000 * 30,
   })
+
+  const attentionDebts = (() => {
+    if (!overdueDebts) return []
+    const in30Days = new Date()
+    in30Days.setDate(in30Days.getDate() + 30)
+    return overdueDebts.content
+      .filter((d) => {
+        if (d.status === 'VENCIDA') return true
+        if (!d.dueDate) return false
+        return new Date(d.dueDate) <= in30Days && d.status !== 'PAGADA' && d.status !== 'ARCHIVADA'
+      })
+      .sort((a, b) => {
+        if (a.status === 'VENCIDA' && b.status !== 'VENCIDA') return -1
+        if (a.status !== 'VENCIDA' && b.status === 'VENCIDA') return 1
+        return (a.dueDate ?? '').localeCompare(b.dueDate ?? '')
+      })
+      .slice(0, 10)
+  })()
 
   const { data: recentDebts, isLoading: loadingRecent } = useQuery({
     queryKey: ['debts', 'recent'],
@@ -164,7 +182,7 @@ export default function DashboardPage() {
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-red-500" />
-              {t('dashboard.activeDebts')}
+              {t('dashboard.upcomingOrOverdue')}
             </CardTitle>
             <Button size="sm" variant="ghost" asChild>
               <Link to="/app/debts">{t('dashboard.viewAll')}</Link>
@@ -173,13 +191,13 @@ export default function DashboardPage() {
           <CardContent>
             {loadingOverdue ? (
               <ListSkeleton rows={3} />
-            ) : (overdueDebts?.content.length ?? 0) === 0 ? (
+            ) : attentionDebts.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-4">
-                {t('common.noData')}
+                {t('dashboard.noUpcoming')}
               </p>
             ) : (
               <div className="space-y-2">
-                {overdueDebts?.content.map((debt) => (
+                {attentionDebts.map((debt) => (
                   <Link
                     key={debt.id}
                     to={`/app/debts/${debt.id}`}

@@ -80,6 +80,8 @@ const es = {
     recentActivity: 'Actividad reciente',
     overdueDebts: 'Deudas vencidas',
     activeDebts: 'Deudas activas',
+    upcomingOrOverdue: 'Proximas a vencer o vencidas',
+    noUpcoming: 'Sin deudas proximas a vencer',
     upcomingDue: 'Proximos vencimientos',
     noActivity: 'Sin actividad reciente',
     viewAll: 'Ver todo',
