@@ -94,7 +94,6 @@ const es = {
     editDebt: 'Editar deuda',
     deleteDebt: 'Archivar deuda',
     archiveDebt: 'Archivar deuda',
-    editDebt: 'Editar deuda',
     editSuccess: 'Deuda actualizada',
     noDebts: 'No hay deudas',
     creditor: 'Acreedor',
