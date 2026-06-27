@@ -1,5 +1,6 @@
 package com.saldo.invitation.repository;
 
+import com.saldo.contact.model.Contact;
 import com.saldo.debt.model.Debt;
 import com.saldo.invitation.model.Invitation;
 import com.saldo.invitation.model.InvitationStatus;
@@ -25,4 +26,6 @@ public interface InvitationRepository extends JpaRepository<Invitation, UUID> {
     Page<Invitation> findByInvitedEmailAndStatus(String email, InvitationStatus status, Pageable pageable);
 
     boolean existsByDebtAndInvitedEmailAndStatus(Debt debt, String invitedEmail, InvitationStatus status);
+
+    boolean existsByContactAndStatus(Contact contact, InvitationStatus status);
 }

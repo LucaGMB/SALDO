@@ -110,7 +110,8 @@ export interface PaymentDto {
 
 export interface InvitationDto {
   id: string
-  debtId: string
+  debtId: string | null
+  contactId: string | null
   invitedById: string
   invitedEmail: string | null
   acceptedById: string | null
