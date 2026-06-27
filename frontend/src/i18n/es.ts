@@ -1,6 +1,6 @@
 const es = {
   common: {
-    appName: 'Saldo',
+    appName: 'SALDO',
     save: 'Guardar',
     cancel: 'Cancelar',
     delete: 'Eliminar',
@@ -47,7 +47,7 @@ const es = {
     login: 'Iniciar sesion',
     logout: 'Cerrar sesion',
     loginWithGoogle: 'Continuar con Google',
-    loginTitle: 'Bienvenido a Saldo',
+    loginTitle: 'Bienvenido a SALDO',
     loginSubtitle: 'Gestioná tus deudas y obligaciones de forma sencilla',
     loggingIn: 'Iniciando sesion...',
     loggedOut: 'Sesion cerrada',
@@ -232,7 +232,7 @@ const es = {
     confirmCancelMessage: 'Estas seguro que queres cancelar esta invitacion?',
     preview: {
       title: 'Invitacion a deuda',
-      description: 'Te invitaron a unirte a una deuda en Saldo',
+      description: 'Te invitaron a unirte a una deuda en SALDO',
       loginRequired: 'Necesitas iniciar sesion para aceptar esta invitacion',
     },
     statusLabels: {
@@ -298,12 +298,12 @@ const es = {
     faq: {
       title: 'Preguntas frecuentes',
       q1: {
-        q: 'Necesito una cuenta para usar Saldo?',
+        q: 'Necesito una cuenta para usar SALDO?',
         a: 'Si, podés registrarte fácilmente con tu cuenta de Google en segundos.',
       },
       q2: {
         q: 'Puedo agregar deudas en distintas monedas?',
-        a: 'Si, Saldo soporta ARS, USD, EUR, BRL, UYU y USDT con conversión automática.',
+        a: 'Si, SALDO soporta ARS, USD, EUR, BRL, UYU y USDT con conversión automática.',
       },
       q3: {
         q: 'Mis contactos necesitan tener una cuenta?',

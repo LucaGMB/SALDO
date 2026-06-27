@@ -1,6 +1,6 @@
 const en = {
   common: {
-    appName: 'Saldo',
+    appName: 'SALDO',
     save: 'Save',
     cancel: 'Cancel',
     delete: 'Delete',
@@ -47,7 +47,7 @@ const en = {
     login: 'Sign in',
     logout: 'Sign out',
     loginWithGoogle: 'Continue with Google',
-    loginTitle: 'Welcome to Saldo',
+    loginTitle: 'Welcome to SALDO',
     loginSubtitle: 'Manage your debts and obligations the easy way',
     loggingIn: 'Signing in...',
     loggedOut: 'Signed out',
@@ -232,7 +232,7 @@ const en = {
     confirmCancelMessage: 'Are you sure you want to cancel this invitation?',
     preview: {
       title: 'Debt invitation',
-      description: 'You have been invited to join a debt on Saldo',
+      description: 'You have been invited to join a debt on SALDO',
       loginRequired: 'You need to sign in to accept this invitation',
     },
     statusLabels: {
@@ -298,12 +298,12 @@ const en = {
     faq: {
       title: 'Frequently asked questions',
       q1: {
-        q: 'Do I need an account to use Saldo?',
+        q: 'Do I need an account to use SALDO?',
         a: 'Yes, you can sign up easily with your Google account in seconds.',
       },
       q2: {
         q: 'Can I add debts in different currencies?',
-        a: 'Yes, Saldo supports ARS, USD, EUR, BRL, UYU and USDT with automatic conversion.',
+        a: 'Yes, SALDO supports ARS, USD, EUR, BRL, UYU and USDT with automatic conversion.',
       },
       q3: {
         q: 'Do my contacts need to have an account?',

@@ -109,7 +109,7 @@ export function AppLayout() {
         <div className="flex items-center h-16 px-3 border-b border-border shrink-0">
           {!sidebarCollapsed && (
             <span className="text-lg font-bold text-foreground flex-1 truncate px-1">
-              Saldo
+              SALDO
             </span>
           )}
           <Button
