@@ -261,6 +261,7 @@ export default function ContactsPage() {
   const { data, isLoading } = useQuery({
     queryKey: ['contacts'],
     queryFn: () => listContacts({ size: 100 }),
+    refetchInterval: 1000 * 30,
   })
 
   const { mutate: doDelete, isPending: deleting } = useMutation({

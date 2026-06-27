@@ -190,11 +190,13 @@ export default function InvitationsPage() {
   const { data: sent, isLoading: loadingSent } = useQuery({
     queryKey: ['invitations', 'sent'],
     queryFn: () => listSent(),
+    refetchInterval: 1000 * 30,
   })
 
   const { data: received, isLoading: loadingReceived } = useQuery({
     queryKey: ['invitations', 'received'],
     queryFn: () => listReceived(),
+    refetchInterval: 1000 * 30,
   })
 
   const { mutate: doCancel, isPending: cancelling } = useMutation({
