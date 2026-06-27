@@ -105,6 +105,7 @@ export interface PaymentDto {
   description: string | null
   recordedById: string
   createdAt: string
+  hasAttachment: boolean
 }
 
 export interface InvitationDto {

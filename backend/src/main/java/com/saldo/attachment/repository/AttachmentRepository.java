@@ -11,4 +11,6 @@ public interface AttachmentRepository extends JpaRepository<Attachment, UUID> {
     List<Attachment> findByDebtId(UUID debtId);
 
     List<Attachment> findByPaymentId(UUID paymentId);
+
+    boolean existsByPaymentId(UUID paymentId);
 }

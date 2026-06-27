@@ -6,13 +6,13 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import {
-  ArrowLeft, Archive, Trash2, Plus, TrendingUp, Users, Repeat, Upload, FileText,
+  ArrowLeft, Archive, Trash2, Plus, TrendingUp, Users, Repeat, Upload, FileText, Paperclip,
 } from 'lucide-react'
 import { getDebt, archiveDebt, deleteDebt, listDebts } from '@/api/debts'
 import { listPayments, recordPayment } from '@/api/payments'
 import { getAuditLog } from '@/api/audit'
 import {
-  listAttachments, uploadAttachment, deleteAttachment, getDownloadUrl,
+  listAttachments, uploadAttachment, uploadPaymentAttachment, deleteAttachment, getDownloadUrl,
 } from '@/api/attachments'
 import { getContact } from '@/api/contacts'
 import { useAuthStore } from '@/store/authStore'
@@ -101,6 +101,8 @@ export default function DebtDetailPage() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [paymentOpen, setPaymentOpen] = useState(false)
+  const [paymentFile, setPaymentFile] = useState<File | null>(null)
+
   const { data: debt, isLoading } = useQuery({
     queryKey: ['debts', id],
     queryFn: () => getDebt(id!),
@@ -184,14 +186,19 @@ export default function DebtDetailPage() {
   })
 
   const { mutate: doPayment, isPending: recordingPayment } = useMutation({
-    mutationFn: (values: PaymentFormValues) =>
-      recordPayment(id!, {
+    mutationFn: async (values: PaymentFormValues) => {
+      const payment = await recordPayment(id!, {
         amount: values.amount,
         currency: values.currency,
         paidAt: values.paidAt,
         description: values.description ?? null,
         exchangeRate: values.exchangeRate ?? null,
-      }),
+      })
+      if (paymentFile) {
+        await uploadPaymentAttachment(payment.id, paymentFile)
+      }
+      return payment
+    },
     onSuccess: () => {
       toast({ title: t('payments.createSuccess') })
       void queryClient.invalidateQueries({ queryKey: ['payments', id] })
@@ -201,6 +208,7 @@ export default function DebtDetailPage() {
         currency: debt?.originalCurrency ?? 'ARS',
         paidAt: new Date().toISOString().split('T')[0],
       })
+      setPaymentFile(null)
       setPaymentOpen(false)
     },
     onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
@@ -335,14 +343,6 @@ export default function DebtDetailPage() {
             </TabsTrigger>
           )}
           <TabsTrigger value="audit">{t('common.history')}</TabsTrigger>
-          <TabsTrigger value="attachments">
-            {t('attachments.title')}
-            {(attachmentsList?.length ?? 0) > 0 && (
-              <Badge variant="secondary" className="ml-1.5 h-4 text-xs px-1">
-                {attachmentsList?.length}
-              </Badge>
-            )}
-          </TabsTrigger>
         </TabsList>
 
         {/* Overview */}
@@ -553,9 +553,14 @@ export default function DebtDetailPage() {
                 <Card key={payment.id}>
                   <CardContent className="flex items-center justify-between py-3 px-4">
                     <div>
-                      <p className="text-sm font-medium">
-                        {payment.description ?? t('payments.titleSingular')}
-                      </p>
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-sm font-medium">
+                          {payment.description ?? t('payments.titleSingular')}
+                        </p>
+                        {payment.hasAttachment && (
+                          <Paperclip className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                        )}
+                      </div>
                       <p className="text-xs text-muted-foreground">
                         {format(new Date(payment.paidAt), 'dd/MM/yyyy')}
                       </p>
@@ -649,87 +654,6 @@ export default function DebtDetailPage() {
           )}
         </TabsContent>
 
-        {/* Attachments */}
-        <TabsContent value="attachments" className="mt-4">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold">{t('attachments.title')}</h2>
-            <label className="cursor-pointer">
-              <input
-                type="file"
-                className="hidden"
-                accept="image/*,application/pdf"
-                disabled={uploading}
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  if (file && id) doUpload({ debtId: id, file })
-                  e.target.value = ''
-                }}
-              />
-              <Button size="sm" asChild disabled={uploading}>
-                <span>
-                  <Upload className="h-4 w-4" />
-                  {t('attachments.uploadReceipt')}
-                </span>
-              </Button>
-            </label>
-          </div>
-
-          {loadingAttachments ? (
-            <ListSkeleton rows={3} />
-          ) : (attachmentsList?.length ?? 0) === 0 ? (
-            <EmptyState title={t('attachments.noAttachments')} />
-          ) : (
-            <div className="space-y-2">
-              {attachmentsList?.map((att) => (
-                <Card key={att.id}>
-                  <CardContent className="flex items-center justify-between py-3 px-4">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <FileText className="h-5 w-5 shrink-0 text-muted-foreground" />
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium truncate">{att.fileName}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {att.contentType} · {(att.size / 1024).toFixed(1)} KB
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8"
-                            onClick={async () => {
-                              const url = await getDownloadUrl(att.id)
-                              window.open(url, '_blank')
-                            }}
-                          >
-                            <FileText className="h-4 w-4" />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>{t('common.download')}</TooltipContent>
-                      </Tooltip>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-destructive"
-                            disabled={deletingAttachment}
-                            onClick={() => doDeleteAttachment(att.id)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>{t('common.delete')}</TooltipContent>
-                      </Tooltip>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
-        </TabsContent>
       </Tabs>
 
       {/* Confirm Delete */}
@@ -872,8 +796,21 @@ export default function DebtDetailPage() {
                   </FormItem>
                 )}
               />
+              <FormItem>
+                <FormLabel>{t('attachments.uploadReceipt')} ({t('common.optional')})</FormLabel>
+                <FormControl>
+                  <Input
+                    type="file"
+                    accept="image/*,application/pdf"
+                    onChange={(e) => setPaymentFile(e.target.files?.[0] ?? null)}
+                  />
+                </FormControl>
+                {paymentFile && (
+                  <p className="text-xs text-muted-foreground truncate">{paymentFile.name}</p>
+                )}
+              </FormItem>
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setPaymentOpen(false)}>
+                <Button type="button" variant="outline" onClick={() => { setPaymentOpen(false); setPaymentFile(null) }}>
                   {t('common.cancel')}
                 </Button>
                 <Button type="submit" disabled={recordingPayment}>
