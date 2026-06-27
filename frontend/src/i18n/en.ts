@@ -124,6 +124,8 @@ const en = {
     noCreditor: 'No creditor assigned',
     noDebtor: 'No debtor assigned',
     viewDetail: 'View detail',
+    useSettlementCurrency: 'Different settlement currency',
+    settlementCurrencyLabel: 'Settlement currency',
     filters: {
       all: 'All',
       active: 'Active',
