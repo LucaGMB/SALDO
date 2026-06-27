@@ -23,6 +23,7 @@ public record DebtSummaryDto(
         Integer installmentNumber,
         UUID parentDebtId,
         boolean archived,
+        boolean recurringEnabled,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {}
