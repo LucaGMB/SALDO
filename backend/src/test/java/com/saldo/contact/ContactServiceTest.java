@@ -53,7 +53,7 @@ class ContactServiceTest {
     @Test
     void create_savesContactWithOwner() {
         CreateContactRequest req = new CreateContactRequest(
-                "Juan", "Perez", "Juancho", "juan@example.com", "+5411", "notas", null
+                "Juan", "Perez", "Juancho", "juan@example.com", "+5411", "notas", null, null
         );
 
         Contact saved = Contact.builder()
