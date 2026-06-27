@@ -1,10 +1,7 @@
 package com.saldo.debt.controller;
 
 import com.saldo.common.dto.PageResponse;
-import com.saldo.debt.dto.CreateDebtRequest;
-import com.saldo.debt.dto.DebtDto;
-import com.saldo.debt.dto.DebtSummaryDto;
-import com.saldo.debt.dto.UpdateDebtRequest;
+import com.saldo.debt.dto.*;
 import com.saldo.debt.model.DebtStatus;
 import com.saldo.debt.service.DebtService;
 import jakarta.validation.Valid;
@@ -16,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -38,9 +36,19 @@ public class DebtController {
         return ResponseEntity.ok(debtService.listForCurrentUser(status, showArchived, pageable));
     }
 
+    @GetMapping("/stats")
+    public ResponseEntity<DebtStatsDto> stats() {
+        return ResponseEntity.ok(debtService.getStats());
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<DebtDto> get(@PathVariable UUID id) {
         return ResponseEntity.ok(debtService.getForCurrentUser(id));
+    }
+
+    @GetMapping("/{id}/installments")
+    public ResponseEntity<List<InstallmentSummaryDto>> listInstallments(@PathVariable UUID id) {
+        return ResponseEntity.ok(debtService.listInstallments(id));
     }
 
     @PostMapping

@@ -75,8 +75,14 @@ public class Debt {
     @Column(name = "manual_exchange_rate", precision = 18, scale = 8)
     private BigDecimal manualExchangeRate;
 
+    @Column(name = "closing_date")
+    private LocalDate closingDate;
+
     @Column(name = "due_date")
     private LocalDate dueDate;
+
+    @Column(name = "installment_count")
+    private Integer installmentCount;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)

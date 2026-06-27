@@ -1,5 +1,6 @@
 export type DebtStatus =
   | 'BORRADOR'
+  | 'FUTURA'
   | 'ACTIVA'
   | 'PARCIALMENTE_PAGADA'
   | 'PAGADA'
@@ -52,6 +53,17 @@ export interface RecurringConfigDto {
   endDate: string | null
 }
 
+export interface InstallmentSummaryDto {
+  id: string
+  number: number
+  amount: number
+  currency: string
+  closingDate: string | null
+  dueDate: string | null
+  status: DebtStatus
+  amountPaid: number
+}
+
 export interface DebtSummaryDto {
   id: string
   creatorId: string
@@ -63,10 +75,12 @@ export interface DebtSummaryDto {
   originalAmount: number
   originalCurrency: string
   settlementCurrency: string
+  closingDate: string | null
   dueDate: string | null
   status: DebtStatus
   installmentNumber: number | null
   parentDebtId: string | null
+  installmentCount: number | null
   archived: boolean
   recurringEnabled: boolean
   createdAt: string
@@ -78,8 +92,19 @@ export interface DebtDto extends DebtSummaryDto {
   manualExchangeRate: number | null
   interestConfig: InterestConfigDto
   recurringConfig: RecurringConfigDto
+  installments: InstallmentSummaryDto[] | null
   balance: number
   accruedInterest: number
+}
+
+export interface DebtStatsDto {
+  activeOwedToMe: Record<string, number>
+  activeIOwe: Record<string, number>
+  futureOwedToMe: Record<string, number>
+  futureIOwe: Record<string, number>
+  activeCount: number
+  overdueCount: number
+  futureCount: number
 }
 
 export interface ContactDto {
@@ -94,6 +119,16 @@ export interface ContactDto {
   autoAcceptDebts: boolean
   createdAt: string
   updatedAt: string
+}
+
+export interface ContactBalanceDto {
+  contactId: string
+  contactName: string
+  currency: string
+  activeOwedToMe: number
+  activeIOwe: number
+  futureOwedToMe: number
+  futureIOwe: number
 }
 
 export interface PaymentDto {

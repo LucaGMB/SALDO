@@ -48,4 +48,22 @@ public class DebtStatusScheduler {
             log.info("Marked {} overdue debts as VENCIDA", count);
         }
     }
+
+    @Scheduled(cron = "0 5 1 * * *")
+    @Transactional
+    public void activateFutureInstallments() {
+        LocalDate today = LocalDate.now();
+        List<Debt> toActivate = debtRepository.findInstallmentsToActivate(today);
+
+        for (Debt debt : toActivate) {
+            auditService.log(debt.getCreator().getId(), "DEBT", debt.getId(),
+                    "status", DebtStatus.FUTURA.name(), DebtStatus.ACTIVA.name(), "STATUS_CHANGE");
+            debt.setStatus(DebtStatus.ACTIVA);
+        }
+
+        if (!toActivate.isEmpty()) {
+            debtRepository.saveAll(toActivate);
+            log.info("Activated {} installments from FUTURA to ACTIVA", toActivate.size());
+        }
+    }
 }

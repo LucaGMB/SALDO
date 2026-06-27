@@ -1,0 +1,6 @@
+ALTER TABLE debts ADD COLUMN closing_date DATE;
+ALTER TABLE debts ADD COLUMN installment_count INTEGER;
+
+ALTER TABLE debts DROP CONSTRAINT debts_status_check;
+ALTER TABLE debts ADD CONSTRAINT debts_status_check
+    CHECK (status IN ('BORRADOR', 'FUTURA', 'ACTIVA', 'PARCIALMENTE_PAGADA', 'PAGADA', 'VENCIDA', 'ARCHIVADA'));

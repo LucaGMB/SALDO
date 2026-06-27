@@ -45,6 +45,7 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
     @Query("""
             SELECT d FROM Debt d
             WHERE d.deleted = false
+              AND d.parentDebt IS NULL
               AND (:status IS NULL OR d.status = :status)
               AND (:showArchived = true OR d.archived = false)
               AND (d.creditorUser = :user OR d.debtorUser = :user OR d.creator = :user)
@@ -59,9 +60,18 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
             WHERE d.deleted = false
               AND d.status = :status
               AND d.dueDate <= :today
+              AND d.parentDebt IS NULL
             """)
     List<Debt> findOverdueByStatus(@Param("status") DebtStatus status,
                                     @Param("today") LocalDate today);
+
+    @Query("""
+            SELECT d FROM Debt d
+            WHERE d.deleted = false
+              AND d.status = 'FUTURA'
+              AND d.closingDate <= :today
+            """)
+    List<Debt> findInstallmentsToActivate(@Param("today") LocalDate today);
 
     @Query("""
             SELECT d FROM Debt d
@@ -72,6 +82,26 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
     Optional<Debt> findByIdForUser(@Param("id") UUID id, @Param("user") User user);
 
     List<Debt> findByParentDebtOrderByInstallmentNumberAsc(Debt parentDebt);
+
+    List<Debt> findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(Debt parentDebt);
+
+    @Query("""
+            SELECT d FROM Debt d
+            WHERE d.deleted = false
+              AND d.archived = false
+              AND d.status NOT IN ('PAGADA', 'ARCHIVADA', 'BORRADOR')
+              AND (d.creditorUser = :user OR d.debtorUser = :user)
+            """)
+    List<Debt> findActiveAndFutureForUser(@Param("user") User user);
+
+    @Query("""
+            SELECT d FROM Debt d
+            WHERE d.deleted = false
+              AND d.archived = false
+              AND d.status NOT IN ('PAGADA', 'ARCHIVADA', 'BORRADOR')
+              AND (d.creditorContact = :contact OR d.debtorContact = :contact)
+            """)
+    List<Debt> findActiveAndFutureForContact(@Param("contact") Contact contact);
 
     @Query("""
             SELECT d FROM Debt d

@@ -1,5 +1,5 @@
 import api from '@/lib/axios'
-import type { ContactDto, PageResponse } from '@/types/api'
+import type { ContactBalanceDto, ContactDto, PageResponse } from '@/types/api'
 
 export interface ListContactsParams {
   page?: number
@@ -45,5 +45,10 @@ export interface InviteContactResult {
 
 export async function inviteContact(id: string): Promise<InviteContactResult> {
   const { data } = await api.post<InviteContactResult>(`/api/contacts/${id}/invite`)
+  return data
+}
+
+export async function getContactBalances(): Promise<ContactBalanceDto[]> {
+  const { data } = await api.get<ContactBalanceDto[]>('/api/contacts/balances')
   return data
 }

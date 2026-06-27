@@ -122,16 +122,23 @@ export default function DebtDetailPage() {
     refetchInterval: 1000 * 60,
   })
 
-  const { data: installments, isLoading: loadingInstallments } = useQuery({
-    queryKey: ['debts', 'installments-of', id],
+  const isInstallmentParent = (debt?.installmentCount ?? 0) > 0
+  const isRecurringParent = !!(debt?.recurringConfig?.recurringEnabled) && !debt?.parentDebtId
+
+  const { data: recurringInstallments, isLoading: loadingRecurring } = useQuery({
+    queryKey: ['debts', 'recurring-of', id],
     queryFn: async () => {
       const response = await listDebts({ size: 200 })
       return response.content
         .filter((d) => d.parentDebtId === id)
         .sort((a, b) => (a.installmentNumber ?? 0) - (b.installmentNumber ?? 0))
     },
-    enabled: !!id && !!debt?.recurringConfig?.recurringEnabled,
+    enabled: !!id && isRecurringParent,
   })
+
+  const creditInstallments = debt?.installments ?? null
+  const showInstallmentsTab = isInstallmentParent || isRecurringParent
+  const loadingInstallments = isInstallmentParent ? false : loadingRecurring
 
   const { mutate: doDelete, isPending: deleting } = useMutation({
     mutationFn: () => deleteDebt(id!),
@@ -211,13 +218,13 @@ export default function DebtDetailPage() {
 
   const isCreditor = debt.creditorUserId === user?.id
   const isDebtor = debt.debtorUserId === user?.id
-  const isRecurring = debt.recurringConfig?.recurringEnabled
-  const isParentDebt = isRecurring && !debt.parentDebtId
 
   const paid = debt.originalAmount - debt.balance
   const paidPct = debt.originalAmount > 0 ? Math.min(100, (paid / debt.originalAmount) * 100) : 0
 
-  const totalInstallmentsCount = installments?.length ?? 0
+  const totalInstallmentsCount = isInstallmentParent
+    ? (creditInstallments?.length ?? 0)
+    : (recurringInstallments?.length ?? 0)
 
   return (
     <div className="space-y-4">
@@ -239,10 +246,15 @@ export default function DebtDetailPage() {
                 {t('debts.installmentN', { n: debt.installmentNumber })}
               </Badge>
             )}
-            {isParentDebt && (
+            {isRecurringParent && (
               <Badge variant="outline" className="gap-1">
                 <Repeat className="h-3 w-3" />
                 {t('debts.recurringConfig')}
+              </Badge>
+            )}
+            {isInstallmentParent && (
+              <Badge variant="outline" className="gap-1 border-purple-300 bg-purple-50 text-purple-700">
+                {t('debts.installmentsConfig')}
               </Badge>
             )}
           </div>
@@ -309,7 +321,7 @@ export default function DebtDetailPage() {
               </Badge>
             )}
           </TabsTrigger>
-          {isParentDebt && (
+          {showInstallmentsTab && (
             <TabsTrigger value="installments">
               {t('debts.installments')}
               {totalInstallmentsCount > 0 && (
@@ -459,7 +471,7 @@ export default function DebtDetailPage() {
           )}
 
           {/* Recurring info */}
-          {isRecurring && (
+          {isRecurringParent && (
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-1.5">
@@ -471,16 +483,16 @@ export default function DebtDetailPage() {
                 <div>
                   <p className="text-xs text-muted-foreground">{t('debts.recurring.frequency')}</p>
                   <p className="font-medium">
-                    {debt.recurringConfig.frequency
+                    {debt.recurringConfig?.frequency
                       ? t(`debts.recurring.${debt.recurringConfig.frequency}`)
                       : '-'}
                   </p>
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">{t('debts.recurring.interval')}</p>
-                  <p className="font-medium">{debt.recurringConfig.intervalValue ?? '-'}</p>
+                  <p className="font-medium">{debt.recurringConfig?.intervalValue ?? '-'}</p>
                 </div>
-                {debt.recurringConfig.endDate && (
+                {debt.recurringConfig?.endDate && (
                   <div>
                     <p className="text-xs text-muted-foreground">{t('debts.recurring.endDate')}</p>
                     <p className="font-medium">
@@ -488,12 +500,35 @@ export default function DebtDetailPage() {
                     </p>
                   </div>
                 )}
-                {isParentDebt && totalInstallmentsCount > 0 && (
-                  <div>
-                    <p className="text-xs text-muted-foreground">{t('debts.installments')}</p>
-                    <p className="font-medium">{totalInstallmentsCount}</p>
-                  </div>
-                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Installment (credit card) summary */}
+          {isInstallmentParent && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
+                  {t('debts.installmentsConfig')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-3 gap-3 text-sm">
+                <div>
+                  <p className="text-xs text-muted-foreground">{t('debts.installmentsCount')}</p>
+                  <p className="font-medium">{debt.installmentCount}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">{t('debts.activeTotal')}</p>
+                  <p className="font-medium text-green-600">
+                    {creditInstallments?.filter(i => i.status === 'ACTIVA' || i.status === 'PARCIALMENTE_PAGADA' || i.status === 'VENCIDA').length ?? 0}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">{t('debts.futureTotal')}</p>
+                  <p className="font-medium text-purple-600">
+                    {creditInstallments?.filter(i => i.status === 'FUTURA').length ?? 0}
+                  </p>
+                </div>
               </CardContent>
             </Card>
           )}
@@ -555,44 +590,87 @@ export default function DebtDetailPage() {
         </TabsContent>
 
         {/* Installments */}
-        {isParentDebt && (
+        {showInstallmentsTab && (
           <TabsContent value="installments" className="mt-4">
             <h2 className="text-lg font-semibold mb-4">{t('debts.installments')}</h2>
             {loadingInstallments ? (
               <ListSkeleton rows={6} />
-            ) : (installments?.length ?? 0) === 0 ? (
-              <EmptyState title={t('debts.noInstallments')} />
-            ) : (
-              <div className="space-y-2">
-                {installments?.map((inst) => (
-                  <Card
-                    key={inst.id}
-                    className="cursor-pointer hover:bg-muted/50 transition-colors"
-                    onClick={() => navigate(`/app/debts/${inst.id}`)}
-                  >
-                    <CardContent className="flex items-center gap-4 py-3 px-4">
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium text-foreground">
-                          {t('debts.installmentN', { n: inst.installmentNumber })}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-2 mt-1">
-                          <DebtStatusBadge status={inst.status} />
-                          {inst.dueDate && (
-                            <span className="text-xs text-muted-foreground">
-                              {t('debts.dueDate')}: {format(new Date(inst.dueDate), 'dd/MM/yyyy')}
-                            </span>
-                          )}
+            ) : isInstallmentParent ? (
+              (creditInstallments?.length ?? 0) === 0 ? (
+                <EmptyState title={t('debts.noInstallments')} />
+              ) : (
+                <div className="space-y-2">
+                  {creditInstallments?.map((inst) => (
+                    <Card key={inst.id}>
+                      <CardContent className="flex items-center gap-4 py-3 px-4">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium text-foreground">
+                            {t('debts.installmentN', { n: inst.number })}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2 mt-1">
+                            <DebtStatusBadge status={inst.status} />
+                            {inst.closingDate && (
+                              <span className="text-xs text-muted-foreground">
+                                {t('debts.closingDate')}: {format(new Date(inst.closingDate), 'dd/MM/yyyy')}
+                              </span>
+                            )}
+                            {inst.dueDate && (
+                              <span className="text-xs text-muted-foreground">
+                                {t('debts.dueDate')}: {format(new Date(inst.dueDate), 'dd/MM/yyyy')}
+                              </span>
+                            )}
+                            {inst.amountPaid > 0 && (
+                              <span className="text-xs text-green-600">
+                                {t('debts.paidAmount')}: <CurrencyAmount amount={inst.amountPaid} currency={inst.currency} />
+                              </span>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                      <CurrencyAmount
-                        amount={inst.originalAmount}
-                        currency={inst.originalCurrency}
-                        className="font-semibold shrink-0"
-                      />
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
+                        <CurrencyAmount
+                          amount={inst.amount}
+                          currency={inst.currency}
+                          className="font-semibold shrink-0"
+                        />
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )
+            ) : (
+              (recurringInstallments?.length ?? 0) === 0 ? (
+                <EmptyState title={t('debts.noInstallments')} />
+              ) : (
+                <div className="space-y-2">
+                  {recurringInstallments?.map((inst) => (
+                    <Card
+                      key={inst.id}
+                      className="cursor-pointer hover:bg-muted/50 transition-colors"
+                      onClick={() => navigate(`/app/debts/${inst.id}`)}
+                    >
+                      <CardContent className="flex items-center gap-4 py-3 px-4">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium text-foreground">
+                            {t('debts.installmentN', { n: inst.installmentNumber })}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2 mt-1">
+                            <DebtStatusBadge status={inst.status} />
+                            {inst.dueDate && (
+                              <span className="text-xs text-muted-foreground">
+                                {t('debts.dueDate')}: {format(new Date(inst.dueDate), 'dd/MM/yyyy')}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <CurrencyAmount
+                          amount={inst.originalAmount}
+                          currency={inst.originalCurrency}
+                          className="font-semibold shrink-0"
+                        />
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )
             )}
           </TabsContent>
         )}

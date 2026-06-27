@@ -39,5 +39,7 @@ public record CreateDebtRequest(
 
         InterestConfigDto interestConfig,
 
-        RecurringConfigDto recurringConfig
+        RecurringConfigDto recurringConfig,
+
+        InstallmentConfigRequest installmentConfig
 ) {}
