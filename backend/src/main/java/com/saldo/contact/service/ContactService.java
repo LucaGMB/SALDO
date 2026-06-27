@@ -11,7 +11,9 @@ import com.saldo.contact.dto.InviteContactResult;
 import com.saldo.contact.dto.UpdateContactRequest;
 import com.saldo.contact.model.Contact;
 import com.saldo.contact.repository.ContactRepository;
+import com.saldo.debt.dto.ContactBalanceDto;
 import com.saldo.debt.model.Debt;
+import com.saldo.debt.model.DebtStatus;
 import com.saldo.debt.repository.DebtRepository;
 import com.saldo.invitation.model.Invitation;
 import com.saldo.invitation.model.InvitationStatus;
@@ -23,9 +25,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -185,6 +188,64 @@ public class ContactService {
         auditService.log(currentUser.getId(), "CONTACT", contact.getId(),
                 "invitation", null, targetUser.getId().toString(), "INVITE");
         return new InviteContactResult("invitation_sent", toDto(contact), null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ContactBalanceDto> getContactBalances() {
+        User currentUser = securityUtils.getCurrentUser();
+        List<Contact> contacts = contactRepository.findByOwnerOrderByFirstNameAsc(currentUser);
+        List<ContactBalanceDto> result = new ArrayList<>();
+
+        for (Contact contact : contacts) {
+            List<Debt> debts = debtRepository.findActiveAndFutureForContact(contact);
+            if (debts.isEmpty()) continue;
+
+            Map<String, BigDecimal> activeOwedToMe = new LinkedHashMap<>();
+            Map<String, BigDecimal> activeIOwe = new LinkedHashMap<>();
+            Map<String, BigDecimal> futureOwedToMe = new LinkedHashMap<>();
+            Map<String, BigDecimal> futureIOwe = new LinkedHashMap<>();
+
+            for (Debt d : debts) {
+                if (d.getInstallmentCount() != null && d.getInstallmentCount() > 0) continue;
+
+                String currency = d.getOriginalCurrency();
+                BigDecimal amount = d.getOriginalAmount();
+                boolean isFuture = d.getStatus() == DebtStatus.FUTURA;
+                boolean contactIsCreditor = contact.equals(d.getCreditorContact());
+                boolean contactIsDebtor = contact.equals(d.getDebtorContact());
+
+                if (contactIsCreditor) {
+                    if (isFuture) futureIOwe.merge(currency, amount, BigDecimal::add);
+                    else activeIOwe.merge(currency, amount, BigDecimal::add);
+                } else if (contactIsDebtor) {
+                    if (isFuture) futureOwedToMe.merge(currency, amount, BigDecimal::add);
+                    else activeOwedToMe.merge(currency, amount, BigDecimal::add);
+                }
+            }
+
+            String contactName = contact.getFirstName()
+                    + (contact.getLastName() != null ? " " + contact.getLastName() : "");
+
+            Set<String> currencies = new LinkedHashSet<>();
+            currencies.addAll(activeOwedToMe.keySet());
+            currencies.addAll(activeIOwe.keySet());
+            currencies.addAll(futureOwedToMe.keySet());
+            currencies.addAll(futureIOwe.keySet());
+
+            for (String currency : currencies) {
+                result.add(new ContactBalanceDto(
+                        contact.getId(),
+                        contactName,
+                        currency,
+                        activeOwedToMe.getOrDefault(currency, BigDecimal.ZERO),
+                        activeIOwe.getOrDefault(currency, BigDecimal.ZERO),
+                        futureOwedToMe.getOrDefault(currency, BigDecimal.ZERO),
+                        futureIOwe.getOrDefault(currency, BigDecimal.ZERO)
+                ));
+            }
+        }
+
+        return result;
     }
 
     private String generateToken() {

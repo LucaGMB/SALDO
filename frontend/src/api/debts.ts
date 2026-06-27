@@ -1,5 +1,5 @@
 import api from '@/lib/axios'
-import type { DebtSummaryDto, DebtDto, PageResponse } from '@/types/api'
+import type { DebtSummaryDto, DebtDto, DebtStatsDto, InstallmentSummaryDto, PageResponse } from '@/types/api'
 
 export interface ListDebtsParams {
   page?: number
@@ -19,6 +19,16 @@ export async function listDebts(
 
 export async function getDebt(id: string): Promise<DebtDto> {
   const { data } = await api.get<DebtDto>(`/api/debts/${id}`)
+  return data
+}
+
+export async function getDebtStats(): Promise<DebtStatsDto> {
+  const { data } = await api.get<DebtStatsDto>('/api/debts/stats')
+  return data
+}
+
+export async function listInstallments(parentId: string): Promise<InstallmentSummaryDto[]> {
+  const { data } = await api.get<InstallmentSummaryDto[]>(`/api/debts/${parentId}/installments`)
   return data
 }
 

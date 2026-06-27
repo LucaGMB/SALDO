@@ -5,6 +5,7 @@ import com.saldo.debt.model.DebtStatus;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 public record DebtDto(
@@ -20,12 +21,15 @@ public record DebtDto(
         String settlementCurrency,
         BigDecimal estimatedExchangeRate,
         BigDecimal manualExchangeRate,
+        LocalDate closingDate,
         LocalDate dueDate,
         DebtStatus status,
         InterestConfigDto interestConfig,
         RecurringConfigDto recurringConfig,
         Integer installmentNumber,
         UUID parentDebtId,
+        Integer installmentCount,
+        List<InstallmentSummaryDto> installments,
         boolean archived,
         BigDecimal balance,
         BigDecimal accruedInterest,

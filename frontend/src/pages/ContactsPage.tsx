@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Plus, Search, Users, Pencil, UserCheck, Link } from 'lucide-react'
-import { listContacts, createContact, updateContact, deleteContact, inviteContact } from '@/api/contacts'
-import type { ContactDto } from '@/types/api'
+import { Plus, Search, Users, Pencil, UserCheck, Link, TrendingUp, TrendingDown } from 'lucide-react'
+import { listContacts, createContact, updateContact, deleteContact, inviteContact, getContactBalances } from '@/api/contacts'
+import type { ContactBalanceDto, ContactDto } from '@/types/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
@@ -37,6 +37,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ListSkeleton } from '@/components/LoadingSkeleton'
 import { EmptyState } from '@/components/EmptyState'
+import { CurrencyAmount } from '@/components/CurrencyAmount'
 import { toast } from '@/hooks/useToast'
 
 const contactSchema = z.object({
@@ -264,6 +265,18 @@ export default function ContactsPage() {
     refetchInterval: 1000 * 30,
   })
 
+  const { data: balances } = useQuery({
+    queryKey: ['contacts', 'balances'],
+    queryFn: () => getContactBalances(),
+    refetchInterval: 1000 * 30,
+  })
+
+  const balanceByContact = (balances ?? []).reduce<Record<string, ContactBalanceDto[]>>((acc, b) => {
+    if (!acc[b.contactId]) acc[b.contactId] = []
+    acc[b.contactId].push(b)
+    return acc
+  }, {})
+
   const { mutate: doDelete, isPending: deleting } = useMutation({
     mutationFn: (id: string) => deleteContact(id),
     onSuccess: () => {
@@ -364,6 +377,34 @@ export default function ContactsPage() {
                   {contact.phone && (
                     <p className="text-sm text-muted-foreground">{contact.phone}</p>
                   )}
+                  {balanceByContact[contact.id]?.map((b) => (
+                    <div key={b.currency} className="mt-2 space-y-0.5">
+                      {b.activeOwedToMe > 0 && (
+                        <div className="flex items-center gap-1 text-xs text-green-600">
+                          <TrendingDown className="h-3 w-3" />
+                          <span>{t('contacts.activeOwed')}: <CurrencyAmount amount={b.activeOwedToMe} currency={b.currency} /></span>
+                        </div>
+                      )}
+                      {b.activeIOwe > 0 && (
+                        <div className="flex items-center gap-1 text-xs text-red-600">
+                          <TrendingUp className="h-3 w-3" />
+                          <span>{t('contacts.activeIOwe')}: <CurrencyAmount amount={b.activeIOwe} currency={b.currency} /></span>
+                        </div>
+                      )}
+                      {b.futureOwedToMe > 0 && (
+                        <div className="flex items-center gap-1 text-xs text-purple-600">
+                          <TrendingDown className="h-3 w-3 opacity-60" />
+                          <span>{t('contacts.futureOwed')}: <CurrencyAmount amount={b.futureOwedToMe} currency={b.currency} /></span>
+                        </div>
+                      )}
+                      {b.futureIOwe > 0 && (
+                        <div className="flex items-center gap-1 text-xs text-purple-600">
+                          <TrendingUp className="h-3 w-3 opacity-60" />
+                          <span>{t('contacts.futureIOwe')}: <CurrencyAmount amount={b.futureIOwe} currency={b.currency} /></span>
+                        </div>
+                      )}
+                    </div>
+                  ))}
                   {!contact.linkedUserId && (
                     <Button
                       variant="outline"

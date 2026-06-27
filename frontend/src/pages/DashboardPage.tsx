@@ -3,9 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, CreditCard, Inbox } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
-import { listDebts } from '@/api/debts'
+import { listDebts, getDebtStats } from '@/api/debts'
 import { listReceived } from '@/api/invitations'
-import type { DebtSummaryDto } from '@/types/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { DebtStatusBadge } from '@/components/DebtStatusBadge'
@@ -18,9 +17,9 @@ export default function DashboardPage() {
   const { t } = useTranslation()
   const { user } = useAuthStore()
 
-  const { data: activeDebts, isLoading: loadingActive } = useQuery({
-    queryKey: ['debts', 'active'],
-    queryFn: () => listDebts({ status: 'ACTIVA', size: 100 }),
+  const { data: stats, isLoading: loadingStats } = useQuery({
+    queryKey: ['debts', 'stats'],
+    queryFn: () => getDebtStats(),
     refetchInterval: 1000 * 30,
   })
 
@@ -45,24 +44,14 @@ export default function DashboardPage() {
   const pendingCount =
     receivedInvitations?.content.filter((i) => i.status === 'PENDIENTE').length ?? 0
 
-  function computeBalances(debts: DebtSummaryDto[], userId: string) {
-    const owedToMe: Record<string, number> = {}
-    const iOwe: Record<string, number> = {}
-    for (const d of debts) {
-      const currency = d.originalCurrency
-      if (d.creditorUserId === userId) {
-        owedToMe[currency] = (owedToMe[currency] ?? 0) + d.originalAmount
-      } else if (d.debtorUserId === userId) {
-        iOwe[currency] = (iOwe[currency] ?? 0) + d.originalAmount
-      }
-    }
-    return { owedToMe, iOwe }
-  }
+  const owedToMe = stats?.activeOwedToMe ?? {}
+  const iOwe = stats?.activeIOwe ?? {}
+  const futureOwedToMe = stats?.futureOwedToMe ?? {}
+  const futureIOwe = stats?.futureIOwe ?? {}
+  const hasFuture =
+    Object.keys(futureOwedToMe).length > 0 || Object.keys(futureIOwe).length > 0
 
-  const { owedToMe, iOwe } = computeBalances(activeDebts?.content ?? [], user?.id ?? '')
-  const totalActive = activeDebts?.totalElements ?? 0
-
-  const isLoading = loadingActive || loadingOverdue || loadingRecent
+  const isLoading = loadingStats || loadingOverdue || loadingRecent
 
   return (
     <div className="space-y-6">
@@ -72,7 +61,6 @@ export default function DashboardPage() {
         </h1>
       </div>
 
-      {/* Pending invitations banner */}
       {pendingCount > 0 && (
         <div className="flex items-center justify-between p-4 rounded-lg bg-primary/10 border border-primary/20">
           <div className="flex items-center gap-2">
@@ -87,80 +75,94 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Stats */}
       {isLoading ? (
         <StatsSkeleton />
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">
-                {t('dashboard.totalOwed')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-col gap-0.5">
-                {Object.keys(owedToMe).length === 0 ? (
-                  <p className="text-2xl font-bold text-green-600">
-                    <CurrencyAmount amount={0} currency={user?.preferredCurrency ?? 'USD'} />
-                  </p>
-                ) : (
-                  Object.entries(owedToMe).map(([currency, amount]) => (
-                    <p key={currency} className="text-2xl font-bold text-green-600">
-                      <CurrencyAmount amount={amount} currency={currency} />
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-4">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
+                  {t('dashboard.totalOwed')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex flex-col gap-0.5">
+                  {Object.keys(owedToMe).length === 0 ? (
+                    <p className="text-2xl font-bold text-green-600">
+                      <CurrencyAmount amount={0} currency={user?.preferredCurrency ?? 'ARS'} />
                     </p>
-                  ))
-                )}
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">
-                {t('dashboard.totalDebt')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-col gap-0.5">
-                {Object.keys(iOwe).length === 0 ? (
-                  <p className="text-2xl font-bold text-red-600">
-                    <CurrencyAmount amount={0} currency={user?.preferredCurrency ?? 'USD'} />
-                  </p>
-                ) : (
-                  Object.entries(iOwe).map(([currency, amount]) => (
-                    <p key={currency} className="text-2xl font-bold text-red-600">
-                      <CurrencyAmount amount={amount} currency={currency} />
+                  ) : (
+                    Object.entries(owedToMe).map(([currency, amount]) => (
+                      <p key={currency} className="text-2xl font-bold text-green-600">
+                        <CurrencyAmount amount={amount} currency={currency} />
+                      </p>
+                    ))
+                  )}
+                  {Object.entries(futureOwedToMe).map(([currency, amount]) => (
+                    <p key={`f-${currency}`} className="text-sm text-purple-600">
+                      + <CurrencyAmount amount={amount} currency={currency} /> {t('dashboard.futureLabel')}
                     </p>
-                  ))
-                )}
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">
-                {t('debts.active')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold text-foreground">{totalActive}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">
-                {t('dashboard.pendingInvitations')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold text-foreground">{pendingCount}</p>
-            </CardContent>
-          </Card>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
+                  {t('dashboard.totalDebt')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex flex-col gap-0.5">
+                  {Object.keys(iOwe).length === 0 ? (
+                    <p className="text-2xl font-bold text-red-600">
+                      <CurrencyAmount amount={0} currency={user?.preferredCurrency ?? 'ARS'} />
+                    </p>
+                  ) : (
+                    Object.entries(iOwe).map(([currency, amount]) => (
+                      <p key={currency} className="text-2xl font-bold text-red-600">
+                        <CurrencyAmount amount={amount} currency={currency} />
+                      </p>
+                    ))
+                  )}
+                  {Object.entries(futureIOwe).map(([currency, amount]) => (
+                    <p key={`f-${currency}`} className="text-sm text-purple-600">
+                      + <CurrencyAmount amount={amount} currency={currency} /> {t('dashboard.futureLabel')}
+                    </p>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
+                  {t('debts.active')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-bold text-foreground">{stats?.activeCount ?? 0}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
+                  {t('dashboard.pendingInvitations')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-bold text-foreground">{pendingCount}</p>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Overdue debts */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <CardTitle className="text-base flex items-center gap-2">
@@ -208,7 +210,6 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        {/* Recent activity */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <CardTitle className="text-base flex items-center gap-2">
