@@ -13,7 +13,7 @@ const THEME_OPTIONS: { value: Theme; labelKey: string; icon: typeof Sun }[] = [
 
 export default function ThemePage() {
   const { t } = useTranslation()
-  const { theme, setTheme } = useThemeStore()
+  const { theme, setTheme, resetTheme, stored } = useThemeStore()
 
   return (
     <div className="space-y-4">
@@ -25,7 +25,7 @@ export default function ThemePage() {
         <CardHeader>
           <CardTitle className="text-base">{t('settings.themeTitle')}</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <div className="flex flex-col gap-2 sm:flex-row">
             {THEME_OPTIONS.map(({ value, labelKey, icon: Icon }) => (
               <Button
@@ -42,6 +42,11 @@ export default function ThemePage() {
               </Button>
             ))}
           </div>
+          {stored !== null && (
+            <Button variant="link" size="sm" onClick={resetTheme} className="text-xs text-muted-foreground">
+              Seguir preferencia del dispositivo
+            </Button>
+          )}
         </CardContent>
       </Card>
     </div>
