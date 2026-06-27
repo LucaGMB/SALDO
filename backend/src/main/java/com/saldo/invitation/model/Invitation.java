@@ -38,7 +38,7 @@ public class Invitation {
     @JoinColumn(name = "invited_by", nullable = false)
     private User invitedBy;
 
-    @Column(name = "invited_email", nullable = false)
+    @Column(name = "invited_email")
     private String invitedEmail;
 
     @ManyToOne(fetch = FetchType.LAZY)

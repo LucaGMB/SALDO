@@ -112,7 +112,7 @@ export interface InvitationDto {
   id: string
   debtId: string
   invitedById: string
-  invitedEmail: string
+  invitedEmail: string | null
   acceptedById: string | null
   token: string
   status: InvitationStatus

@@ -148,7 +148,7 @@ export default function InvitationsPage() {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-foreground truncate">
-                          {inv.invitedEmail}
+                          {inv.invitedEmail ?? t('invitations.linkOnly')}
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {t('invitations.expiresAt')}:{' '}

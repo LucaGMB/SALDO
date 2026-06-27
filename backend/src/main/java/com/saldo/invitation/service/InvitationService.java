@@ -47,8 +47,8 @@ public class InvitationService {
         Debt debt = debtRepository.findByIdForUser(req.debtId(), sender)
                 .orElseThrow(() -> new ResourceNotFoundException("Deuda no encontrada"));
 
-        String normalizedEmail = req.invitedEmail().toLowerCase();
-        if (invitationRepository.existsByDebtAndInvitedEmailAndStatus(debt, normalizedEmail, InvitationStatus.PENDIENTE)) {
+        String normalizedEmail = req.invitedEmail() != null ? req.invitedEmail().toLowerCase() : null;
+        if (normalizedEmail != null && invitationRepository.existsByDebtAndInvitedEmailAndStatus(debt, normalizedEmail, InvitationStatus.PENDIENTE)) {
             throw new BadRequestException("Ya existe una invitación pendiente para este email en esta deuda");
         }
 
@@ -162,6 +162,7 @@ public class InvitationService {
     @Transactional(readOnly = true)
     public List<InvitationDto> listReceived() {
         User user = securityUtils.getCurrentUser();
+        if (user.getEmail() == null) return List.of();
         return invitationRepository.findByInvitedEmailAndStatusOrderByCreatedAtDesc(
                 user.getEmail().toLowerCase(), InvitationStatus.PENDIENTE
         ).stream().map(this::toDto).toList();
@@ -170,6 +171,7 @@ public class InvitationService {
     @Transactional(readOnly = true)
     public PageResponse<InvitationDto> listReceivedPaged(Pageable pageable) {
         User user = securityUtils.getCurrentUser();
+        if (user.getEmail() == null) return PageResponse.from(org.springframework.data.domain.Page.empty(pageable));
         return PageResponse.from(
                 invitationRepository.findByInvitedEmailAndStatus(
                         user.getEmail().toLowerCase(), InvitationStatus.PENDIENTE, pageable

@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import {
-  ArrowLeft, Archive, Trash2, Plus, Mail, TrendingUp, Users, Repeat,
+  ArrowLeft, Archive, Trash2, Plus, Link2, Copy, TrendingUp, Users, Repeat,
 } from 'lucide-react'
 import { getDebt, archiveDebt, deleteDebt, listDebts } from '@/api/debts'
 import { listPayments, recordPayment } from '@/api/payments'
@@ -62,12 +62,6 @@ const paymentSchema = z.object({
 
 type PaymentFormValues = z.infer<typeof paymentSchema>
 
-const inviteSchema = z.object({
-  email: z.string().email(),
-})
-
-type InviteFormValues = z.infer<typeof inviteSchema>
-
 function ParticipantName({
   userId,
   contactId,
@@ -101,6 +95,7 @@ export default function DebtDetailPage() {
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [inviteOpen, setInviteOpen] = useState(false)
+  const [generatedLink, setGeneratedLink] = useState<string | null>(null)
 
   const { data: debt, isLoading } = useQuery({
     queryKey: ['debts', id],
@@ -182,22 +177,20 @@ export default function DebtDetailPage() {
     onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
   })
 
-  const inviteForm = useForm<InviteFormValues>({
-    resolver: zodResolver(inviteSchema),
-    defaultValues: { email: '' },
-  })
-
-  const { mutate: doInvite, isPending: inviting } = useMutation({
-    mutationFn: (values: InviteFormValues) =>
-      createInvitation({ debtId: id!, invitedEmail: values.email }),
-    onSuccess: () => {
-      toast({ title: t('invitations.createSuccess') })
+  const { mutate: doGenerateLink, isPending: generatingLink } = useMutation({
+    mutationFn: () => createInvitation({ debtId: id! }),
+    onSuccess: (data) => {
+      setGeneratedLink(`${window.location.origin}/invitations/preview/${data.token}`)
       void queryClient.invalidateQueries({ queryKey: ['invitations'] })
-      inviteForm.reset()
-      setInviteOpen(false)
     },
     onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
   })
+
+  const openInviteDialog = () => {
+    setGeneratedLink(null)
+    setInviteOpen(true)
+    doGenerateLink()
+  }
 
   if (isLoading) {
     return (
@@ -271,8 +264,8 @@ export default function DebtDetailPage() {
           <Plus className="h-4 w-4" />
           {t('payments.newPayment')}
         </Button>
-        <Button variant="outline" size="sm" onClick={() => setInviteOpen(true)}>
-          <Mail className="h-4 w-4" />
+        <Button variant="outline" size="sm" onClick={openInviteDialog}>
+          <Link2 className="h-4 w-4" />
           {t('invitations.newInvitation')}
         </Button>
         <Button
@@ -782,39 +775,45 @@ export default function DebtDetailPage() {
       </Dialog>
 
       {/* Invite Dialog */}
-      <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+      <Dialog
+        open={inviteOpen}
+        onOpenChange={(open) => {
+          setInviteOpen(open)
+          if (!open) setGeneratedLink(null)
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t('invitations.newInvitation')}</DialogTitle>
           </DialogHeader>
-          <Form {...inviteForm}>
-            <form
-              onSubmit={inviteForm.handleSubmit((v) => doInvite(v))}
-              className="space-y-4"
-            >
-              <FormField
-                control={inviteForm.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('invitations.invitedEmail')}</FormLabel>
-                    <FormControl>
-                      <Input type="email" placeholder="email@example.com" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setInviteOpen(false)}>
-                  {t('common.cancel')}
-                </Button>
-                <Button type="submit" disabled={inviting}>
-                  {inviting ? t('common.saving') : t('invitations.newInvitation')}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
+          <div className="space-y-3">
+            {generatingLink ? (
+              <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+            ) : generatedLink ? (
+              <>
+                <p className="text-sm text-muted-foreground">{t('invitations.shareLink')}</p>
+                <div className="flex gap-2">
+                  <Input value={generatedLink} readOnly className="font-mono text-xs" />
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="outline"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(generatedLink)
+                      toast({ title: t('invitations.linkCopied') })
+                    }}
+                  >
+                    <Copy className="h-4 w-4" />
+                  </Button>
+                </div>
+              </>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setInviteOpen(false)}>
+              {t('common.close')}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

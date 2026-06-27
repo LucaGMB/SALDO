@@ -227,7 +227,10 @@ const en = {
     acceptSuccess: 'Invitation accepted',
     declineSuccess: 'Invitation declined',
     cancelSuccess: 'Invitation cancelled',
-    createSuccess: 'Invitation sent',
+    createSuccess: 'Invitation created',
+    shareLink: 'Share this link to invite someone to this debt',
+    linkCopied: 'Link copied',
+    linkOnly: 'Shareable link',
     confirmCancel: 'Cancel invitation',
     confirmCancelMessage: 'Are you sure you want to cancel this invitation?',
     preview: {

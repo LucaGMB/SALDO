@@ -227,7 +227,10 @@ const es = {
     acceptSuccess: 'Invitacion aceptada',
     declineSuccess: 'Invitacion rechazada',
     cancelSuccess: 'Invitacion cancelada',
-    createSuccess: 'Invitacion enviada',
+    createSuccess: 'Invitacion creada',
+    shareLink: 'Compartí este link para invitar a alguien a esta deuda',
+    linkCopied: 'Link copiado',
+    linkOnly: 'Link compartible',
     confirmCancel: 'Cancelar invitacion',
     confirmCancelMessage: 'Estas seguro que queres cancelar esta invitacion?',
     preview: {
