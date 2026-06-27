@@ -14,6 +14,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   language: 'settings.language',
   theme: 'settings.theme',
   currency: 'settings.currency',
+  'number-format': 'settings.numberFormat',
 }
 
 export function Breadcrumb({ className }: { className?: string }) {

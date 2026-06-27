@@ -250,8 +250,11 @@ const es = {
     markAsPaid: 'Marcar seleccionadas como pagadas',
     selectedTotal: 'Total seleccionado',
     bulkPaySuccess: 'Deudas marcadas como pagadas',
-    selectDebts: 'Selecciona deudas para marcar como pagadas',
+    selectDebts: 'seleccionadas',
     installmentParentNote: 'Pagar en cuotas individuales',
+    netZero: 'cuenta saldada',
+    netPositive: 'te transfiere',
+    netNegative: 'le transferis',
   },
 
   installments: {
@@ -345,6 +348,10 @@ const es = {
     currencyTitle: 'Moneda preferida',
     currencyDescription: 'Esta moneda se usara por defecto en nuevas deudas',
     saveSuccess: 'Cambios guardados',
+    numberFormat: 'Formato numerico',
+    numberFormatDescription: 'Elegi como se muestran los montos',
+    numberFormatDot: '1,234.56 (punto decimal)',
+    numberFormatComma: '1.234,56 (coma decimal)',
   },
 
   landing: {

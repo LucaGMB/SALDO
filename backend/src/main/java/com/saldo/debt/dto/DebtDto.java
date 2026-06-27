@@ -34,5 +34,7 @@ public record DebtDto(
         BigDecimal balance,
         BigDecimal accruedInterest,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        String creditorName,
+        String debtorName
 ) {}

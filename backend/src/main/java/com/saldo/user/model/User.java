@@ -42,6 +42,9 @@ public class User {
     @Column(name = "preferred_currency", length = 3)
     private String preferredCurrency;
 
+    @Column(name = "number_format", length = 20)
+    private String numberFormat;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

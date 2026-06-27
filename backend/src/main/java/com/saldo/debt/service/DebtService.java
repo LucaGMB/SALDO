@@ -397,6 +397,9 @@ public class DebtService {
             debt.setClosingDate(req.closingDate());
         }
         if (req.dueDate() != null) {
+            if (debt.getInstallmentCount() != null && debt.getInstallmentCount() > 0) {
+                throw new BadRequestException("No se puede asignar fecha de vencimiento a una deuda con cuotas");
+            }
             auditService.log(user, "DEBT", id, "dueDate", str(debt.getDueDate()), str(req.dueDate()), "UPDATE");
             debt.setDueDate(req.dueDate());
         }
@@ -611,6 +614,12 @@ public class DebtService {
                 .build();
     }
 
+    private String resolveParticipantName(User user, com.saldo.contact.model.Contact contact) {
+        if (user != null) return user.getDisplayName();
+        if (contact != null) return contact.getFirstName() + (contact.getLastName() != null ? " " + contact.getLastName() : "");
+        return null;
+    }
+
     public DebtSummaryDto toSummaryDto(Debt debt) {
         return new DebtSummaryDto(
                 debt.getId(),
@@ -632,7 +641,9 @@ public class DebtService {
                 debt.isArchived(),
                 debt.getRecurringConfig() != null && Boolean.TRUE.equals(debt.getRecurringConfig().getRecurringEnabled()),
                 debt.getCreatedAt(),
-                debt.getUpdatedAt()
+                debt.getUpdatedAt(),
+                resolveParticipantName(debt.getCreditorUser(), debt.getCreditorContact()),
+                resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact())
         );
     }
 
@@ -673,7 +684,9 @@ public class DebtService {
                 balance,
                 accrued,
                 debt.getCreatedAt(),
-                debt.getUpdatedAt()
+                debt.getUpdatedAt(),
+                resolveParticipantName(debt.getCreditorUser(), debt.getCreditorContact()),
+                resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact())
         );
     }
 
