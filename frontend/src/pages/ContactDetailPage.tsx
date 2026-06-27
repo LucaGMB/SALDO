@@ -1,13 +1,12 @@
 import { useState, useMemo } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Pencil, CheckSquare, Square, Loader2 } from 'lucide-react'
+import { ArrowLeft, Pencil, CheckSquare, Square, Loader2, ChevronDown, ChevronRight } from 'lucide-react'
 import { format } from 'date-fns'
-import { getContact } from '@/api/contacts'
-import { getContactDebts } from '@/api/contacts'
-import { bulkPayDebts } from '@/api/debts'
-import type { ContactDebtItemDto } from '@/types/api'
+import { getContact, getContactDebts } from '@/api/contacts'
+import { bulkPayDebts, listInstallments } from '@/api/debts'
+import type { ContactDebtItemDto, InstallmentSummaryDto } from '@/types/api'
 import { useAuthStore } from '@/store/authStore'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -18,11 +17,8 @@ import { ListSkeleton } from '@/components/LoadingSkeleton'
 import { EmptyState } from '@/components/EmptyState'
 import { toast } from '@/hooks/useToast'
 import { Users } from 'lucide-react'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
+
+const SELECTABLE_INSTALLMENT_STATUSES = new Set(['ACTIVA', 'PARCIALMENTE_PAGADA', 'VENCIDA', 'FUTURA'])
 
 export default function ContactDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -32,6 +28,7 @@ export default function ContactDetailPage() {
   const { user } = useAuthStore()
 
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [expandedParents, setExpandedParents] = useState<Set<string>>(new Set())
 
   const { data: contact, isLoading: loadingContact } = useQuery({
     queryKey: ['contacts', id],
@@ -44,6 +41,24 @@ export default function ContactDetailPage() {
     queryFn: () => getContactDebts(id!),
     enabled: !!id,
   })
+
+  const expandedParentIds = useMemo(() => Array.from(expandedParents), [expandedParents])
+
+  const installmentQueryResults = useQueries({
+    queries: expandedParentIds.map((parentId) => ({
+      queryKey: ['debts', parentId, 'installments'],
+      queryFn: () => listInstallments(parentId),
+    })),
+  })
+
+  const installmentsMap = useMemo(() => {
+    const map: Record<string, InstallmentSummaryDto[]> = {}
+    expandedParentIds.forEach((parentId, idx) => {
+      const data = installmentQueryResults[idx]?.data
+      if (data) map[parentId] = data
+    })
+    return map
+  }, [expandedParentIds, installmentQueryResults])
 
   const { mutate: doBulkPay, isPending: paying } = useMutation({
     mutationFn: (ids: string[]) => bulkPayDebts(ids),
@@ -71,15 +86,15 @@ export default function ContactDetailPage() {
     [debts]
   )
 
-  const selectedTotals = useMemo(() => {
-    const totals: Record<string, number> = {}
-    for (const d of payableDebts) {
-      if (!selected.has(d.id)) continue
-      const currency = d.settlementCurrency ?? d.originalCurrency
-      totals[currency] = (totals[currency] ?? 0) + d.remainingBalance
-    }
-    return totals
-  }, [selected, payableDebts])
+  const allSelectableIds = useMemo(() => {
+    const ids: string[] = payableDebts.map((d) => d.id)
+    Object.values(installmentsMap).forEach((installments) => {
+      installments.forEach((inst) => {
+        if (SELECTABLE_INSTALLMENT_STATUSES.has(inst.status)) ids.push(inst.id)
+      })
+    })
+    return ids
+  }, [payableDebts, installmentsMap])
 
   const balanceSummary = useMemo(() => {
     const owedToMe: Record<string, number> = {}
@@ -96,6 +111,43 @@ export default function ContactDetailPage() {
     return { owedToMe, iOwe }
   }, [debts, user?.id])
 
+  const netBySelectedCurrency = useMemo(() => {
+    const result: Record<string, { owedToMe: number; iOwe: number; net: number }> = {}
+
+    for (const debtId of selected) {
+      const debt = payableDebts.find((d) => d.id === debtId)
+      if (debt) {
+        const currency = debt.settlementCurrency ?? debt.originalCurrency
+        const isCreditor = debt.creditorUserId === user?.id
+        if (!result[currency]) result[currency] = { owedToMe: 0, iOwe: 0, net: 0 }
+        if (isCreditor) result[currency].owedToMe += debt.remainingBalance
+        else result[currency].iOwe += debt.remainingBalance
+        result[currency].net = result[currency].owedToMe - result[currency].iOwe
+        continue
+      }
+
+      let found = false
+      for (const [parentId, installments] of Object.entries(installmentsMap)) {
+        if (found) break
+        const inst = installments.find((i) => i.id === debtId)
+        if (inst) {
+          found = true
+          const parentDebt = (debts ?? []).find((d) => d.id === parentId)
+          if (!parentDebt) break
+          const currency = inst.currency
+          const remaining = Math.max(0, inst.amount - inst.amountPaid)
+          const isCreditor = parentDebt.creditorUserId === user?.id
+          if (!result[currency]) result[currency] = { owedToMe: 0, iOwe: 0, net: 0 }
+          if (isCreditor) result[currency].owedToMe += remaining
+          else result[currency].iOwe += remaining
+          result[currency].net = result[currency].owedToMe - result[currency].iOwe
+        }
+      }
+    }
+
+    return result
+  }, [selected, payableDebts, installmentsMap, debts, user?.id])
+
   function toggleDebt(debtId: string) {
     setSelected((prev) => {
       const next = new Set(prev)
@@ -105,16 +157,33 @@ export default function ContactDetailPage() {
     })
   }
 
+  function toggleInstallment(instId: string) {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(instId)) next.delete(instId)
+      else next.add(instId)
+      return next
+    })
+  }
+
+  function toggleParent(parentId: string) {
+    setExpandedParents((prev) => {
+      const next = new Set(prev)
+      if (next.has(parentId)) next.delete(parentId)
+      else next.add(parentId)
+      return next
+    })
+  }
+
   function toggleAll() {
-    if (selected.size === payableDebts.length) {
+    if (allSelectableIds.length > 0 && selected.size === allSelectableIds.length) {
       setSelected(new Set())
     } else {
-      setSelected(new Set(payableDebts.map((d) => d.id)))
+      setSelected(new Set(allSelectableIds))
     }
   }
 
-  const allSelected = payableDebts.length > 0 && selected.size === payableDebts.length
-
+  const allSelected = allSelectableIds.length > 0 && selected.size === allSelectableIds.length
   const isLoading = loadingContact || loadingDebts
 
   return (
@@ -186,7 +255,7 @@ export default function ContactDetailPage() {
           <CardTitle className="text-base">
             {contact ? t('contacts.debtsWith', { name: contactName }) : t('contacts.title')}
           </CardTitle>
-          {payableDebts.length > 0 && (
+          {allSelectableIds.length > 0 && (
             <Button variant="ghost" size="sm" onClick={toggleAll} className="text-xs">
               {allSelected ? (
                 <CheckSquare className="h-4 w-4 mr-1" />
@@ -212,24 +281,123 @@ export default function ContactDetailPage() {
               const isSelected = selected.has(debt.id)
               const isCreditor = debt.creditorUserId === user?.id
               const currency = debt.settlementCurrency ?? debt.originalCurrency
+              const isExpanded = expandedParents.has(debt.id)
+              const loadedInstallments = installmentsMap[debt.id]
+
+              if (isParent) {
+                return (
+                  <div key={debt.id}>
+                    <div
+                      className="flex items-start gap-3 p-3 rounded-md border border-transparent hover:bg-muted/40 transition-colors cursor-pointer"
+                      onClick={() => toggleParent(debt.id)}
+                    >
+                      <div className="mt-0.5 shrink-0 text-muted-foreground">
+                        {isExpanded ? (
+                          <ChevronDown className="h-4 w-4" />
+                        ) : (
+                          <ChevronRight className="h-4 w-4" />
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Link
+                            to={`/app/debts/${debt.id}`}
+                            className="font-medium text-foreground text-sm hover:underline truncate"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {debt.description}
+                          </Link>
+                          <DebtStatusBadge status={debt.status} />
+                          <Badge variant="outline" className="text-xs">
+                            {debt.installmentCount} {t('debts.installments')}
+                          </Badge>
+                        </div>
+                        <div className="flex items-center gap-3 mt-1 flex-wrap">
+                          <Badge variant="outline" className={`text-xs ${isCreditor ? 'text-green-600' : 'text-red-600'}`}>
+                            {isCreditor ? t('contacts.owedToMe') : t('contacts.iOwe')}
+                          </Badge>
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-sm font-semibold text-foreground">
+                          <CurrencyAmount amount={debt.originalAmount} currency={currency} />
+                        </p>
+                      </div>
+                    </div>
+
+                    {isExpanded && (
+                      <div className="pl-4 border-l-2 border-muted ml-4 space-y-1 py-1">
+                        {!loadedInstallments ? (
+                          <div className="pl-3 py-2 text-xs text-muted-foreground">{t('common.loading')}</div>
+                        ) : loadedInstallments.length === 0 ? (
+                          <div className="pl-3 py-2 text-xs text-muted-foreground">{t('debts.noInstallments')}</div>
+                        ) : (
+                          loadedInstallments.map((inst) => {
+                            const selectable = SELECTABLE_INSTALLMENT_STATUSES.has(inst.status)
+                            const instSelected = selected.has(inst.id)
+                            const instRemaining = Math.max(0, inst.amount - inst.amountPaid)
+                            return (
+                              <div
+                                key={inst.id}
+                                className={`flex items-center gap-3 px-3 py-2 rounded-md border transition-colors ${
+                                  selectable ? 'cursor-pointer hover:bg-muted/60' : 'opacity-60'
+                                } ${instSelected ? 'bg-primary/5 border-primary/30' : 'border-transparent'}`}
+                                onClick={() => selectable && toggleInstallment(inst.id)}
+                              >
+                                <div className="shrink-0">
+                                  {selectable ? (
+                                    instSelected ? (
+                                      <CheckSquare className="h-4 w-4 text-primary" />
+                                    ) : (
+                                      <Square className="h-4 w-4 text-muted-foreground" />
+                                    )
+                                  ) : (
+                                    <div className="h-4 w-4 rounded border border-muted-foreground/20 bg-muted" />
+                                  )}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="text-sm font-medium text-foreground">
+                                      {t('debts.installmentN', { n: inst.number })}
+                                    </span>
+                                    <DebtStatusBadge status={inst.status} />
+                                    {inst.dueDate && (
+                                      <span className="text-xs text-muted-foreground">
+                                        {format(new Date(inst.dueDate), 'dd/MM/yyyy')}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="shrink-0 text-right">
+                                  <p className="text-sm font-semibold text-foreground">
+                                    <CurrencyAmount amount={instRemaining} currency={inst.currency} />
+                                  </p>
+                                  {inst.amountPaid > 0 && (
+                                    <p className="text-xs text-muted-foreground line-through">
+                                      <CurrencyAmount amount={inst.amount} currency={inst.currency} />
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                            )
+                          })
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              }
 
               return (
                 <div
                   key={debt.id}
-                  className={`flex items-start gap-3 p-3 rounded-md border transition-colors ${
-                    !isParent ? 'cursor-pointer hover:bg-muted/60' : 'opacity-70'
-                  } ${isSelected ? 'bg-primary/5 border-primary/30' : 'border-transparent'}`}
-                  onClick={() => !isParent && toggleDebt(debt.id)}
+                  className={`flex items-start gap-3 p-3 rounded-md border transition-colors cursor-pointer hover:bg-muted/60 ${
+                    isSelected ? 'bg-primary/5 border-primary/30' : 'border-transparent'
+                  }`}
+                  onClick={() => toggleDebt(debt.id)}
                 >
                   <div className="mt-0.5 shrink-0">
-                    {isParent ? (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <div className="h-4 w-4 rounded border border-muted-foreground/30 bg-muted" />
-                        </TooltipTrigger>
-                        <TooltipContent>{t('contacts.installmentParentNote')}</TooltipContent>
-                      </Tooltip>
-                    ) : isSelected ? (
+                    {isSelected ? (
                       <CheckSquare className="h-4 w-4 text-primary" />
                     ) : (
                       <Square className="h-4 w-4 text-muted-foreground" />
@@ -255,11 +423,6 @@ export default function ContactDetailPage() {
                           {format(new Date(debt.dueDate), 'dd/MM/yyyy')}
                         </span>
                       )}
-                      {isParent && (
-                        <span className="text-xs text-muted-foreground">
-                          {debt.installmentCount} cuotas
-                        </span>
-                      )}
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
@@ -281,21 +444,39 @@ export default function ContactDetailPage() {
 
       {selected.size > 0 && (
         <div className="fixed bottom-0 left-0 right-0 p-4 bg-background border-t shadow-lg flex items-center justify-between gap-4 z-10">
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-foreground">
-              {selected.size} {t('contacts.selectDebts')}
+          <div className="min-w-0 overflow-hidden flex-1">
+            <p className="text-sm font-medium text-foreground flex items-center gap-1">
+              <span className="shrink-0">{selected.size}</span>
+              <span className="truncate">{t('contacts.selectDebts')}</span>
             </p>
-            <div className="flex gap-3 flex-wrap">
-              {Object.entries(selectedTotals).map(([currency, amount]) => (
-                <p key={currency} className="text-sm font-bold text-foreground">
-                  <CurrencyAmount amount={amount} currency={currency} />
-                </p>
-              ))}
-            </div>
+            {Object.entries(netBySelectedCurrency).map(([currency, { owedToMe, iOwe, net }]) => (
+              <div key={currency} className="text-xs text-muted-foreground truncate">
+                <span className="font-medium text-foreground">{currency}</span>
+                {owedToMe > 0 && (
+                  <span className="ml-1 text-green-600">
+                    {t('contacts.owedToMe')}: <CurrencyAmount amount={owedToMe} currency={currency} />
+                  </span>
+                )}
+                {iOwe > 0 && (
+                  <span className="ml-1 text-red-600">
+                    {t('contacts.iOwe')}: <CurrencyAmount amount={iOwe} currency={currency} />
+                  </span>
+                )}
+                <span className={`ml-1 font-medium ${net > 0 ? 'text-green-600' : net < 0 ? 'text-red-600' : 'text-muted-foreground'}`}>
+                  {net === 0
+                    ? t('contacts.netZero')
+                    : net > 0
+                    ? <>{t('contacts.netPositive')} <CurrencyAmount amount={Math.abs(net)} currency={currency} /></>
+                    : <>{t('contacts.netNegative')} <CurrencyAmount amount={Math.abs(net)} currency={currency} /></>
+                  }
+                </span>
+              </div>
+            ))}
           </div>
           <Button
             onClick={() => doBulkPay(Array.from(selected))}
             disabled={paying}
+            className="shrink-0"
           >
             {paying ? (
               <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -307,7 +488,7 @@ export default function ContactDetailPage() {
         </div>
       )}
 
-      {selected.size > 0 && <div className="h-20" />}
+      {selected.size > 0 && <div className="h-24" />}
     </div>
   )
 }
