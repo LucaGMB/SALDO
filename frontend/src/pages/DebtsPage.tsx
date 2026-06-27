@@ -202,8 +202,8 @@ export default function DebtsPage() {
             return (
               <div key={debt.id}>
               <Card
-                className={isInstallmentParent ? 'cursor-default' : 'cursor-pointer hover:bg-muted/50 transition-colors'}
-                onClick={() => !isInstallmentParent && navigate(`/app/debts/${debt.id}`)}
+                className="cursor-pointer hover:bg-muted/50 transition-colors"
+                onClick={() => navigate(`/app/debts/${debt.id}`)}
               >
                 <CardContent className="py-3 px-4">
                   <div className="flex items-start gap-4">
@@ -267,14 +267,6 @@ export default function DebtsPage() {
                           {isExpanded
                             ? <ChevronDown className="h-4 w-4" />
                             : <ChevronRight className="h-4 w-4" />}
-                        </button>
-                      )}
-                      {isInstallmentParent && !isExpanded && (
-                        <button
-                          className="text-xs text-primary hover:underline"
-                          onClick={(e) => { e.stopPropagation(); navigate(`/app/debts/${debt.id}`) }}
-                        >
-                          {t('common.details')}
                         </button>
                       )}
                     </div>
