@@ -84,6 +84,12 @@ public class DebtService {
         Map<String, BigDecimal> activeIOwe = new LinkedHashMap<>();
         Map<String, BigDecimal> futureOwedToMe = new LinkedHashMap<>();
         Map<String, BigDecimal> futureIOwe = new LinkedHashMap<>();
+        Map<String, BigDecimal> nextMonthOwedToMe = new LinkedHashMap<>();
+        Map<String, BigDecimal> nextMonthIOwe = new LinkedHashMap<>();
+
+        LocalDate today = LocalDate.now();
+        LocalDate nextMonthStart = today.plusMonths(1).withDayOfMonth(1);
+        LocalDate nextMonthEnd = nextMonthStart.plusMonths(1).minusDays(1);
 
         int activeCount = 0;
         int overdueCount = 0;
@@ -106,6 +112,13 @@ public class DebtService {
                 futureCount++;
                 if (isCreditor) futureOwedToMe.merge(currency, amount, BigDecimal::add);
                 if (isDebtor) futureIOwe.merge(currency, amount, BigDecimal::add);
+
+                if (d.getDueDate() != null
+                        && !d.getDueDate().isBefore(nextMonthStart)
+                        && !d.getDueDate().isAfter(nextMonthEnd)) {
+                    if (isCreditor) nextMonthOwedToMe.merge(currency, amount, BigDecimal::add);
+                    if (isDebtor) nextMonthIOwe.merge(currency, amount, BigDecimal::add);
+                }
             } else {
                 if (isOverdue) overdueCount++;
                 else activeCount++;
@@ -115,7 +128,7 @@ public class DebtService {
         }
 
         return new DebtStatsDto(activeOwedToMe, activeIOwe, futureOwedToMe, futureIOwe,
-                activeCount, overdueCount, futureCount);
+                nextMonthOwedToMe, nextMonthIOwe, activeCount, overdueCount, futureCount);
     }
 
     @Transactional
@@ -331,6 +344,18 @@ public class DebtService {
                 invitationRepository.save(invitation);
                 auditService.log(linkedUser, "INVITATION", invitation.getId(), "status",
                         InvitationStatus.PENDIENTE.name(), InvitationStatus.ACEPTADA.name(), "AUTO_ACCEPT");
+
+                if (debt.getDebtorUser() == null && debt.getDebtorContact() != null) {
+                    debt.setDebtorUser(linkedUser);
+                    debt.setDebtorContact(null);
+                } else if (debt.getCreditorUser() == null && debt.getCreditorContact() != null) {
+                    debt.setCreditorUser(linkedUser);
+                    debt.setCreditorContact(null);
+                }
+                debt.setStatus(DebtStatus.ACTIVA);
+                debtRepository.save(debt);
+                auditService.log(linkedUser, "DEBT", debt.getId(), "status",
+                        null, DebtStatus.ACTIVA.name(), "AUTO_ACCEPT");
             }
         });
     }

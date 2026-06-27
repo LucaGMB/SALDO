@@ -227,6 +227,7 @@ export default function DebtDetailPage() {
     )
   }
 
+  const isInstallmentChild = !!debt.parentDebtId
   const isCreditor = debt.creditorUserId === user?.id
   const isDebtor = debt.debtorUserId === user?.id
   const EDITABLE_STATUSES = ['FUTURA', 'ACTIVA', 'PARCIALMENTE_PAGADA', 'VENCIDA'] as const
@@ -234,6 +235,209 @@ export default function DebtDetailPage() {
 
   const paid = debt.originalAmount - debt.balance
   const paidPct = debt.originalAmount > 0 ? Math.min(100, (paid / debt.originalAmount) * 100) : 0
+
+  if (isInstallmentChild) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center gap-3">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="shrink-0"
+            onClick={() => navigate(`/app/debts/${debt.parentDebtId}`)}
+            aria-label={t('installments.backToParent')}
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs text-muted-foreground mb-0.5">{t('installments.backToParent')}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl font-bold text-foreground truncate">
+                {t('installments.title', { n: debt.installmentNumber })}
+              </h1>
+              <DebtStatusBadge status={debt.status} />
+              {isCreditor && (
+                <Badge variant="outline" className="text-green-600 border-green-200 bg-green-50 dark:bg-green-950 dark:border-green-800">
+                  {t('debts.youAreCreditor')}
+                </Badge>
+              )}
+              {isDebtor && (
+                <Badge variant="outline" className="text-red-600 border-red-200 bg-red-50 dark:bg-red-950 dark:border-red-800">
+                  {t('debts.youAreDebtor')}
+                </Badge>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <div className="flex justify-between text-xs text-muted-foreground">
+            <span>{t('debts.paidAmount')}</span>
+            <span>
+              <CurrencyAmount amount={paid} currency={debt.originalCurrency} />
+              {' / '}
+              <CurrencyAmount amount={debt.originalAmount} currency={debt.originalCurrency} />
+            </span>
+          </div>
+          <Progress value={paidPct} className="h-2" />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 text-sm">
+          {debt.closingDate && (
+            <Card>
+              <CardContent className="py-3 px-4">
+                <p className="text-xs text-muted-foreground">{t('debts.closingDate')}</p>
+                <p className="font-medium">{format(new Date(debt.closingDate), 'dd/MM/yyyy')}</p>
+              </CardContent>
+            </Card>
+          )}
+          {debt.dueDate && (
+            <Card>
+              <CardContent className="py-3 px-4">
+                <p className="text-xs text-muted-foreground">{t('debts.dueDate')}</p>
+                <p className="font-medium">{format(new Date(debt.dueDate), 'dd/MM/yyyy')}</p>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold">{t('payments.title')}</h2>
+          <Button
+            size="sm"
+            onClick={() => setPaymentOpen(true)}
+            disabled={debt.status === 'PAGADA' || debt.archived}
+          >
+            <Plus className="h-4 w-4" />
+            {t('payments.newPayment')}
+          </Button>
+        </div>
+
+        {loadingPayments ? (
+          <ListSkeleton rows={3} />
+        ) : (payments?.content.length ?? 0) === 0 ? (
+          <EmptyState
+            title={t('payments.noPayments')}
+            action={
+              debt.status !== 'PAGADA' && !debt.archived
+                ? { label: t('payments.newPayment'), onClick: () => setPaymentOpen(true) }
+                : undefined
+            }
+          />
+        ) : (
+          <div className="space-y-2">
+            {payments?.content.map((payment) => (
+              <Card key={payment.id}>
+                <CardContent className="py-3 px-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-foreground">
+                        <CurrencyAmount amount={payment.amount} currency={payment.currency} />
+                      </p>
+                      {payment.description && (
+                        <p className="text-xs text-muted-foreground">{payment.description}</p>
+                      )}
+                    </div>
+                    <span className="text-xs text-muted-foreground">
+                      {format(new Date(payment.paidAt), 'dd/MM/yyyy')}
+                    </span>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+
+        {/* Payment dialog (reused) */}
+        <Dialog open={paymentOpen} onOpenChange={setPaymentOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t('payments.newPayment')}</DialogTitle>
+            </DialogHeader>
+            <Form {...paymentForm}>
+              <form onSubmit={paymentForm.handleSubmit((v) => doPayment(v))} className="space-y-4">
+                <FormField
+                  control={paymentForm.control}
+                  name="amount"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('common.amount')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          {...field}
+                          value={field.value ?? ''}
+                          onChange={(e) => field.onChange(parseFloat(e.target.value))}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={paymentForm.control}
+                  name="currency"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('common.currency')}</FormLabel>
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {CURRENCIES.map((c) => (
+                            <SelectItem key={c} value={c}>{c}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={paymentForm.control}
+                  name="paidAt"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('common.date')}</FormLabel>
+                      <FormControl>
+                        <Input type="date" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={paymentForm.control}
+                  name="description"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('common.description')} ({t('common.optional')})</FormLabel>
+                      <FormControl>
+                        <Input {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => setPaymentOpen(false)}>
+                    {t('common.cancel')}
+                  </Button>
+                  <Button type="submit" disabled={recordingPayment}>
+                    {recordingPayment ? t('common.saving') : t('payments.newPayment')}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </Form>
+          </DialogContent>
+        </Dialog>
+      </div>
+    )
+  }
 
   const totalInstallmentsCount = isInstallmentParent
     ? (creditInstallments?.length ?? 0)
@@ -637,7 +841,11 @@ export default function DebtDetailPage() {
                   {creditInstallments?.map((inst) => {
                     const canEditInst = ['FUTURA', 'ACTIVA', 'PARCIALMENTE_PAGADA', 'VENCIDA'].includes(inst.status)
                     return (
-                      <Card key={inst.id}>
+                      <Card
+                        key={inst.id}
+                        className="cursor-pointer hover:bg-muted/50 transition-colors"
+                        onClick={() => navigate(`/app/debts/${inst.id}`)}
+                      >
                         <CardContent className="flex items-center gap-4 py-3 px-4">
                           <div className="min-w-0 flex-1">
                             <p className="font-medium text-foreground">
@@ -673,7 +881,7 @@ export default function DebtDetailPage() {
                                 variant="ghost"
                                 size="icon"
                                 className="h-7 w-7"
-                                onClick={() => setEditingInstallment(inst.id)}
+                                onClick={(e) => { e.stopPropagation(); setEditingInstallment(inst.id) }}
                               >
                                 <Pencil className="h-3.5 w-3.5" />
                               </Button>

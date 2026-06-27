@@ -102,6 +102,8 @@ export interface DebtStatsDto {
   activeIOwe: Record<string, number>
   futureOwedToMe: Record<string, number>
   futureIOwe: Record<string, number>
+  nextMonthOwedToMe: Record<string, number>
+  nextMonthIOwe: Record<string, number>
   activeCount: number
   overdueCount: number
   futureCount: number
