@@ -11,12 +11,20 @@ export function PublicLayout() {
           <Link to="/" className="text-xl font-bold text-foreground">
             {t('common.appName')}
           </Link>
-          <Link
-            to="/login"
-            className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-          >
-            {t('auth.login')}
-          </Link>
+          <nav className="flex items-center gap-4">
+            <Link
+              to="/docs"
+              className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+            >
+              {t('docs.title')}
+            </Link>
+            <Link
+              to="/login"
+              className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+            >
+              {t('auth.login')}
+            </Link>
+          </nav>
         </div>
       </header>
       <main className="flex-1">

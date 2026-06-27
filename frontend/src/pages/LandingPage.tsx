@@ -137,7 +137,12 @@ export default function LandingPage() {
       {/* Footer */}
       <footer className="py-8 px-4 border-t border-border">
         <div className="container mx-auto max-w-6xl flex flex-col sm:flex-row items-center justify-between gap-4">
-          <span className="text-sm font-bold text-foreground">{t('common.appName')}</span>
+          <div className="flex items-center gap-6">
+            <span className="text-sm font-bold text-foreground">{t('common.appName')}</span>
+            <Link to="/docs" className="text-xs text-muted-foreground hover:text-foreground transition-colors">
+              {t('docs.title')}
+            </Link>
+          </div>
           <span className="text-xs text-muted-foreground">
             &copy; {new Date().getFullYear()} {t('common.appName')}. {t('landing.footer.rights')}.
           </span>

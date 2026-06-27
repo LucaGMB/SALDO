@@ -6,6 +6,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { PublicLayout } from '@/components/layout/PublicLayout'
 
 import LandingPage from '@/pages/LandingPage'
+import DocsPage from '@/pages/DocsPage'
 import LoginPage from '@/pages/LoginPage'
 import AuthCallbackPage from '@/pages/AuthCallbackPage'
 import InvitationPreviewPage from '@/pages/InvitationPreviewPage'
@@ -44,6 +45,7 @@ export default function App() {
           {/* Public routes with layout */}
           <Route element={<PublicLayout />}>
             <Route path="/" element={<LandingPage />} />
+            <Route path="/docs" element={<DocsPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/invitations/preview/:token" element={<InvitationPreviewPage />} />
           </Route>
