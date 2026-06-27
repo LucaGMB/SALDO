@@ -275,9 +275,13 @@ export default function DashboardPage() {
                       </p>
                       <div className="flex items-center gap-2 mt-1 flex-wrap">
                         <DebtStatusBadge status={debt.status} />
-                        <span className="text-xs text-muted-foreground">
-                          {format(new Date(debt.updatedAt), 'dd/MM/yyyy')}
-                        </span>
+                        {debt.dueDate ? (
+                          <span className="text-xs text-muted-foreground">
+                            {format(new Date(debt.dueDate), 'dd/MM/yyyy')}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
                       </div>
                     </div>
                     <CurrencyAmount
