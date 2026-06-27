@@ -9,5 +9,6 @@ public record UserDto(
         String displayName,
         String avatarUrl,
         String preferredCurrency,
+        String numberFormat,
         LocalDateTime createdAt
 ) {}

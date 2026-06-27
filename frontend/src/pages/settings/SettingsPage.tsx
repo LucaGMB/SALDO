@@ -7,6 +7,7 @@ const SETTINGS_NAV = [
   { to: '/app/settings/language', labelKey: 'settings.language' },
   { to: '/app/settings/theme', labelKey: 'settings.theme' },
   { to: '/app/settings/currency', labelKey: 'settings.currency' },
+  { to: '/app/settings/number-format', labelKey: 'settings.numberFormat' },
 ] as const
 
 export default function SettingsPage() {

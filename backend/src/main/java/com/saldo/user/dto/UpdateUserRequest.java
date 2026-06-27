@@ -7,5 +7,7 @@ public record UpdateUserRequest(
         String displayName,
 
         @Size(min = 3, max = 10, message = "Código de moneda inválido")
-        String preferredCurrency
+        String preferredCurrency,
+
+        String numberFormat
 ) {}

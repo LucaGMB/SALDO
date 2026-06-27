@@ -34,6 +34,9 @@ public class UserService {
         if (request.preferredCurrency() != null) {
             user.setPreferredCurrency(request.preferredCurrency().toUpperCase());
         }
+        if (request.numberFormat() != null) {
+            user.setNumberFormat(request.numberFormat());
+        }
 
         return toDto(userRepository.save(user));
     }
@@ -50,6 +53,7 @@ public class UserService {
                 user.getDisplayName(),
                 user.getAvatarUrl(),
                 user.getPreferredCurrency(),
+                user.getNumberFormat(),
                 user.getCreatedAt()
         );
     }
