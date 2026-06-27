@@ -41,22 +41,21 @@ export default function DashboardPage() {
   const pendingCount =
     receivedInvitations?.content.filter((i) => i.status === 'PENDIENTE').length ?? 0
 
-  function computeBalances(debts: DebtSummaryDto[]) {
-    const preferred = user?.preferredCurrency ?? 'ARS'
-    let owedToMe = 0
-    let iOwe = 0
+  function computeBalances(debts: DebtSummaryDto[], userId: string) {
+    const owedToMe: Record<string, number> = {}
+    const iOwe: Record<string, number> = {}
     for (const d of debts) {
-      if (d.originalCurrency !== preferred) continue
-      if (d.creditorUserId === user?.id) {
-        owedToMe += d.originalAmount
-      } else if (d.debtorUserId === user?.id) {
-        iOwe += d.originalAmount
+      const currency = d.originalCurrency
+      if (d.creditorUserId === userId) {
+        owedToMe[currency] = (owedToMe[currency] ?? 0) + d.originalAmount
+      } else if (d.debtorUserId === userId) {
+        iOwe[currency] = (iOwe[currency] ?? 0) + d.originalAmount
       }
     }
     return { owedToMe, iOwe }
   }
 
-  const { owedToMe, iOwe } = computeBalances(activeDebts?.content ?? [])
+  const { owedToMe, iOwe } = computeBalances(activeDebts?.content ?? [], user?.id ?? '')
   const totalActive = activeDebts?.totalElements ?? 0
 
   const isLoading = loadingActive || loadingOverdue || loadingRecent
@@ -96,9 +95,19 @@ export default function DashboardPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-2xl font-bold text-green-600">
-                <CurrencyAmount amount={owedToMe} currency={user?.preferredCurrency ?? 'USD'} />
-              </p>
+              <div className="flex flex-col gap-0.5">
+                {Object.keys(owedToMe).length === 0 ? (
+                  <p className="text-2xl font-bold text-green-600">
+                    <CurrencyAmount amount={0} currency={user?.preferredCurrency ?? 'USD'} />
+                  </p>
+                ) : (
+                  Object.entries(owedToMe).map(([currency, amount]) => (
+                    <p key={currency} className="text-2xl font-bold text-green-600">
+                      <CurrencyAmount amount={amount} currency={currency} />
+                    </p>
+                  ))
+                )}
+              </div>
             </CardContent>
           </Card>
           <Card>
@@ -108,9 +117,19 @@ export default function DashboardPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-2xl font-bold text-red-600">
-                <CurrencyAmount amount={iOwe} currency={user?.preferredCurrency ?? 'USD'} />
-              </p>
+              <div className="flex flex-col gap-0.5">
+                {Object.keys(iOwe).length === 0 ? (
+                  <p className="text-2xl font-bold text-red-600">
+                    <CurrencyAmount amount={0} currency={user?.preferredCurrency ?? 'USD'} />
+                  </p>
+                ) : (
+                  Object.entries(iOwe).map(([currency, amount]) => (
+                    <p key={currency} className="text-2xl font-bold text-red-600">
+                      <CurrencyAmount amount={amount} currency={currency} />
+                    </p>
+                  ))
+                )}
+              </div>
             </CardContent>
           </Card>
           <Card>
