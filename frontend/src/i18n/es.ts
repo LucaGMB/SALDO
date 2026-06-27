@@ -339,6 +339,15 @@ const es = {
     somethingWentWrong: 'Algo salio mal',
     tryAgain: 'Intenta de nuevo',
   },
+
+  attachments: {
+    title: 'Comprobantes',
+    noAttachments: 'Sin comprobantes',
+    uploadReceipt: 'Subir comprobante',
+    deleteConfirm: 'Eliminar este comprobante?',
+    uploadSuccess: 'Comprobante subido',
+    deleteSuccess: 'Comprobante eliminado',
+  },
 } as const
 
 export default es

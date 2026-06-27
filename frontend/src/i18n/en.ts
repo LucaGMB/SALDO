@@ -339,6 +339,15 @@ const en = {
     somethingWentWrong: 'Something went wrong',
     tryAgain: 'Try again',
   },
+
+  attachments: {
+    title: 'Receipts',
+    noAttachments: 'No receipts attached',
+    uploadReceipt: 'Upload receipt',
+    deleteConfirm: 'Delete this receipt?',
+    uploadSuccess: 'Receipt uploaded',
+    deleteSuccess: 'Receipt deleted',
+  },
 } as const
 
 export default en
