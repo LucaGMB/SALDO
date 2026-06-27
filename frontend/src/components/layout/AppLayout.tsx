@@ -23,6 +23,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  TooltipProvider,
+} from '@/components/ui/tooltip'
 import { logout } from '@/api/auth'
 import { cn } from '@/lib/utils'
 
@@ -64,6 +70,7 @@ export function AppLayout() {
       .toUpperCase() ?? '?'
 
   return (
+    <TooltipProvider>
     <div className="flex h-screen overflow-hidden bg-background">
       {/* Mobile overlay */}
       {mobileSidebarOpen && (
@@ -107,6 +114,7 @@ export function AppLayout() {
             size="icon"
             className="lg:hidden ml-auto"
             onClick={() => setMobileSidebarOpen(false)}
+            aria-label={t('common.close') || 'Close sidebar'}
           >
             <X className="h-4 w-4" />
           </Button>
@@ -140,14 +148,20 @@ export function AppLayout() {
         {/* Topbar */}
         <header className="flex items-center justify-between h-16 px-4 border-b border-border bg-card shrink-0">
           {/* Mobile menu button */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="lg:hidden"
-            onClick={() => setMobileSidebarOpen(true)}
-          >
-            <Menu className="h-5 w-5" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="lg:hidden"
+                onClick={() => setMobileSidebarOpen(true)}
+                aria-label={t('nav.app') || 'Open menu'}
+              >
+                <Menu className="h-5 w-5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{t('nav.app')}</TooltipContent>
+          </Tooltip>
 
           <div className="flex-1" />
 
@@ -210,5 +224,6 @@ export function AppLayout() {
         </main>
       </div>
     </div>
+    </TooltipProvider>
   )
 }

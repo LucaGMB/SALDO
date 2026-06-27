@@ -25,6 +25,11 @@ import {
   FormControl,
   FormMessage,
 } from '@/components/ui/form'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 import { Textarea } from '@/components/ui/textarea'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -296,22 +301,34 @@ export default function ContactsPage() {
                   )}
                 </div>
                 <div className="flex gap-1 shrink-0">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8"
-                    onClick={() => setEditContact(contact)}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 text-destructive hover:text-destructive"
-                    onClick={() => setDeleteTarget(contact)}
-                  >
-                    <span className="text-xs">✕</span>
-                  </Button>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={() => setEditContact(contact)}
+                        aria-label={t('contacts.editContact')}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">{t('contacts.editContact')}</TooltipContent>
+                  </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-destructive hover:text-destructive"
+                        onClick={() => setDeleteTarget(contact)}
+                        aria-label={t('contacts.deleteContact')}
+                      >
+                        <span className="text-xs">✕</span>
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">{t('contacts.deleteContact')}</TooltipContent>
+                  </Tooltip>
                 </div>
               </CardContent>
             </Card>

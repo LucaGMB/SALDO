@@ -48,6 +48,11 @@ import { CurrencyAmount } from '@/components/CurrencyAmount'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ListSkeleton, CardSkeleton } from '@/components/LoadingSkeleton'
 import { EmptyState } from '@/components/EmptyState'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 import { format } from 'date-fns'
 
 const CURRENCIES = ['ARS', 'USD', 'EUR', 'BRL', 'UYU', 'USDT'] as const
@@ -249,9 +254,14 @@ export default function DebtDetailPage() {
     <div className="space-y-4">
       {/* Header */}
       <div className="flex items-start gap-3">
-        <Button variant="ghost" size="icon" onClick={() => navigate('/app/debts')} className="shrink-0 mt-0.5">
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="ghost" size="icon" onClick={() => navigate('/app/debts')} className="shrink-0 mt-0.5" aria-label={t('common.back')}>
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">{t('common.back')}</TooltipContent>
+        </Tooltip>
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2 mb-1">
             <h1 className="text-xl font-bold text-foreground truncate">{debt.description}</h1>

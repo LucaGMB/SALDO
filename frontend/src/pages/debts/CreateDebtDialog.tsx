@@ -33,8 +33,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
 
 const CURRENCIES = ['ARS', 'USD', 'EUR', 'BRL', 'UYU', 'USDT'] as const
 
@@ -173,258 +173,265 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            {/* Description */}
-            <FormField
-              control={form.control}
-              name="description"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('common.description')}</FormLabel>
-                  <FormControl>
-                    <Input {...field} placeholder={t('common.description')} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            {/* Amount + Currency */}
-            <div className="grid grid-cols-2 gap-3">
-              <FormField
-                control={form.control}
-                name="originalAmount"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('debts.originalAmount')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        placeholder="0.00"
-                        value={Number.isNaN(field.value) ? '' : field.value}
-                        onChange={(e) => { const val = e.target.valueAsNumber; field.onChange(Number.isNaN(val) ? undefined : val); }}
-                        onBlur={field.onBlur}
-                        name={field.name}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="originalCurrency"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('common.currency')}</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
+            {/* Basic info */}
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm">{t('debts.basicInfo')}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <FormField
+                  control={form.control}
+                  name="description"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('common.description')}</FormLabel>
                       <FormControl>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
+                        <Input {...field} placeholder={t('debts.exampleDescription')} />
                       </FormControl>
-                      <SelectContent>
-                        {CURRENCIES.map((c) => (
-                          <SelectItem key={c} value={c}>
-                            {c}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            {/* Settlement currency */}
-            <FormField
-              control={form.control}
-              name="settlementCurrency"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
-                    {t('common.currency')} ({t('common.optional')})
-                  </FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value ?? ''}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder={t('common.optional')} />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {CURRENCIES.map((c) => (
-                        <SelectItem key={c} value={c}>
-                          {c}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            {/* Due date */}
-            <FormField
-              control={form.control}
-              name="dueDate"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
-                    {t('debts.dueDate')} ({t('common.optional')})
-                  </FormLabel>
-                  <FormControl>
-                    <Input type="date" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <Separator />
-
-            {/* Creditor */}
-            <div className="space-y-2">
-              <Label>{t('debts.creditor')}</Label>
-              <div className="flex gap-4">
-                <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input
-                    type="radio"
-                    value="me"
-                    checked={creditorType === 'me'}
-                    onChange={() => form.setValue('creditorType', 'me')}
-                    className="accent-primary"
-                  />
-                  {t('common.me')}
-                </label>
-                <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input
-                    type="radio"
-                    value="contact"
-                    checked={creditorType === 'contact'}
-                    onChange={() => form.setValue('creditorType', 'contact')}
-                    className="accent-primary"
-                  />
-                  {t('contacts.titleSingular')}
-                </label>
-              </div>
-              {creditorType === 'contact' && (
-                <FormField
-                  control={form.control}
-                  name="creditorContactId"
-                  render={({ field }) => (
-                    <FormItem>
-                      {contactList.length === 0 ? (
-                        <p className="text-xs text-muted-foreground">
-                          No tenés contactos. Creá uno primero en la sección Contactos.
-                        </p>
-                      ) : (
-                        <Select onValueChange={field.onChange} value={field.value ?? ''}>
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder={t('contacts.titleSingular')} />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {contactList.map((c) => (
-                              <SelectItem key={c.id} value={c.id}>
-                                {c.firstName} {c.lastName}
-                                {c.nickname ? ` (${c.nickname})` : ''}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-              )}
-            </div>
 
-            {/* Debtor */}
-            <div className="space-y-2">
-              <Label>{t('debts.debtor')}</Label>
-              <div className="flex gap-4">
-                <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input
-                    type="radio"
-                    value="me"
-                    checked={debtorType === 'me'}
-                    onChange={() => form.setValue('debtorType', 'me')}
-                    className="accent-primary"
+                <div className="grid grid-cols-2 gap-3">
+                  <FormField
+                    control={form.control}
+                    name="originalAmount"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t('debts.originalAmount')}</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            placeholder="0.00"
+                            value={Number.isNaN(field.value) ? '' : field.value}
+                            onChange={(e) => { const val = e.target.valueAsNumber; field.onChange(Number.isNaN(val) ? undefined : val); }}
+                            onBlur={field.onBlur}
+                            name={field.name}
+                            ref={field.ref}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
                   />
-                  {t('common.me')}
-                </label>
-                <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input
-                    type="radio"
-                    value="contact"
-                    checked={debtorType === 'contact'}
-                    onChange={() => form.setValue('debtorType', 'contact')}
-                    className="accent-primary"
-                  />
-                  {t('contacts.titleSingular')}
-                </label>
-              </div>
-              {form.formState.errors.debtorType && (
-                <p className="text-sm text-destructive">
-                  {form.formState.errors.debtorType.message}
-                </p>
-              )}
-              {debtorType === 'contact' && (
-                <FormField
-                  control={form.control}
-                  name="debtorContactId"
-                  render={({ field }) => (
-                    <FormItem>
-                      {contactList.length === 0 ? (
-                        <p className="text-xs text-muted-foreground">
-                          No tenés contactos. Creá uno primero en la sección Contactos.
-                        </p>
-                      ) : (
-                        <Select onValueChange={field.onChange} value={field.value ?? ''}>
+                  <FormField
+                    control={form.control}
+                    name="originalCurrency"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t('common.currency')}</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
-                              <SelectValue placeholder={t('contacts.titleSingular')} />
+                              <SelectValue />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {contactList.map((c) => (
-                              <SelectItem key={c.id} value={c.id}>
-                                {c.firstName} {c.lastName}
-                                {c.nickname ? ` (${c.nickname})` : ''}
+                            {CURRENCIES.map((c) => (
+                              <SelectItem key={c} value={c}>
+                                {c}
                               </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
-                      )}
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <FormField
+                  control={form.control}
+                  name="settlementCurrency"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>
+                        {t('common.currency')} ({t('common.optional')})
+                      </FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value ?? ''}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder={t('common.optional')} />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {CURRENCIES.map((c) => (
+                            <SelectItem key={c} value={c}>
+                              {c}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-              )}
-            </div>
 
-            <Separator />
+                <FormField
+                  control={form.control}
+                  name="dueDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>
+                        {t('debts.dueDate')} ({t('common.optional')})
+                      </FormLabel>
+                      <FormControl>
+                        <Input type="date" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </CardContent>
+            </Card>
+
+            {/* Participants */}
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm">{t('debts.participants')}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="space-y-2">
+                  <Label>{t('debts.creditor')}</Label>
+                  <div className="flex gap-4">
+                    <label className="flex items-center gap-2 text-sm cursor-pointer">
+                      <input
+                        type="radio"
+                        value="me"
+                        checked={creditorType === 'me'}
+                        onChange={() => form.setValue('creditorType', 'me')}
+                        className="accent-primary"
+                      />
+                      {t('common.me')}
+                    </label>
+                    <label className="flex items-center gap-2 text-sm cursor-pointer">
+                      <input
+                        type="radio"
+                        value="contact"
+                        checked={creditorType === 'contact'}
+                        onChange={() => form.setValue('creditorType', 'contact')}
+                        className="accent-primary"
+                      />
+                      {t('contacts.titleSingular')}
+                    </label>
+                  </div>
+                  {creditorType === 'contact' && (
+                    <FormField
+                      control={form.control}
+                      name="creditorContactId"
+                      render={({ field }) => (
+                        <FormItem>
+                          {contactList.length === 0 ? (
+                            <p className="text-xs text-muted-foreground">
+                              No tenés contactos. Creá uno primero en la sección Contactos.
+                            </p>
+                          ) : (
+                            <Select onValueChange={field.onChange} value={field.value ?? ''}>
+                              <FormControl>
+                                <SelectTrigger>
+                                  <SelectValue placeholder={t('contacts.titleSingular')} />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                {contactList.map((c) => (
+                                  <SelectItem key={c.id} value={c.id}>
+                                    {c.firstName} {c.lastName}
+                                    {c.nickname ? ` (${c.nickname})` : ''}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          )}
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label>{t('debts.debtor')}</Label>
+                  <div className="flex gap-4">
+                    <label className="flex items-center gap-2 text-sm cursor-pointer">
+                      <input
+                        type="radio"
+                        value="me"
+                        checked={debtorType === 'me'}
+                        onChange={() => form.setValue('debtorType', 'me')}
+                        className="accent-primary"
+                      />
+                      {t('common.me')}
+                    </label>
+                    <label className="flex items-center gap-2 text-sm cursor-pointer">
+                      <input
+                        type="radio"
+                        value="contact"
+                        checked={debtorType === 'contact'}
+                        onChange={() => form.setValue('debtorType', 'contact')}
+                        className="accent-primary"
+                      />
+                      {t('contacts.titleSingular')}
+                    </label>
+                  </div>
+                  {form.formState.errors.debtorType && (
+                    <p className="text-sm text-destructive">
+                      {form.formState.errors.debtorType.message}
+                    </p>
+                  )}
+                  {debtorType === 'contact' && (
+                    <FormField
+                      control={form.control}
+                      name="debtorContactId"
+                      render={({ field }) => (
+                        <FormItem>
+                          {contactList.length === 0 ? (
+                            <p className="text-xs text-muted-foreground">
+                              No tenés contactos. Creá uno primero en la sección Contactos.
+                            </p>
+                          ) : (
+                            <Select onValueChange={field.onChange} value={field.value ?? ''}>
+                              <FormControl>
+                                <SelectTrigger>
+                                  <SelectValue placeholder={t('contacts.titleSingular')} />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                {contactList.map((c) => (
+                                  <SelectItem key={c.id} value={c.id}>
+                                    {c.firstName} {c.lastName}
+                                    {c.nickname ? ` (${c.nickname})` : ''}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          )}
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  )}
+                </div>
+              </CardContent>
+            </Card>
 
             {/* Interest config */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <Label>{t('debts.interestConfig')}</Label>
-                <Switch
-                  checked={interestEnabled}
-                  onCheckedChange={(v) => {
-                    setInterestEnabled(v)
-                    form.setValue('interestEnabled', v)
-                  }}
-                />
-              </div>
-
+            <Card>
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-sm">{t('debts.interestConfig')}</CardTitle>
+                  <Switch
+                    checked={interestEnabled}
+                    onCheckedChange={(v) => {
+                      setInterestEnabled(v)
+                      form.setValue('interestEnabled', v)
+                    }}
+                  />
+                </div>
+              </CardHeader>
               {interestEnabled && (
-                <div className="space-y-3 pl-4 border-l-2 border-border">
+                <CardContent className="space-y-3 border-t pt-3">
                   <div className="grid grid-cols-2 gap-3">
                     <FormField
                       control={form.control}
@@ -513,25 +520,26 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                       )}
                     />
                   </div>
-                </div>
+                </CardContent>
               )}
-            </div>
+            </Card>
 
             {/* Recurring config */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <Label>{t('debts.recurringConfig')}</Label>
-                <Switch
-                  checked={recurringEnabled}
-                  onCheckedChange={(v) => {
-                    setRecurringEnabled(v)
-                    form.setValue('recurringEnabled', v)
-                  }}
-                />
-              </div>
-
+            <Card>
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-sm">{t('debts.recurringConfig')}</CardTitle>
+                  <Switch
+                    checked={recurringEnabled}
+                    onCheckedChange={(v) => {
+                      setRecurringEnabled(v)
+                      form.setValue('recurringEnabled', v)
+                    }}
+                  />
+                </div>
+              </CardHeader>
               {recurringEnabled && (
-                <div className="space-y-3 pl-4 border-l-2 border-border">
+                <CardContent className="space-y-3 border-t pt-3">
                   <div className="grid grid-cols-2 gap-3">
                     <FormField
                       control={form.control}
@@ -638,9 +646,9 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                       </FormItem>
                     )}
                   />
-                </div>
+                </CardContent>
               )}
-            </div>
+            </Card>
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
