@@ -1,5 +1,6 @@
 package com.saldo.payment.service;
 
+import com.saldo.attachment.repository.AttachmentRepository;
 import com.saldo.audit.service.AuditService;
 import com.saldo.common.SecurityUtils;
 import com.saldo.common.dto.PageResponse;
@@ -31,6 +32,7 @@ public class PaymentService {
 
     private final PaymentRepository paymentRepository;
     private final DebtRepository debtRepository;
+    private final AttachmentRepository attachmentRepository;
     private final BalanceCalculator balanceCalculator;
     private final AuditService auditService;
     private final SecurityUtils securityUtils;
@@ -122,7 +124,8 @@ public class PaymentService {
                 p.getPaidAt(),
                 p.getDescription(),
                 p.getRecordedBy() != null ? p.getRecordedBy().getId() : null,
-                p.getCreatedAt()
+                p.getCreatedAt(),
+                attachmentRepository.existsByPaymentId(p.getId())
         );
     }
 }

@@ -14,5 +14,6 @@ public record PaymentDto(
         LocalDate paidAt,
         String description,
         UUID recordedById,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        boolean hasAttachment
 ) {}
