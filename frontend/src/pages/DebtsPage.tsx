@@ -42,18 +42,16 @@ export default function DebtsPage() {
   const { user } = useAuthStore()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL')
-  const [showArchived, setShowArchived] = useState(false)
   const [sortValue, setSortValue] = useState('updatedAt,desc')
   const [page, setPage] = useState(0)
   const [createOpen, setCreateOpen] = useState(false)
 
   const { data, isLoading } = useQuery({
-    queryKey: ['debts', 'list', statusFilter, showArchived, sortValue, page],
+    queryKey: ['debts', 'list', statusFilter, sortValue, page],
     queryFn: () => {
       const [sortBy, sortDir] = sortValue.split(',')
       return listDebts({
         status: statusFilter === 'ALL' ? undefined : statusFilter,
-        showArchived: showArchived || undefined,
         sortBy,
         sortDir,
         page,
@@ -129,15 +127,6 @@ export default function DebtsPage() {
           </SelectContent>
         </Select>
 
-        <Button
-          variant={showArchived ? 'default' : 'outline'}
-          onClick={() => {
-            setShowArchived(!showArchived)
-            setPage(0)
-          }}
-        >
-          {t('debts.archived')}
-        </Button>
       </div>
 
       {/* List */}
