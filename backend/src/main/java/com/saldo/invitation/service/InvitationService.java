@@ -63,11 +63,12 @@ public class InvitationService {
                 .expiresAt(LocalDateTime.now().plusDays(EXPIRY_DAYS))
                 .build());
 
-        if (debt.getStatus() == DebtStatus.BORRADOR) {
+        if (debt.getStatus() == DebtStatus.CREADA || debt.getStatus() == DebtStatus.BORRADOR) {
+            DebtStatus previousStatus = debt.getStatus();
             debt.setStatus(DebtStatus.PENDIENTE_CONFIRMACION);
             debtRepository.save(debt);
             auditService.log(sender.getId(), "DEBT", debt.getId(), "status",
-                    DebtStatus.BORRADOR.name(), DebtStatus.PENDIENTE_CONFIRMACION.name(), "STATUS_CHANGE");
+                    previousStatus.name(), DebtStatus.PENDIENTE_CONFIRMACION.name(), "STATUS_CHANGE");
         }
 
         auditService.log(sender.getId(), "INVITATION", invitation.getId(), "status",

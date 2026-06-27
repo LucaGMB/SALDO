@@ -1,7 +1,8 @@
 package com.saldo.debt.model;
 
 public enum DebtStatus {
-    BORRADOR,
+    CREADA,
+    BORRADOR,    // mantenido para datos existentes en DB
     PENDIENTE,
     PENDIENTE_CONFIRMACION,
     ACTIVA,
