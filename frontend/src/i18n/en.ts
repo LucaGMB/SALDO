@@ -201,7 +201,12 @@ const en = {
       linked: 'Contact linked successfully',
       already_linked: 'This contact is already linked to a user',
       no_match: 'No registered user found with that email. You can link them once they sign up.',
+      invite_sent: 'Invitation sent',
+      no_email: 'This contact has no email. Add an email to be able to invite them.',
     },
+    inviteLinkTitle: 'Invitation link',
+    inviteLinkDescription: 'Share this link via WhatsApp or any other channel so your contact can join SALDO and get linked automatically.',
+    inviteLinkCopied: 'Link copied',
   },
 
   payments: {

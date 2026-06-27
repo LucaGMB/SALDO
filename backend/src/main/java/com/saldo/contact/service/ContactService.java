@@ -13,13 +13,18 @@ import com.saldo.contact.model.Contact;
 import com.saldo.contact.repository.ContactRepository;
 import com.saldo.debt.model.Debt;
 import com.saldo.debt.repository.DebtRepository;
+import com.saldo.invitation.model.Invitation;
+import com.saldo.invitation.model.InvitationStatus;
+import com.saldo.invitation.repository.InvitationRepository;
 import com.saldo.user.model.User;
 import com.saldo.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -27,9 +32,13 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ContactService {
 
+    @Value("${app.frontend-url}")
+    private String frontendUrl;
+
     private final ContactRepository contactRepository;
     private final UserRepository userRepository;
     private final DebtRepository debtRepository;
+    private final InvitationRepository invitationRepository;
     private final AuditService auditService;
     private final SecurityUtils securityUtils;
 
@@ -128,7 +137,7 @@ public class ContactService {
                 .orElseThrow(() -> new ResourceNotFoundException("Contacto no encontrado"));
 
         if (contact.getLinkedUser() != null) {
-            return new InviteContactResult("already_linked", toDto(contact));
+            return new InviteContactResult("already_linked", toDto(contact), null);
         }
 
         if (contact.getEmail() != null) {
@@ -143,11 +152,29 @@ public class ContactService {
                 Contact saved = contactRepository.save(contact);
                 auditService.log(currentUser.getId(), "CONTACT", saved.getId(),
                         "linkedUser", null, linked.getId().toString(), "LINK");
-                return new InviteContactResult("linked", toDto(saved));
+                return new InviteContactResult("linked", toDto(saved), null);
             }
+
+            String token = generateToken();
+            invitationRepository.save(Invitation.builder()
+                    .contact(contact)
+                    .invitedBy(currentUser)
+                    .invitedEmail(contact.getEmail())
+                    .token(token)
+                    .status(InvitationStatus.PENDIENTE)
+                    .expiresAt(LocalDateTime.now().plusDays(7))
+                    .build());
+            String link = frontendUrl + "/invitations/preview/" + token;
+            return new InviteContactResult("invite_sent", toDto(contact), link);
         }
 
-        return new InviteContactResult("no_match", toDto(contact));
+        return new InviteContactResult("no_email", toDto(contact), null);
+    }
+
+    private String generateToken() {
+        byte[] bytes = new byte[32];
+        new java.security.SecureRandom().nextBytes(bytes);
+        return java.util.HexFormat.of().formatHex(bytes);
     }
 
     public ContactDto toDto(Contact contact) {

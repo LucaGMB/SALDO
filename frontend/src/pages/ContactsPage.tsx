@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Plus, Search, Users, Pencil, UserCheck, UserPlus } from 'lucide-react'
+import { Plus, Search, Users, Pencil, UserCheck, UserPlus, Copy } from 'lucide-react'
 import { listContacts, createContact, updateContact, deleteContact, inviteContact } from '@/api/contacts'
 import type { ContactDto } from '@/types/api'
 import { Button } from '@/components/ui/button'
@@ -226,6 +226,7 @@ export default function ContactsPage() {
   const [editContact, setEditContact] = useState<ContactDto | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ContactDto | null>(null)
   const [invitingId, setInvitingId] = useState<string | null>(null)
+  const [inviteLink, setInviteLink] = useState<string | null>(null)
 
   const { data, isLoading } = useQuery({
     queryKey: ['contacts'],
@@ -250,8 +251,12 @@ export default function ContactsPage() {
     mutationFn: (id: string) => inviteContact(id),
     onSuccess: (result) => {
       setInvitingId(null)
-      const messageKey = `contacts.inviteResult.${result.type}` as const
-      toast({ title: t(messageKey as Parameters<typeof t>[0]) })
+      if (result.type === 'invite_sent' && result.inviteLink) {
+        setInviteLink(result.inviteLink)
+      } else {
+        const messageKey = `contacts.inviteResult.${result.type}` as const
+        toast({ title: t(messageKey as Parameters<typeof t>[0]) })
+      }
       if (result.type === 'linked') {
         void queryClient.invalidateQueries({ queryKey: ['contacts'] })
       }
@@ -406,6 +411,31 @@ export default function ContactsPage() {
         destructive
         loading={deleting}
       />
+
+      <Dialog open={!!inviteLink} onOpenChange={(o) => { if (!o) setInviteLink(null) }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('contacts.inviteLinkTitle')}</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">{t('contacts.inviteLinkDescription')}</p>
+          <div className="flex gap-2 items-center">
+            <Input readOnly value={inviteLink ?? ''} className="text-xs" />
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => {
+                void navigator.clipboard.writeText(inviteLink ?? '')
+                toast({ title: t('contacts.inviteLinkCopied') })
+              }}
+            >
+              <Copy className="h-4 w-4" />
+            </Button>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setInviteLink(null)}>{t('common.close')}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
