@@ -26,5 +26,7 @@ public record CreateContactRequest(
         @Size(max = 2000, message = "Las notas no pueden superar los 2000 caracteres")
         String notes,
 
-        UUID linkedUserId
+        UUID linkedUserId,
+
+        Boolean autoAcceptDebts
 ) {}

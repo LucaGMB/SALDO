@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Plus, Search, Users, Pencil, UserCheck, UserPlus, Copy } from 'lucide-react'
+import { Plus, Search, Users, Pencil, UserCheck, Link } from 'lucide-react'
 import { listContacts, createContact, updateContact, deleteContact, inviteContact } from '@/api/contacts'
 import type { ContactDto } from '@/types/api'
 import { Button } from '@/components/ui/button'
@@ -32,6 +32,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { Textarea } from '@/components/ui/textarea'
+import { Switch } from '@/components/ui/switch'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ListSkeleton } from '@/components/LoadingSkeleton'
@@ -45,6 +46,7 @@ const contactSchema = z.object({
   email: z.string().email().optional().or(z.literal('')),
   phone: z.string().optional(),
   notes: z.string().optional(),
+  autoAcceptDebts: z.boolean().optional(),
 })
 
 type ContactFormValues = z.infer<typeof contactSchema>
@@ -71,6 +73,7 @@ function ContactFormDialog({
           email: contact.email ?? '',
           phone: contact.phone ?? '',
           notes: contact.notes ?? '',
+          autoAcceptDebts: contact.autoAcceptDebts,
         }
       : {
           firstName: '',
@@ -79,6 +82,7 @@ function ContactFormDialog({
           email: '',
           phone: '',
           notes: '',
+          autoAcceptDebts: false,
         },
   })
 
@@ -91,6 +95,7 @@ function ContactFormDialog({
         email: values.email || null,
         phone: values.phone || null,
         notes: values.notes || null,
+        autoAcceptDebts: values.autoAcceptDebts ?? false,
       }
       return contact
         ? updateContact(contact.id, payload)
@@ -102,6 +107,8 @@ function ContactFormDialog({
       onOpenChange(false)
     },
   })
+
+  const isLinked = contact?.linkedUserId != null
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -203,6 +210,30 @@ function ContactFormDialog({
                 </FormItem>
               )}
             />
+            {isLinked && (
+              <FormField
+                control={form.control}
+                name="autoAcceptDebts"
+                render={({ field }) => (
+                  <FormItem className="flex items-center justify-between rounded-lg border p-3">
+                    <div>
+                      <FormLabel className="text-sm font-medium">
+                        {t('contacts.autoAcceptDebts')}
+                      </FormLabel>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {t('contacts.autoAcceptDebtsDescription')}
+                      </p>
+                    </div>
+                    <FormControl>
+                      <Switch
+                        checked={field.value ?? false}
+                        onCheckedChange={field.onChange}
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 {t('common.cancel')}
@@ -225,8 +256,7 @@ export default function ContactsPage() {
   const [createOpen, setCreateOpen] = useState(false)
   const [editContact, setEditContact] = useState<ContactDto | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ContactDto | null>(null)
-  const [invitingId, setInvitingId] = useState<string | null>(null)
-  const [inviteLink, setInviteLink] = useState<string | null>(null)
+  const [linkingId, setLinkingId] = useState<string | null>(null)
 
   const { data, isLoading } = useQuery({
     queryKey: ['contacts'],
@@ -247,22 +277,18 @@ export default function ContactsPage() {
     },
   })
 
-  const { mutate: doInvite, isPending: inviting } = useMutation({
+  const { mutate: doLink, isPending: linking } = useMutation({
     mutationFn: (id: string) => inviteContact(id),
     onSuccess: (result) => {
-      setInvitingId(null)
-      if (result.type === 'invite_sent' && result.inviteLink) {
-        setInviteLink(result.inviteLink)
-      } else {
-        const messageKey = `contacts.inviteResult.${result.type}` as const
-        toast({ title: t(messageKey as Parameters<typeof t>[0]) })
-      }
-      if (result.type === 'linked') {
+      setLinkingId(null)
+      const messageKey = `contacts.linkResult.${result.type}` as const
+      toast({ title: t(messageKey as Parameters<typeof t>[0]) })
+      if (result.type === 'already_linked') {
         void queryClient.invalidateQueries({ queryKey: ['contacts'] })
       }
     },
     onError: () => {
-      setInvitingId(null)
+      setLinkingId(null)
       toast({ title: t('errors.generic'), variant: 'destructive' })
     },
   })
@@ -342,16 +368,16 @@ export default function ContactsPage() {
                       variant="outline"
                       size="sm"
                       className="mt-2 h-7 text-xs"
-                      disabled={inviting && invitingId === contact.id}
+                      disabled={linking && linkingId === contact.id}
                       onClick={() => {
-                        setInvitingId(contact.id)
-                        doInvite(contact.id)
+                        setLinkingId(contact.id)
+                        doLink(contact.id)
                       }}
                     >
-                      <UserPlus className="h-3 w-3 mr-1" />
-                      {inviting && invitingId === contact.id
+                      <Link className="h-3 w-3 mr-1" />
+                      {linking && linkingId === contact.id
                         ? t('common.loading')
-                        : t('contacts.invite')}
+                        : t('contacts.linkAccount')}
                     </Button>
                   )}
                 </div>
@@ -411,31 +437,6 @@ export default function ContactsPage() {
         destructive
         loading={deleting}
       />
-
-      <Dialog open={!!inviteLink} onOpenChange={(o) => { if (!o) setInviteLink(null) }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('contacts.inviteLinkTitle')}</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">{t('contacts.inviteLinkDescription')}</p>
-          <div className="flex gap-2 items-center">
-            <Input readOnly value={inviteLink ?? ''} className="text-xs" />
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => {
-                void navigator.clipboard.writeText(inviteLink ?? '')
-                toast({ title: t('contacts.inviteLinkCopied') })
-              }}
-            >
-              <Copy className="h-4 w-4" />
-            </Button>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setInviteLink(null)}>{t('common.close')}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }

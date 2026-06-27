@@ -19,7 +19,6 @@ import com.saldo.invitation.repository.InvitationRepository;
 import com.saldo.user.model.User;
 import com.saldo.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,9 +30,6 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class ContactService {
-
-    @Value("${app.frontend-url}")
-    private String frontendUrl;
 
     private final ContactRepository contactRepository;
     private final UserRepository userRepository;
@@ -76,7 +72,8 @@ public class ContactService {
                 .nickname(request.nickname())
                 .email(request.email())
                 .phone(request.phone())
-                .notes(request.notes());
+                .notes(request.notes())
+                .autoAcceptDebts(Boolean.TRUE.equals(request.autoAcceptDebts()));
 
         if (request.linkedUserId() != null) {
             User linked = userRepository.findById(request.linkedUserId())
@@ -101,6 +98,7 @@ public class ContactService {
         if (request.email() != null) contact.setEmail(request.email());
         if (request.phone() != null) contact.setPhone(request.phone());
         if (request.notes() != null) contact.setNotes(request.notes());
+        if (request.autoAcceptDebts() != null) contact.setAutoAcceptDebts(request.autoAcceptDebts());
 
         if (request.linkedUserId() != null) {
             User linked = userRepository.findById(request.linkedUserId())
@@ -143,35 +141,39 @@ public class ContactService {
             return new InviteContactResult("already_linked", toDto(contact), null);
         }
 
-        if (contact.getEmail() != null) {
-            String normalizedEmail = contact.getEmail().toLowerCase();
-            var maybeUser = userRepository.findByEmail(normalizedEmail);
-            if (maybeUser.isPresent()) {
-                User linked = maybeUser.get();
-                if (linked.getId().equals(currentUser.getId())) {
-                    throw new BadRequestException("No puedes vincularte a ti mismo como contacto");
-                }
-                contact.setLinkedUser(linked);
-                Contact saved = contactRepository.save(contact);
-                auditService.log(currentUser.getId(), "CONTACT", saved.getId(),
-                        "linkedUser", null, linked.getId().toString(), "LINK");
-                return new InviteContactResult("linked", toDto(saved), null);
-            }
-
-            String token = generateToken();
-            invitationRepository.save(Invitation.builder()
-                    .contact(contact)
-                    .invitedBy(currentUser)
-                    .invitedEmail(contact.getEmail())
-                    .token(token)
-                    .status(InvitationStatus.PENDIENTE)
-                    .expiresAt(LocalDateTime.now().plusDays(7))
-                    .build());
-            String link = frontendUrl + "/invitations/preview/" + token;
-            return new InviteContactResult("invite_sent", toDto(contact), link);
+        if (contact.getEmail() == null) {
+            return new InviteContactResult("no_email", toDto(contact), null);
         }
 
-        return new InviteContactResult("no_email", toDto(contact), null);
+        String normalizedEmail = contact.getEmail().toLowerCase();
+        var maybeUser = userRepository.findByEmail(normalizedEmail);
+        if (maybeUser.isEmpty()) {
+            return new InviteContactResult("no_match", toDto(contact), null);
+        }
+
+        User targetUser = maybeUser.get();
+        if (targetUser.getId().equals(currentUser.getId())) {
+            throw new BadRequestException("No puedes vincularte a ti mismo como contacto");
+        }
+
+        if (invitationRepository.existsByContactAndInvitedUserAndStatus(contact, targetUser, InvitationStatus.PENDIENTE)) {
+            return new InviteContactResult("invitation_pending", toDto(contact), null);
+        }
+
+        String token = generateToken();
+        invitationRepository.save(Invitation.builder()
+                .contact(contact)
+                .invitedBy(currentUser)
+                .invitedUser(targetUser)
+                .invitedEmail(normalizedEmail)
+                .token(token)
+                .status(InvitationStatus.PENDIENTE)
+                .expiresAt(LocalDateTime.now().plusDays(30))
+                .build());
+
+        auditService.log(currentUser.getId(), "CONTACT", contact.getId(),
+                "invitation", null, targetUser.getId().toString(), "INVITE");
+        return new InviteContactResult("invitation_sent", toDto(contact), null);
     }
 
     private String generateToken() {
@@ -190,6 +192,7 @@ public class ContactService {
                 contact.getPhone(),
                 contact.getNotes(),
                 contact.getLinkedUser() != null ? contact.getLinkedUser().getId() : null,
+                contact.isAutoAcceptDebts(),
                 contact.getCreatedAt(),
                 contact.getUpdatedAt()
         );
