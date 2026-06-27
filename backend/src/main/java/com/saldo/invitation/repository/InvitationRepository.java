@@ -28,4 +28,6 @@ public interface InvitationRepository extends JpaRepository<Invitation, UUID> {
     boolean existsByDebtAndInvitedEmailAndStatus(Debt debt, String invitedEmail, InvitationStatus status);
 
     boolean existsByContactAndStatus(Contact contact, InvitationStatus status);
+
+    void deleteByContact(Contact contact);
 }

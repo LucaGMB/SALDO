@@ -126,6 +126,7 @@ public class ContactService {
             );
         }
 
+        invitationRepository.deleteByContact(contact);
         auditService.log(currentUser.getId(), "CONTACT", contact.getId(), "status", null, "DELETED", "DELETE");
         contactRepository.delete(contact);
     }
