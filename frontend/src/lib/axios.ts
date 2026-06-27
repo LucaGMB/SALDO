@@ -3,20 +3,46 @@ import axios from 'axios'
 export const TOKEN_KEY = 'saldo_access_token'
 
 let isRefreshing = false
-let failedQueue: Array<{
-  resolve: (token: string) => void
-  reject: (error: unknown) => void
-}> = []
+let refreshPromise: Promise<string> | null = null
 
-function processQueue(error: unknown, token: string | null = null) {
-  failedQueue.forEach(({ resolve, reject }) => {
-    if (error) {
-      reject(error)
-    } else {
-      resolve(token!)
-    }
-  })
-  failedQueue = []
+function getTokenExpiry(token: string): number | null {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1]))
+    return typeof payload.exp === 'number' ? payload.exp * 1000 : null
+  } catch {
+    return null
+  }
+}
+
+function isTokenExpiringSoon(token: string): boolean {
+  const expiry = getTokenExpiry(token)
+  if (expiry === null) return false
+  return Date.now() >= expiry - 60_000
+}
+
+async function doRefresh(): Promise<string> {
+  if (isRefreshing && refreshPromise) return refreshPromise
+
+  isRefreshing = true
+  refreshPromise = axios
+    .post<{ accessToken: string }>('/api/auth/refresh', null, { withCredentials: true })
+    .then(({ data }) => {
+      const newToken = data.accessToken
+      localStorage.setItem(TOKEN_KEY, newToken)
+      api.defaults.headers.common.Authorization = `Bearer ${newToken}`
+      return newToken
+    })
+    .catch((err) => {
+      localStorage.removeItem(TOKEN_KEY)
+      window.location.href = '/login'
+      return Promise.reject(err)
+    })
+    .finally(() => {
+      isRefreshing = false
+      refreshPromise = null
+    })
+
+  return refreshPromise
 }
 
 const api = axios.create({
@@ -24,8 +50,11 @@ const api = axios.create({
   withCredentials: true,
 })
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem(TOKEN_KEY)
+api.interceptors.request.use(async (config) => {
+  let token = localStorage.getItem(TOKEN_KEY)
+  if (token && isTokenExpiringSoon(token)) {
+    token = await doRefresh()
+  }
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -43,48 +72,16 @@ api.interceptors.response.use(
       return Promise.reject(error)
     }
 
-    if (isRefreshing) {
-      return new Promise<string>((resolve, reject) => {
-        failedQueue.push({ resolve, reject })
-      }).then((token) => {
-        if (originalRequest.headers) {
-          originalRequest.headers.Authorization = `Bearer ${token}`
-        }
-        return api(originalRequest)
-      })
-    }
-
     originalRequest._retry = true
-    isRefreshing = true
 
     try {
-      const { data } = await axios.post<{ token?: string; accessToken?: string } | string>(
-        '/api/auth/refresh',
-        null,
-        { withCredentials: true }
-      )
-
-      const newToken =
-        typeof data === 'string'
-          ? data
-          : (data.token ?? data.accessToken ?? '')
-
-      localStorage.setItem(TOKEN_KEY, newToken)
-      api.defaults.headers.common.Authorization = `Bearer ${newToken}`
-      processQueue(null, newToken)
-
+      const newToken = await doRefresh()
       if (originalRequest.headers) {
         originalRequest.headers.Authorization = `Bearer ${newToken}`
       }
-
       return api(originalRequest)
-    } catch (refreshError) {
-      processQueue(refreshError, null)
-      localStorage.removeItem(TOKEN_KEY)
-      window.location.href = '/login'
-      return Promise.reject(refreshError)
-    } finally {
-      isRefreshing = false
+    } catch {
+      return Promise.reject(error)
     }
   }
 )
