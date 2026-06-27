@@ -27,5 +27,7 @@ public record DebtSummaryDto(
         boolean archived,
         boolean recurringEnabled,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        String creditorName,
+        String debtorName
 ) {}

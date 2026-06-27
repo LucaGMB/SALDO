@@ -24,5 +24,7 @@ public record ContactDebtItemDto(
         Integer installmentCount,
         boolean archived,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        String creditorName,
+        String debtorName
 ) {}

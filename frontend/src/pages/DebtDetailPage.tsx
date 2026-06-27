@@ -73,10 +73,12 @@ function ParticipantName({
   userId,
   contactId,
   fallback,
+  name,
 }: {
   userId: string | null
   contactId: string | null
   fallback: string
+  name?: string | null
 }) {
   const { user } = useAuthStore()
 
@@ -88,6 +90,7 @@ function ParticipantName({
 
   if (userId && userId === user?.id) return <span className="font-medium">{user.displayName || user.email}</span>
   if (contact) return <span className="font-medium">{contact.firstName} {contact.lastName}</span>
+  if (name) return <span className="font-medium">{name}</span>
   return <span className="text-muted-foreground">{fallback}</span>
 }
 
@@ -629,6 +632,7 @@ export default function DebtDetailPage() {
                     userId={debt.creditorUserId}
                     contactId={debt.creditorContactId}
                     fallback={t('debts.noCreditor')}
+                    name={debt.creditorName}
                   />
                 </div>
                 <div className="flex items-center justify-between">
@@ -637,6 +641,7 @@ export default function DebtDetailPage() {
                     userId={debt.debtorUserId}
                     contactId={debt.debtorContactId}
                     fallback={t('debts.noDebtor')}
+                    name={debt.debtorName}
                   />
                 </div>
                 {debt.dueDate && (

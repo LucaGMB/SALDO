@@ -92,6 +92,12 @@ public class ContactService {
         return debts.stream().map(this::toContactDebtItemDto).toList();
     }
 
+    private String resolveParticipantName(com.saldo.user.model.User user, Contact contact) {
+        if (user != null) return user.getDisplayName();
+        if (contact != null) return contact.getFirstName() + (contact.getLastName() != null ? " " + contact.getLastName() : "");
+        return null;
+    }
+
     private ContactDebtItemDto toContactDebtItemDto(Debt debt) {
         var payments = paymentRepository.findByDebtOrderByPaidAtAsc(debt);
         var remaining = balanceCalculator.calculate(debt, payments);
@@ -112,7 +118,9 @@ public class ContactService {
                 debt.getInstallmentCount(),
                 debt.isArchived(),
                 debt.getCreatedAt(),
-                debt.getUpdatedAt()
+                debt.getUpdatedAt(),
+                resolveParticipantName(debt.getCreditorUser(), debt.getCreditorContact()),
+                resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact())
         );
     }
 
@@ -172,10 +180,10 @@ public class ContactService {
         Contact contact = contactRepository.findByIdAndOwner(id, currentUser)
                 .orElseThrow(() -> new ResourceNotFoundException("Contacto no encontrado"));
 
-        List<Debt> associatedDebts = debtRepository.findAllForContact(contact);
-        if (!associatedDebts.isEmpty()) {
+        List<Debt> activeDebts = debtRepository.findActiveForContact(contact);
+        if (!activeDebts.isEmpty()) {
             throw new BadRequestException(
-                "No se puede eliminar el contacto porque tiene " + associatedDebts.size() + " deuda(s) asociada(s)"
+                "No se puede eliminar el contacto porque tiene " + activeDebts.size() + " deuda(s) activa(s)"
             );
         }
 

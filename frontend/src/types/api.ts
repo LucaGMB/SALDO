@@ -33,6 +33,7 @@ export interface UserDto {
   displayName: string
   avatarUrl: string | null
   preferredCurrency: string
+  numberFormat: string | null
   createdAt: string
   updatedAt: string
 }
@@ -85,6 +86,8 @@ export interface DebtSummaryDto {
   recurringEnabled: boolean
   createdAt: string
   updatedAt: string
+  creditorName: string | null
+  debtorName: string | null
 }
 
 export interface DebtDto extends DebtSummaryDto {
@@ -151,6 +154,8 @@ export interface ContactDebtItemDto {
   archived: boolean
   createdAt: string
   updatedAt: string
+  creditorName: string | null
+  debtorName: string | null
 }
 
 export interface PaymentDto {
