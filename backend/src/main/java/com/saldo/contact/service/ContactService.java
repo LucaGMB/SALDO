@@ -212,17 +212,17 @@ public class ContactService {
                 .orElseThrow(() -> new ResourceNotFoundException("Contacto no encontrado"));
 
         if (contact.getLinkedUser() != null) {
-            return new InviteContactResult("already_linked", toDto(contact), null);
+            return new InviteContactResult("alreadyLinked", toDto(contact), null);
         }
 
         if (contact.getEmail() == null) {
-            return new InviteContactResult("no_email", toDto(contact), null);
+            return new InviteContactResult("noEmail", toDto(contact), null);
         }
 
         String normalizedEmail = contact.getEmail().toLowerCase();
         var maybeUser = userRepository.findByEmail(normalizedEmail);
         if (maybeUser.isEmpty()) {
-            return new InviteContactResult("no_match", toDto(contact), null);
+            return new InviteContactResult("noMatch", toDto(contact), null);
         }
 
         User targetUser = maybeUser.get();
@@ -231,7 +231,7 @@ public class ContactService {
         }
 
         if (invitationRepository.existsByContactAndInvitedUserAndStatus(contact, targetUser, InvitationStatus.PENDIENTE)) {
-            return new InviteContactResult("invitation_pending", toDto(contact), null);
+            return new InviteContactResult("invitationPending", toDto(contact), null);
         }
 
         String token = generateToken();
@@ -247,7 +247,7 @@ public class ContactService {
 
         auditService.log(currentUser, "CONTACT", contact.getId(),
                 "invitation", null, targetUser.getId().toString(), "INVITE");
-        return new InviteContactResult("invitation_sent", toDto(contact), null);
+        return new InviteContactResult("invitationSent", toDto(contact), null);
     }
 
     @Transactional(readOnly = true)

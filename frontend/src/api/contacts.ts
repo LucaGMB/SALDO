@@ -38,7 +38,7 @@ export async function deleteContact(id: string): Promise<void> {
 }
 
 export interface InviteContactResult {
-  type: 'already_linked' | 'no_email' | 'no_match' | 'invitation_sent' | 'invitation_pending'
+  type: 'alreadyLinked' | 'noEmail' | 'noMatch' | 'invitationSent' | 'invitationPending'
   contact: ContactDto
   inviteLink: string | null
 }
