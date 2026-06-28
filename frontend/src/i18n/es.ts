@@ -96,7 +96,7 @@ const es = {
     titleSingular: 'Deuda',
     newDebt: 'Nueva deuda',
     editDebt: 'Editar deuda',
-    deleteDebt: 'Archivar deuda',
+    deleteDebt: 'Eliminar deuda',
     archiveDebt: 'Archivar deuda',
     editSuccess: 'Deuda actualizada',
     installmentEditSuccess: 'Cuota actualizada',
