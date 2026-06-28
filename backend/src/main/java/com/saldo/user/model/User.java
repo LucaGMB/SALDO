@@ -45,6 +45,10 @@ public class User {
     @Column(name = "number_format", length = 20)
     private String numberFormat;
 
+    @Column(name = "installments_expanded_default", nullable = false)
+    @Builder.Default
+    private boolean installmentsExpandedDefault = false;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;

@@ -32,7 +32,7 @@ async function doRefresh(): Promise<string> {
 
   isRefreshing = true
   refreshPromise = axios
-    .post<{ accessToken: string }>('/api/auth/refresh', null, { withCredentials: true })
+    .post<{ accessToken: string }>('/api/v1/auth/refresh', null, { withCredentials: true })
     .then(({ data }) => {
       const newToken = data.accessToken
       setAccessToken(newToken)

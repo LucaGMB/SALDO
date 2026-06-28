@@ -46,6 +46,10 @@ public class SecurityConfig {
                                 "/api/auth/refresh",
                                 "/api/auth/logout",
                                 "/api/auth/callback-exchange",
+                                "/api/v1/auth/refresh",
+                                "/api/v1/auth/logout",
+                                "/api/v1/auth/callback-exchange",
+                                "/api/v1/invitations/preview/*",
                                 "/api/invitations/preview/*",
                                 "/actuator/health"
                         ).permitAll()

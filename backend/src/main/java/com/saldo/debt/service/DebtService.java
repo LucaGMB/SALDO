@@ -52,8 +52,14 @@ public class DebtService {
     private final SecurityUtils securityUtils;
 
     @Transactional(readOnly = true)
-    public PageResponse<DebtSummaryDto> listForCurrentUser(DebtStatus status, boolean showArchived, Pageable pageable) {
+    public PageResponse<DebtSummaryDto> listForCurrentUser(DebtStatus status, boolean showArchived, boolean childOnly, Pageable pageable) {
         User user = securityUtils.getCurrentUser();
+        if (childOnly) {
+            return PageResponse.from(
+                    debtRepository.findChildInstallmentsForUser(user, pageable)
+                                  .map(this::toSummaryDto)
+            );
+        }
         boolean effectiveShowArchived = showArchived || (status == DebtStatus.ARCHIVADA);
         return PageResponse.from(
                 debtRepository.findPageForUserFiltered(user, status, effectiveShowArchived, pageable)

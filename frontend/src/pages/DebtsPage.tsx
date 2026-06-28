@@ -1,9 +1,10 @@
-import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useState, useMemo, useEffect } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Search, CreditCard, Repeat, ChevronDown, ChevronRight } from 'lucide-react'
+import { Plus, Search, CreditCard, Repeat, ChevronDown, ChevronRight, ChevronsUpDown } from 'lucide-react'
 import { listDebts, listInstallments } from '@/api/debts'
+import { updateMe } from '@/api/users'
 import { useAuthStore } from '@/store/authStore'
 import type { DebtStatus, DebtSummaryDto } from '@/types/api'
 import { Button } from '@/components/ui/button'
@@ -88,7 +89,8 @@ function InstallmentRows({ parentDebt }: { parentDebt: DebtSummaryDto }) {
 export default function DebtsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { user } = useAuthStore()
+  const queryClient = useQueryClient()
+  const { user, setUser } = useAuthStore()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL')
   const [sortValue, setSortValue] = useState('updatedAt,desc')
@@ -112,6 +114,35 @@ export default function DebtsPage() {
   })
 
   const debts = data?.content ?? []
+  const allParentIds = useMemo(
+    () => debts.filter((d) => (d.installmentCount ?? 0) > 0).map((d) => d.id),
+    [debts]
+  )
+  const allExpanded = allParentIds.length > 0 && expandedParents.size === allParentIds.length
+
+  useEffect(() => {
+    if (user?.installmentsExpandedDefault && allParentIds.length > 0 && expandedParents.size === 0) {
+      setExpandedParents(new Set(allParentIds))
+    }
+  }, [user?.installmentsExpandedDefault, allParentIds])
+
+  const { mutate: savePreference } = useMutation({
+    mutationFn: (expanded: boolean) => updateMe({ installmentsExpandedDefault: expanded }),
+    onSuccess: (userData) => {
+      setUser(userData)
+    },
+  })
+
+  function toggleAllParents() {
+    if (allExpanded) {
+      setExpandedParents(new Set())
+      savePreference(false)
+    } else {
+      setExpandedParents(new Set(allParentIds))
+      savePreference(true)
+    }
+  }
+
   const filtered = search
     ? debts.filter((d) =>
         d.description.toLowerCase().includes(search.toLowerCase())
@@ -177,6 +208,18 @@ export default function DebtsPage() {
             <SelectItem value="dueDate,asc">{t('debts.dueDate')}</SelectItem>
           </SelectContent>
         </Select>
+
+        {allParentIds.length > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={toggleAllParents}
+            className="w-full sm:w-auto"
+          >
+            <ChevronsUpDown className="h-4 w-4 mr-1" />
+            {allExpanded ? t('contacts.collapseAll') : t('contacts.expandAll')}
+          </Button>
+        )}
 
       </div>
 
