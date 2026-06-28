@@ -849,6 +849,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                                     ref={field.ref}
                                   />
                                 </FormControl>
+                                <FormMessage />
                               </FormItem>
                             )}
                           />
@@ -861,6 +862,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                                 <FormControl>
                                   <Input type="date" className="h-8 text-xs" {...field} />
                                 </FormControl>
+                                <FormMessage />
                               </FormItem>
                             )}
                           />
@@ -873,6 +875,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                                 <FormControl>
                                   <Input type="date" className="h-8 text-xs" {...field} />
                                 </FormControl>
+                                <FormMessage />
                               </FormItem>
                             )}
                           />

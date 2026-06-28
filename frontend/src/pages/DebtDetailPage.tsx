@@ -694,7 +694,15 @@ export default function DebtDetailPage() {
                       <Card
                         key={inst.id}
                         className="cursor-pointer hover:bg-muted/50 transition-colors"
+                        role="button"
+                        tabIndex={0}
                         onClick={() => navigate(`/app/debts/${inst.id}`)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            navigate(`/app/debts/${inst.id}`)
+                          }
+                        }}
                       >
                         <CardContent className="flex items-center gap-4 py-3 px-4">
                           <div className="min-w-0 flex-1">
@@ -752,7 +760,15 @@ export default function DebtDetailPage() {
                     <Card
                       key={inst.id}
                       className="cursor-pointer hover:bg-muted/50 transition-colors"
+                      role="button"
+                      tabIndex={0}
                       onClick={() => navigate(`/app/debts/${inst.id}`)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          navigate(`/app/debts/${inst.id}`)
+                        }
+                      }}
                     >
                       <CardContent className="flex items-center gap-4 py-3 px-4">
                         <div className="min-w-0 flex-1">
