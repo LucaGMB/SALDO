@@ -25,7 +25,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
@@ -64,7 +65,7 @@ public class InvitationService {
                 .invitedEmail(normalizedEmail)
                 .token(token)
                 .status(InvitationStatus.PENDIENTE)
-                .expiresAt(LocalDateTime.now().plusDays(EXPIRY_DAYS))
+                .expiresAt(OffsetDateTime.now(ZoneOffset.UTC).plusDays(EXPIRY_DAYS))
                 .build());
 
         auditService.log(sender, "INVITATION", invitation.getId(), "status",
@@ -89,7 +90,7 @@ public class InvitationService {
 
         invitation.setStatus(InvitationStatus.ACEPTADA);
         invitation.setAcceptedBy(acceptor);
-        invitation.setRespondedAt(LocalDateTime.now());
+        invitation.setRespondedAt(OffsetDateTime.now(ZoneOffset.UTC));
         invitationRepository.save(invitation);
 
         auditService.log(acceptor, "INVITATION", invitation.getId(), "status",
@@ -135,7 +136,7 @@ public class InvitationService {
         assertResponsable(invitation);
 
         invitation.setStatus(InvitationStatus.RECHAZADA);
-        invitation.setRespondedAt(LocalDateTime.now());
+        invitation.setRespondedAt(OffsetDateTime.now(ZoneOffset.UTC));
         invitationRepository.save(invitation);
 
         auditService.log(decliner, "INVITATION", invitation.getId(), "status",
@@ -196,7 +197,7 @@ public class InvitationService {
         if (invitation.getStatus() != InvitationStatus.PENDIENTE) {
             throw new BadRequestException("Esta invitación ya fue respondida");
         }
-        if (invitation.getExpiresAt().isBefore(LocalDateTime.now())) {
+        if (invitation.getExpiresAt().isBefore(OffsetDateTime.now(ZoneOffset.UTC))) {
             invitation.setStatus(InvitationStatus.EXPIRADA);
             invitationRepository.save(invitation);
             throw new BadRequestException("La invitación ha expirado");

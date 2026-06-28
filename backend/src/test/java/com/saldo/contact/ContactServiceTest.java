@@ -21,6 +21,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -106,7 +107,7 @@ class ContactServiceTest {
         Contact contact = Contact.builder().id(id).owner(currentUser).firstName("Test").build();
 
         when(contactRepository.findByIdAndOwner(id, currentUser)).thenReturn(Optional.of(contact));
-        when(debtRepository.findActiveForContact(contact)).thenReturn(List.of());
+        when(debtRepository.findActiveForContact(contact)).thenReturn(Collections.emptyList());
         doNothing().when(auditService).log(any(), any(), any(), any(), any(), any(), any());
 
         contactService.delete(id);
