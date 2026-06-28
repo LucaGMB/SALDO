@@ -1,33 +1,35 @@
 package com.saldo.debt.dto;
 
 import com.saldo.debt.model.DebtStatus;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+@Schema(description = "Summary view of a debt for list display")
 public record DebtSummaryDto(
-        UUID id,
-        UUID creatorId,
-        UUID creditorUserId,
-        UUID creditorContactId,
-        UUID debtorUserId,
-        UUID debtorContactId,
-        String description,
-        BigDecimal originalAmount,
-        String originalCurrency,
-        String settlementCurrency,
-        LocalDate closingDate,
-        LocalDate dueDate,
-        DebtStatus status,
-        Integer installmentNumber,
-        UUID parentDebtId,
-        Integer installmentCount,
-        boolean archived,
-        boolean recurringEnabled,
-        LocalDateTime createdAt,
-        LocalDateTime updatedAt,
-        String creditorName,
-        String debtorName
+        @Schema(description = "Debt ID") UUID id,
+        @Schema(description = "ID of the creator user") UUID creatorId,
+        @Schema(description = "ID of the creditor user") UUID creditorUserId,
+        @Schema(description = "ID of the creditor contact") UUID creditorContactId,
+        @Schema(description = "ID of the debtor user") UUID debtorUserId,
+        @Schema(description = "ID of the debtor contact") UUID debtorContactId,
+        @Schema(description = "Debt description") String description,
+        @Schema(description = "Original debt amount") BigDecimal originalAmount,
+        @Schema(description = "Original currency code") String originalCurrency,
+        @Schema(description = "Settlement currency code") String settlementCurrency,
+        @Schema(description = "Closing date") LocalDate closingDate,
+        @Schema(description = "Due date") LocalDate dueDate,
+        @Schema(description = "Current debt status") DebtStatus status,
+        @Schema(description = "Installment number") Integer installmentNumber,
+        @Schema(description = "Parent debt ID") UUID parentDebtId,
+        @Schema(description = "Total installment count") Integer installmentCount,
+        @Schema(description = "Whether the debt is archived") boolean archived,
+        @Schema(description = "Whether recurring is enabled") boolean recurringEnabled,
+        @Schema(description = "Creation timestamp") LocalDateTime createdAt,
+        @Schema(description = "Last update timestamp") LocalDateTime updatedAt,
+        @Schema(description = "Creditor display name") String creditorName,
+        @Schema(description = "Debtor display name") String debtorName
 ) {}
