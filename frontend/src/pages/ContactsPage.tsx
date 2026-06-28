@@ -105,6 +105,7 @@ function ContactFormDialog({
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['contacts'] })
+      toast({ title: contact ? t('contacts.updateSuccess') : t('contacts.createSuccess') })
       form.reset()
       onOpenChange(false)
     },
