@@ -1,6 +1,8 @@
 package com.saldo.invitation.service;
 
 import com.saldo.audit.service.AuditService;
+import com.saldo.common.DebtUtils;
+import com.saldo.common.TokenUtils;
 import com.saldo.common.SecurityUtils;
 import com.saldo.common.dto.PageResponse;
 import com.saldo.common.exception.BadRequestException;
@@ -23,10 +25,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.security.SecureRandom;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 
@@ -35,7 +35,6 @@ import java.util.UUID;
 @Slf4j
 public class InvitationService {
 
-    private static final int TOKEN_BYTES = 32;
     private static final int EXPIRY_DAYS = 7;
 
     private final InvitationRepository invitationRepository;
@@ -58,7 +57,7 @@ public class InvitationService {
             }
         }
 
-        String token = generateToken();
+        String token = TokenUtils.generateSecureToken();
 
         Invitation invitation = invitationRepository.save(Invitation.builder()
                 .debt(debt)
@@ -119,7 +118,7 @@ public class InvitationService {
             }
         } else {
             Debt debt = invitation.getDebt();
-            linkAcceptorToDebt(debt, acceptor);
+            DebtUtils.linkAcceptorToDebt(debt, acceptor);
             debt.setStatus(DebtStatus.ACTIVA);
             debtRepository.save(debt);
             auditService.log(acceptor, "DEBT", debt.getId(), "status",
@@ -212,22 +211,6 @@ public class InvitationService {
             invitationRepository.save(invitation);
             throw new BadRequestException("La invitación ha expirado");
         }
-    }
-
-    private void linkAcceptorToDebt(Debt debt, User acceptor) {
-        if (debt.getDebtorUser() == null && debt.getDebtorContact() != null) {
-            debt.setDebtorUser(acceptor);
-            debt.setDebtorContact(null);
-        } else if (debt.getCreditorUser() == null && debt.getCreditorContact() != null) {
-            debt.setCreditorUser(acceptor);
-            debt.setCreditorContact(null);
-        }
-    }
-
-    private String generateToken() {
-        byte[] bytes = new byte[TOKEN_BYTES];
-        new SecureRandom().nextBytes(bytes);
-        return HexFormat.of().formatHex(bytes);
     }
 
     public InvitationDto toDto(Invitation inv) {
