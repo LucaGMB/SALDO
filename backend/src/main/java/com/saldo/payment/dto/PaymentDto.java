@@ -2,7 +2,7 @@ package com.saldo.payment.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record PaymentDto(
@@ -14,6 +14,6 @@ public record PaymentDto(
         LocalDate paidAt,
         String description,
         UUID recordedById,
-        LocalDateTime createdAt,
+        OffsetDateTime createdAt,
         boolean hasAttachment
 ) {}

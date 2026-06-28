@@ -1,6 +1,6 @@
 package com.saldo.contact.dto;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record ContactDto(
@@ -13,6 +13,6 @@ public record ContactDto(
         String notes,
         UUID linkedUserId,
         boolean autoAcceptDebts,
-        LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        OffsetDateTime createdAt,
+        OffsetDateTime updatedAt
 ) {}

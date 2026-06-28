@@ -29,7 +29,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -242,7 +243,7 @@ public class ContactService {
                 .invitedEmail(normalizedEmail)
                 .token(token)
                 .status(InvitationStatus.PENDIENTE)
-                .expiresAt(LocalDateTime.now().plusDays(30))
+                .expiresAt(OffsetDateTime.now(ZoneOffset.UTC).plusDays(30))
                 .build());
 
         auditService.log(currentUser, "CONTACT", contact.getId(),

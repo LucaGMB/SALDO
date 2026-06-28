@@ -29,7 +29,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.security.SecureRandom;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -330,7 +331,7 @@ public class DebtService {
                 .invitedEmail(linkedUser.getEmail())
                 .token(token)
                 .status(InvitationStatus.PENDIENTE)
-                .expiresAt(LocalDateTime.now().plusDays(30))
+                .expiresAt(OffsetDateTime.now(ZoneOffset.UTC).plusDays(30))
                 .build());
 
         auditService.log(creator, "INVITATION", invitation.getId(), "status",
@@ -340,7 +341,7 @@ public class DebtService {
             if (mirrorContact.isAutoAcceptDebts()) {
                 invitation.setStatus(InvitationStatus.ACEPTADA);
                 invitation.setAcceptedBy(linkedUser);
-                invitation.setRespondedAt(LocalDateTime.now());
+                invitation.setRespondedAt(OffsetDateTime.now(ZoneOffset.UTC));
                 invitationRepository.save(invitation);
                 auditService.log(linkedUser, "INVITATION", invitation.getId(), "status",
                         InvitationStatus.PENDIENTE.name(), InvitationStatus.ACEPTADA.name(), "AUTO_ACCEPT");
@@ -654,8 +655,16 @@ public class DebtService {
 
         List<InstallmentSummaryDto> installments = null;
         if (debt.getInstallmentCount() != null && debt.getInstallmentCount() > 0) {
-            installments = debtRepository.findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(debt)
-                    .stream().map(this::toInstallmentSummaryDto).toList();
+            List<Debt> children = debtRepository.findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(debt);
+            List<UUID> childIds = children.stream().map(Debt::getId).toList();
+            Map<UUID, BigDecimal> paymentTotals = paymentRepository.getPaymentTotalsByDebtIds(childIds)
+                    .stream().collect(Collectors.toMap(
+                            row -> (UUID) row[0],
+                            row -> (BigDecimal) row[1]
+                    ));
+            installments = children.stream()
+                    .map(inst -> toInstallmentSummaryDto(inst, paymentTotals.getOrDefault(inst.getId(), BigDecimal.ZERO)))
+                    .toList();
         }
 
         return new DebtDto(
@@ -691,10 +700,20 @@ public class DebtService {
     }
 
     private InstallmentSummaryDto toInstallmentSummaryDto(Debt installment) {
-        List<Payment> payments = paymentRepository.findByDebtOrderByPaidAtAsc(installment);
-        BigDecimal paid = payments.stream()
-                .map(Payment::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal paid = paymentRepository.getTotalPaidByDebt(installment);
+        return new InstallmentSummaryDto(
+                installment.getId(),
+                installment.getInstallmentNumber(),
+                installment.getOriginalAmount(),
+                installment.getOriginalCurrency(),
+                installment.getClosingDate(),
+                installment.getDueDate(),
+                installment.getStatus(),
+                paid
+        );
+    }
+
+    private InstallmentSummaryDto toInstallmentSummaryDto(Debt installment, BigDecimal paid) {
         return new InstallmentSummaryDto(
                 installment.getId(),
                 installment.getInstallmentNumber(),

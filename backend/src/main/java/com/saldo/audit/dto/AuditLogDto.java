@@ -1,6 +1,6 @@
 package com.saldo.audit.dto;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record AuditLogDto(
@@ -13,5 +13,5 @@ public record AuditLogDto(
         String oldValue,
         String newValue,
         String action,
-        LocalDateTime createdAt
+        OffsetDateTime createdAt
 ) {}

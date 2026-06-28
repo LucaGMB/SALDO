@@ -1,6 +1,6 @@
 package com.saldo.attachment.dto;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record AttachmentDto(
@@ -11,5 +11,5 @@ public record AttachmentDto(
         String contentType,
         Long fileSizeBytes,
         UUID uploadedById,
-        LocalDateTime createdAt
+        OffsetDateTime createdAt
 ) {}
