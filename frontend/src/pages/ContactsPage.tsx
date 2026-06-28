@@ -300,7 +300,7 @@ export default function ContactsPage() {
       setLinkingId(null)
       const messageKey = `contacts.linkResult.${result.type}` as const
       toast({ title: t(messageKey as Parameters<typeof t>[0]) })
-      if (result.type === 'already_linked') {
+      if (result.type === 'alreadyLinked') {
         void queryClient.invalidateQueries({ queryKey: ['contacts'] })
       }
     },
