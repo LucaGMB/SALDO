@@ -2,6 +2,7 @@ package com.saldo.auth.handler;
 
 import com.saldo.auth.service.AuthService;
 import com.saldo.auth.service.JwtService;
+import com.saldo.auth.service.OneTimeCodeService;
 import com.saldo.user.model.User;
 import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
@@ -24,6 +25,7 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
 
     private final AuthService authService;
     private final JwtService jwtService;
+    private final OneTimeCodeService oneTimeCodeService;
 
     @Value("${app.frontend-url}")
     private String frontendUrl;
@@ -55,7 +57,8 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
         ResponseCookie cookie = buildRefreshTokenCookie(refreshToken);
         response.addHeader("Set-Cookie", cookie.toString());
 
-        response.sendRedirect(frontendUrl + "/auth/callback?token=" + accessToken);
+        String code = oneTimeCodeService.store(accessToken);
+        response.sendRedirect(frontendUrl + "/auth/callback?code=" + code);
     }
 
     private ResponseCookie buildRefreshTokenCookie(String token) {
@@ -67,4 +70,5 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
                 .sameSite("Lax")
                 .build();
     }
+
 }

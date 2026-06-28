@@ -25,10 +25,4 @@ public class UserController {
         return ResponseEntity.ok(userService.updateCurrentUser(request));
     }
 
-    @GetMapping("/search")
-    public ResponseEntity<UserDto> search(@RequestParam String email) {
-        return userService.findByEmail(email)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
-    }
 }

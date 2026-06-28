@@ -45,11 +45,9 @@ public class SecurityConfig {
                                 "/login/**",
                                 "/api/auth/refresh",
                                 "/api/auth/logout",
+                                "/api/auth/callback-exchange",
                                 "/api/invitations/preview/*",
-                                "/actuator/health",
-                                "/v3/api-docs/**",
-                                "/swagger-ui/**",
-                                "/swagger-ui.html"
+                                "/actuator/health"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )

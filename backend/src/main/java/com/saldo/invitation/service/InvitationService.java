@@ -86,6 +86,7 @@ public class InvitationService {
         Invitation invitation = invitationRepository.findByToken(token)
                 .orElseThrow(() -> new ResourceNotFoundException("Invitación no encontrada"));
 
+        assertOwner(invitation, acceptor);
         assertResponsable(invitation);
 
         invitation.setStatus(InvitationStatus.ACEPTADA);
@@ -133,6 +134,7 @@ public class InvitationService {
         Invitation invitation = invitationRepository.findByToken(token)
                 .orElseThrow(() -> new ResourceNotFoundException("Invitación no encontrada"));
 
+        assertOwner(invitation, decliner);
         assertResponsable(invitation);
 
         invitation.setStatus(InvitationStatus.RECHAZADA);
@@ -191,6 +193,13 @@ public class InvitationService {
         return PageResponse.from(
                 invitationRepository.findByInvitedUser(user, pageable).map(this::toDto)
         );
+    }
+
+    private void assertOwner(Invitation invitation, User user) {
+        if (invitation.getInvitedUser() == null
+                || !invitation.getInvitedUser().getId().equals(user.getId())) {
+            throw new BadRequestException("Esta invitación no está dirigida a ti");
+        }
     }
 
     private void assertResponsable(Invitation invitation) {
