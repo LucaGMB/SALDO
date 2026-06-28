@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { UserDto } from '../types/api'
-import { TOKEN_KEY } from '../lib/axios'
+import { setAccessToken, getAccessToken } from '../lib/axios'
 
 interface AuthState {
   user: UserDto | null
@@ -13,14 +13,14 @@ interface AuthState {
 
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,
-  token: localStorage.getItem(TOKEN_KEY),
-  isAuthenticated: !!localStorage.getItem(TOKEN_KEY),
+  token: getAccessToken(),
+  isAuthenticated: !!getAccessToken(),
   setAuth: (token, user) => {
-    localStorage.setItem(TOKEN_KEY, token)
+    setAccessToken(token)
     set({ user, token, isAuthenticated: true })
   },
   clearAuth: () => {
-    localStorage.removeItem(TOKEN_KEY)
+    setAccessToken(null)
     set({ user: null, token: null, isAuthenticated: false })
   },
   setUser: (user) => set({ user }),

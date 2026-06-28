@@ -37,6 +37,9 @@ public class UserService {
         if (request.numberFormat() != null) {
             user.setNumberFormat(request.numberFormat());
         }
+        if (request.installmentsExpandedDefault() != null) {
+            user.setInstallmentsExpandedDefault(request.installmentsExpandedDefault());
+        }
 
         return toDto(userRepository.save(user));
     }
@@ -54,6 +57,7 @@ public class UserService {
                 user.getAvatarUrl(),
                 user.getPreferredCurrency(),
                 user.getNumberFormat(),
+                user.isInstallmentsExpandedDefault(),
                 user.getCreatedAt()
         );
     }

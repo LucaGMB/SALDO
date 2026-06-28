@@ -1,16 +1,18 @@
 package com.saldo.common.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.data.domain.Page;
 
 import java.util.List;
 
+@Schema(description = "Generic paginated response wrapper")
 public record PageResponse<T>(
-        List<T> content,
-        int page,
-        int size,
-        long totalElements,
-        int totalPages,
-        boolean last
+        @Schema(description = "Page content items") List<T> content,
+        @Schema(description = "Current page number (0-indexed)") int page,
+        @Schema(description = "Page size") int size,
+        @Schema(description = "Total number of elements across all pages") long totalElements,
+        @Schema(description = "Total number of pages") int totalPages,
+        @Schema(description = "Whether this is the last page") boolean last
 ) {
     public static <T> PageResponse<T> from(Page<T> page) {
         return new PageResponse<>(

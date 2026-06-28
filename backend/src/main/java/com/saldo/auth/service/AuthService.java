@@ -16,7 +16,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.HexFormat;
 
 @Service
@@ -63,7 +64,7 @@ public class AuthService {
                 RefreshToken.builder()
                         .user(user)
                         .tokenHash(hash)
-                        .expiresAt(LocalDateTime.now().plusDays(refreshTokenExpirationDays))
+                        .expiresAt(OffsetDateTime.now(ZoneOffset.UTC).plusDays(refreshTokenExpirationDays))
                         .revoked(false)
                         .build()
         );
@@ -78,7 +79,7 @@ public class AuthService {
         RefreshToken stored = refreshTokenRepository.findByTokenHashAndRevokedFalse(hash)
                 .orElseThrow(() -> new UnauthorizedException("Invalid or expired refresh token"));
 
-        if (stored.getExpiresAt().isBefore(LocalDateTime.now())) {
+        if (stored.getExpiresAt().isBefore(OffsetDateTime.now(ZoneOffset.UTC))) {
             stored.setRevoked(true);
             refreshTokenRepository.save(stored);
             throw new UnauthorizedException("Refresh token expired");
@@ -97,7 +98,7 @@ public class AuthService {
         RefreshToken stored = refreshTokenRepository.findByTokenHashAndRevokedFalse(hash)
                 .orElseThrow(() -> new UnauthorizedException("Invalid refresh token"));
 
-        if (stored.getExpiresAt().isBefore(LocalDateTime.now())) {
+        if (stored.getExpiresAt().isBefore(OffsetDateTime.now(ZoneOffset.UTC))) {
             stored.setRevoked(true);
             refreshTokenRepository.save(stored);
             throw new UnauthorizedException("Refresh token expired");

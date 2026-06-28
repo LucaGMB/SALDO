@@ -1,7 +1,10 @@
 package com.saldo.debt.service;
 
 import com.saldo.audit.service.AuditService;
+import com.saldo.common.DebtUtils;
+import com.saldo.common.FormatUtils;
 import com.saldo.common.SecurityUtils;
+import com.saldo.common.TokenUtils;
 import com.saldo.common.dto.PageResponse;
 import com.saldo.common.exception.BadRequestException;
 import com.saldo.common.exception.ResourceNotFoundException;
@@ -27,9 +30,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.security.SecureRandom;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -49,8 +52,14 @@ public class DebtService {
     private final SecurityUtils securityUtils;
 
     @Transactional(readOnly = true)
-    public PageResponse<DebtSummaryDto> listForCurrentUser(DebtStatus status, boolean showArchived, Pageable pageable) {
+    public PageResponse<DebtSummaryDto> listForCurrentUser(DebtStatus status, boolean showArchived, boolean childOnly, Pageable pageable) {
         User user = securityUtils.getCurrentUser();
+        if (childOnly) {
+            return PageResponse.from(
+                    debtRepository.findChildInstallmentsForUser(user, pageable)
+                                  .map(this::toSummaryDto)
+            );
+        }
         boolean effectiveShowArchived = showArchived || (status == DebtStatus.ARCHIVADA);
         return PageResponse.from(
                 debtRepository.findPageForUserFiltered(user, status, effectiveShowArchived, pageable)
@@ -80,26 +89,38 @@ public class DebtService {
         User user = securityUtils.getCurrentUser();
         List<Debt> debts = debtRepository.findActiveAndFutureForUser(user);
 
+        StatsAccumulator acc = new StatsAccumulator();
+
+        for (Debt d : debts) {
+            if (d.getInstallmentCount() != null && d.getInstallmentCount() > 0) {
+                List<Debt> children = debtRepository.findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(d);
+                for (Debt child : children) {
+                    acc.accumulateFrom(child, user);
+                }
+            } else {
+                acc.accumulateFrom(d, user);
+            }
+        }
+
+        return acc.toDto();
+    }
+
+    private static class StatsAccumulator {
         Map<String, BigDecimal> activeOwedToMe = new LinkedHashMap<>();
         Map<String, BigDecimal> activeIOwe = new LinkedHashMap<>();
         Map<String, BigDecimal> futureOwedToMe = new LinkedHashMap<>();
         Map<String, BigDecimal> futureIOwe = new LinkedHashMap<>();
         Map<String, BigDecimal> nextMonthOwedToMe = new LinkedHashMap<>();
         Map<String, BigDecimal> nextMonthIOwe = new LinkedHashMap<>();
+        int activeCount = 0;
+        int overdueCount = 0;
+        int futureCount = 0;
 
         LocalDate today = LocalDate.now();
         LocalDate nextMonthStart = today.plusMonths(1).withDayOfMonth(1);
         LocalDate nextMonthEnd = nextMonthStart.plusMonths(1).minusDays(1);
 
-        int activeCount = 0;
-        int overdueCount = 0;
-        int futureCount = 0;
-
-        for (Debt d : debts) {
-            if (d.getInstallmentCount() != null && d.getInstallmentCount() > 0) {
-                continue;
-            }
-
+        void accumulateFrom(Debt d, User user) {
             String currency = d.getOriginalCurrency();
             boolean isFuture = d.getStatus() == DebtStatus.FUTURA;
             boolean isOverdue = d.getStatus() == DebtStatus.VENCIDA;
@@ -127,8 +148,10 @@ public class DebtService {
             }
         }
 
-        return new DebtStatsDto(activeOwedToMe, activeIOwe, futureOwedToMe, futureIOwe,
-                nextMonthOwedToMe, nextMonthIOwe, activeCount, overdueCount, futureCount);
+        DebtStatsDto toDto() {
+            return new DebtStatsDto(activeOwedToMe, activeIOwe, futureOwedToMe, futureIOwe,
+                    nextMonthOwedToMe, nextMonthIOwe, activeCount, overdueCount, futureCount);
+        }
     }
 
     @Transactional
@@ -319,9 +342,7 @@ public class DebtService {
             return;
         }
 
-        byte[] bytes = new byte[32];
-        new SecureRandom().nextBytes(bytes);
-        String token = HexFormat.of().formatHex(bytes);
+        String token = TokenUtils.generateSecureToken();
 
         Invitation invitation = invitationRepository.save(Invitation.builder()
                 .debt(debt)
@@ -330,7 +351,7 @@ public class DebtService {
                 .invitedEmail(linkedUser.getEmail())
                 .token(token)
                 .status(InvitationStatus.PENDIENTE)
-                .expiresAt(LocalDateTime.now().plusDays(30))
+                .expiresAt(OffsetDateTime.now(ZoneOffset.UTC).plusDays(30))
                 .build());
 
         auditService.log(creator, "INVITATION", invitation.getId(), "status",
@@ -340,18 +361,12 @@ public class DebtService {
             if (mirrorContact.isAutoAcceptDebts()) {
                 invitation.setStatus(InvitationStatus.ACEPTADA);
                 invitation.setAcceptedBy(linkedUser);
-                invitation.setRespondedAt(LocalDateTime.now());
+                invitation.setRespondedAt(OffsetDateTime.now(ZoneOffset.UTC));
                 invitationRepository.save(invitation);
                 auditService.log(linkedUser, "INVITATION", invitation.getId(), "status",
                         InvitationStatus.PENDIENTE.name(), InvitationStatus.ACEPTADA.name(), "AUTO_ACCEPT");
 
-                if (debt.getDebtorUser() == null && debt.getDebtorContact() != null) {
-                    debt.setDebtorUser(linkedUser);
-                    debt.setDebtorContact(null);
-                } else if (debt.getCreditorUser() == null && debt.getCreditorContact() != null) {
-                    debt.setCreditorUser(linkedUser);
-                    debt.setCreditorContact(null);
-                }
+                DebtUtils.linkAcceptorToDebt(debt, linkedUser);
                 debt.setStatus(DebtStatus.ACTIVA);
                 debtRepository.save(debt);
                 auditService.log(linkedUser, "DEBT", debt.getId(), "status",
@@ -379,28 +394,28 @@ public class DebtService {
             debt.setDescription(req.description());
         }
         if (req.originalAmount() != null) {
-            auditService.log(user, "DEBT", id, "originalAmount", str(debt.getOriginalAmount()), str(req.originalAmount()), "UPDATE");
+            auditService.log(user, "DEBT", id, "originalAmount", FormatUtils.str(debt.getOriginalAmount()), FormatUtils.str(req.originalAmount()), "UPDATE");
             debt.setOriginalAmount(req.originalAmount());
         }
         if (req.estimatedExchangeRate() != null) {
             auditService.log(user, "DEBT", id, "estimatedExchangeRate",
-                    str(debt.getEstimatedExchangeRate()), str(req.estimatedExchangeRate()), "UPDATE");
+                    FormatUtils.str(debt.getEstimatedExchangeRate()), FormatUtils.str(req.estimatedExchangeRate()), "UPDATE");
             debt.setEstimatedExchangeRate(req.estimatedExchangeRate());
         }
         if (req.manualExchangeRate() != null) {
             auditService.log(user, "DEBT", id, "manualExchangeRate",
-                    str(debt.getManualExchangeRate()), str(req.manualExchangeRate()), "UPDATE");
+                    FormatUtils.str(debt.getManualExchangeRate()), FormatUtils.str(req.manualExchangeRate()), "UPDATE");
             debt.setManualExchangeRate(req.manualExchangeRate());
         }
         if (req.closingDate() != null) {
-            auditService.log(user, "DEBT", id, "closingDate", str(debt.getClosingDate()), str(req.closingDate()), "UPDATE");
+            auditService.log(user, "DEBT", id, "closingDate", FormatUtils.str(debt.getClosingDate()), FormatUtils.str(req.closingDate()), "UPDATE");
             debt.setClosingDate(req.closingDate());
         }
         if (req.dueDate() != null) {
             if (debt.getInstallmentCount() != null && debt.getInstallmentCount() > 0) {
                 throw new BadRequestException("No se puede asignar fecha de vencimiento a una deuda con cuotas");
             }
-            auditService.log(user, "DEBT", id, "dueDate", str(debt.getDueDate()), str(req.dueDate()), "UPDATE");
+            auditService.log(user, "DEBT", id, "dueDate", FormatUtils.str(debt.getDueDate()), FormatUtils.str(req.dueDate()), "UPDATE");
             debt.setDueDate(req.dueDate());
         }
         if (req.status() != null) {
@@ -425,7 +440,7 @@ public class DebtService {
             int newCount = req.totalInstallments() != null ? req.totalInstallments() : debt.getInstallmentCount();
             recalculateInstallments(debt, newCount, req.originalAmount() != null ? req.originalAmount() : debt.getOriginalAmount(), user);
             if (req.totalInstallments() != null) {
-                auditService.log(user, "DEBT", id, "installmentCount", str(debt.getInstallmentCount()), str(newCount), "UPDATE");
+                auditService.log(user, "DEBT", id, "installmentCount", FormatUtils.str(debt.getInstallmentCount()), FormatUtils.str(newCount), "UPDATE");
                 debt.setInstallmentCount(newCount);
             }
         }
@@ -469,7 +484,7 @@ public class DebtService {
             }
             List<Debt> savedNew = debtRepository.saveAll(toAdd);
             for (Debt d : savedNew) {
-                auditService.log(actor, "DEBT", d.getId(), "installmentNumber", null, str(d.getInstallmentNumber()), "RECALCULATE");
+                auditService.log(actor, "DEBT", d.getId(), "installmentNumber", null, FormatUtils.str(d.getInstallmentNumber()), "RECALCULATE");
             }
             pending.addAll(savedNew);
         }
@@ -505,9 +520,27 @@ public class DebtService {
 
         List<Debt> children = debtRepository.findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(debt);
         for (Debt child : children) {
+            if (child.getStatus() == DebtStatus.PAGADA) continue;
             auditService.log(user, "DEBT", child.getId(), "archived", "false", "true", "CASCADE");
             child.setArchived(true);
             child.setStatus(DebtStatus.ARCHIVADA);
+        }
+        debtRepository.saveAll(children);
+    }
+
+    @Transactional
+    public void delete(UUID id) {
+        User user = securityUtils.getCurrentUser();
+        Debt debt = debtRepository.findByIdForUser(id, user)
+                .orElseThrow(() -> new ResourceNotFoundException("Deuda no encontrada"));
+        auditService.log(user, "DEBT", id, "deleted", "false", "true", "DELETE");
+        debt.setDeleted(true);
+        debtRepository.save(debt);
+
+        List<Debt> children = debtRepository.findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(debt);
+        for (Debt child : children) {
+            auditService.log(user, "DEBT", child.getId(), "deleted", "false", "true", "CASCADE_DELETE");
+            child.setDeleted(true);
         }
         debtRepository.saveAll(children);
     }
@@ -518,7 +551,7 @@ public class DebtService {
         LocalDate today = LocalDate.now();
 
         for (UUID debtId : debtIds) {
-            Debt debt = debtRepository.findByIdForUser(debtId, user)
+            Debt debt = debtRepository.findByIdForUserWithLock(debtId, user)
                     .orElseThrow(() -> new ResourceNotFoundException("Deuda no encontrada: " + debtId));
 
             if (debt.getInstallmentCount() != null && debt.getInstallmentCount() > 0) continue;
@@ -614,12 +647,6 @@ public class DebtService {
                 .build();
     }
 
-    private String resolveParticipantName(User user, com.saldo.contact.model.Contact contact) {
-        if (user != null) return user.getDisplayName();
-        if (contact != null) return contact.getFirstName() + (contact.getLastName() != null ? " " + contact.getLastName() : "");
-        return null;
-    }
-
     public DebtSummaryDto toSummaryDto(Debt debt) {
         return new DebtSummaryDto(
                 debt.getId(),
@@ -642,8 +669,8 @@ public class DebtService {
                 debt.getRecurringConfig() != null && Boolean.TRUE.equals(debt.getRecurringConfig().getRecurringEnabled()),
                 debt.getCreatedAt(),
                 debt.getUpdatedAt(),
-                resolveParticipantName(debt.getCreditorUser(), debt.getCreditorContact()),
-                resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact())
+                DebtUtils.resolveParticipantName(debt.getCreditorUser(), debt.getCreditorContact()),
+                DebtUtils.resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact())
         );
     }
 
@@ -654,8 +681,16 @@ public class DebtService {
 
         List<InstallmentSummaryDto> installments = null;
         if (debt.getInstallmentCount() != null && debt.getInstallmentCount() > 0) {
-            installments = debtRepository.findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(debt)
-                    .stream().map(this::toInstallmentSummaryDto).toList();
+            List<Debt> children = debtRepository.findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(debt);
+            List<UUID> childIds = children.stream().map(Debt::getId).toList();
+            Map<UUID, BigDecimal> paymentTotals = paymentRepository.getPaymentTotalsByDebtIds(childIds)
+                    .stream().collect(Collectors.toMap(
+                            row -> (UUID) row[0],
+                            row -> (BigDecimal) row[1]
+                    ));
+            installments = children.stream()
+                    .map(inst -> toInstallmentSummaryDto(inst, paymentTotals.getOrDefault(inst.getId(), BigDecimal.ZERO)))
+                    .toList();
         }
 
         return new DebtDto(
@@ -685,16 +720,26 @@ public class DebtService {
                 accrued,
                 debt.getCreatedAt(),
                 debt.getUpdatedAt(),
-                resolveParticipantName(debt.getCreditorUser(), debt.getCreditorContact()),
-                resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact())
+                DebtUtils.resolveParticipantName(debt.getCreditorUser(), debt.getCreditorContact()),
+                DebtUtils.resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact())
         );
     }
 
     private InstallmentSummaryDto toInstallmentSummaryDto(Debt installment) {
-        List<Payment> payments = paymentRepository.findByDebtOrderByPaidAtAsc(installment);
-        BigDecimal paid = payments.stream()
-                .map(Payment::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal paid = paymentRepository.getTotalPaidByDebt(installment);
+        return new InstallmentSummaryDto(
+                installment.getId(),
+                installment.getInstallmentNumber(),
+                installment.getOriginalAmount(),
+                installment.getOriginalCurrency(),
+                installment.getClosingDate(),
+                installment.getDueDate(),
+                installment.getStatus(),
+                paid
+        );
+    }
+
+    private InstallmentSummaryDto toInstallmentSummaryDto(Debt installment, BigDecimal paid) {
         return new InstallmentSummaryDto(
                 installment.getId(),
                 installment.getInstallmentNumber(),
@@ -715,7 +760,4 @@ public class DebtService {
         return new RecurringConfigDto(c.getRecurringEnabled(), c.getFrequency(), c.getIntervalValue(), c.getStartDate(), c.getEndDate());
     }
 
-    private String str(Object obj) {
-        return obj != null ? obj.toString() : null;
-    }
 }

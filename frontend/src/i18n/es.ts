@@ -81,6 +81,7 @@ const es = {
     futureIOwe: 'Vas a deber',
     pendingInvitations: 'Invitaciones pendientes',
     recentActivity: 'Actividad reciente',
+    upcomingDebts: 'Proximas cuotas',
     overdueDebts: 'Deudas vencidas',
     activeDebts: 'Deudas activas',
     upcomingOrOverdue: 'Proximas a vencer o vencidas',
@@ -260,6 +261,9 @@ const es = {
     netZero: 'cuenta saldada',
     netPositive: 'te transfiere',
     netNegative: 'le transferis',
+    payToday: 'Pagar hoy',
+    collapseAll: 'Colapsar todo',
+    expandAll: 'Expandir todo',
   },
 
   installments: {
