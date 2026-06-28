@@ -1,11 +1,12 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Pencil, CheckSquare, Square, Loader2, ChevronDown, ChevronRight } from 'lucide-react'
+import { ArrowLeft, Pencil, CheckSquare, Square, Loader2, ChevronDown, ChevronRight, CalendarClock, Users } from 'lucide-react'
 import { format } from 'date-fns'
 import { getContact, getContactDebts } from '@/api/contacts'
 import { bulkPayDebts, listInstallments } from '@/api/debts'
+import { updateMe } from '@/api/users'
 import type { ContactDebtItemDto, InstallmentSummaryDto } from '@/types/api'
 import { useAuthStore } from '@/store/authStore'
 import { Button } from '@/components/ui/button'
@@ -16,7 +17,6 @@ import { CurrencyAmount } from '@/components/CurrencyAmount'
 import { ListSkeleton } from '@/components/LoadingSkeleton'
 import { EmptyState } from '@/components/EmptyState'
 import { toast } from '@/hooks/useToast'
-import { Users } from 'lucide-react'
 
 const SELECTABLE_INSTALLMENT_STATUSES = new Set(['ACTIVA', 'PARCIALMENTE_PAGADA', 'VENCIDA', 'FUTURA'])
 
@@ -25,27 +25,27 @@ export default function ContactDetailPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { user } = useAuthStore()
+  const { user, setUser } = useAuthStore()
 
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [expandedParents, setExpandedParents] = useState<Set<string>>(new Set())
 
-  const { data: contact, isLoading: loadingContact } = useQuery({
+  const { data: contact, isLoading: loadingContact, isError: contactError } = useQuery({
     queryKey: ['contacts', id],
     queryFn: () => getContact(id!),
     enabled: !!id,
   })
 
-  const { data: debts, isLoading: loadingDebts } = useQuery({
+  const { data: debts, isLoading: loadingDebts, isError: debtsError } = useQuery({
     queryKey: ['contacts', id, 'debts'],
     queryFn: () => getContactDebts(id!),
     enabled: !!id,
   })
 
-  const expandedParentIds = useMemo(() => Array.from(expandedParents), [expandedParents])
+  const allParentIds = useMemo(() => (debts ?? []).filter(isInstallmentParent).map(d => d.id), [debts])
 
   const installmentQueryResults = useQueries({
-    queries: expandedParentIds.map((parentId) => ({
+    queries: allParentIds.map((parentId) => ({
       queryKey: ['debts', parentId, 'installments'],
       queryFn: () => listInstallments(parentId),
     })),
@@ -53,12 +53,12 @@ export default function ContactDetailPage() {
 
   const installmentsMap = useMemo(() => {
     const map: Record<string, InstallmentSummaryDto[]> = {}
-    expandedParentIds.forEach((parentId, idx) => {
+    allParentIds.forEach((parentId, idx) => {
       const data = installmentQueryResults[idx]?.data
       if (data) map[parentId] = data
     })
     return map
-  }, [expandedParentIds, installmentQueryResults])
+  }, [allParentIds, installmentQueryResults])
 
   const { mutate: doBulkPay, isPending: paying } = useMutation({
     mutationFn: (ids: string[]) => bulkPayDebts(ids),
@@ -184,7 +184,58 @@ export default function ContactDetailPage() {
   }
 
   const allSelected = allSelectableIds.length > 0 && selected.size === allSelectableIds.length
+  const allExpanded = allParentIds.length > 0 && expandedParents.size === allParentIds.length
   const isLoading = loadingContact || loadingDebts
+
+  if (!loadingContact && !contact) {
+    return (
+      <EmptyState
+        icon={Users}
+        title={t('errors.notFound')}
+        action={{ label: t('common.back'), onClick: () => navigate('/app/contacts') }}
+      />
+    )
+  }
+
+  useEffect(() => {
+    if (user?.installmentsExpandedDefault && allParentIds.length > 0 && expandedParents.size === 0) {
+      setExpandedParents(new Set(allParentIds))
+    }
+  }, [user?.installmentsExpandedDefault, allParentIds])
+
+  const { mutate: savePreference } = useMutation({
+    mutationFn: (expanded: boolean) => updateMe({ installmentsExpandedDefault: expanded }),
+    onSuccess: (userData) => {
+      setUser(userData)
+    },
+  })
+
+  function toggleAllParents() {
+    if (allExpanded) {
+      setExpandedParents(new Set())
+      savePreference(false)
+    } else {
+      setExpandedParents(new Set(allParentIds))
+      savePreference(true)
+    }
+  }
+
+  function handlePayToday() {
+    const ids = new Set<string>()
+    for (const debt of payableDebts) {
+      if (['ACTIVA', 'VENCIDA', 'PARCIALMENTE_PAGADA'].includes(debt.status)) {
+        ids.add(debt.id)
+      }
+    }
+    for (const installments of Object.values(installmentsMap)) {
+      for (const inst of installments) {
+        if (['ACTIVA', 'VENCIDA', 'PARCIALMENTE_PAGADA'].includes(inst.status)) {
+          ids.add(inst.id)
+        }
+      }
+    }
+    setSelected(ids)
+  }
 
   return (
     <div className="space-y-4">
@@ -212,6 +263,12 @@ export default function ContactDetailPage() {
           </Button>
         )}
       </div>
+
+      {contactError && (
+        <div className="rounded-md bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">
+          {t('errors.loadError')}
+        </div>
+      )}
 
       {!isLoading && (Object.keys(balanceSummary.owedToMe).length > 0 || Object.keys(balanceSummary.iOwe).length > 0) && (
         <div className="grid grid-cols-2 gap-3">
@@ -251,24 +308,48 @@ export default function ContactDetailPage() {
       )}
 
       <Card>
-        <CardHeader className="pb-3 flex flex-row items-center justify-between">
+        <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2 flex-wrap">
           <CardTitle className="text-base">
             {contact ? t('contacts.debtsWith', { name: contactName }) : t('contacts.title')}
           </CardTitle>
-          {allSelectableIds.length > 0 && (
-            <Button variant="ghost" size="sm" onClick={toggleAll} className="text-xs">
-              {allSelected ? (
-                <CheckSquare className="h-4 w-4 mr-1" />
-              ) : (
-                <Square className="h-4 w-4 mr-1" />
-              )}
-              {allSelected ? t('common.clear') : t('common.total')}
-            </Button>
-          )}
+          <div className="flex items-center gap-1 flex-wrap">
+            {allSelectableIds.length > 0 && (
+              <Button variant="ghost" size="sm" onClick={toggleAll} className="text-xs">
+                {allSelected ? (
+                  <CheckSquare className="h-4 w-4 mr-1" />
+                ) : (
+                  <Square className="h-4 w-4 mr-1" />
+                )}
+                {allSelected ? t('common.clear') : t('common.total')}
+              </Button>
+            )}
+            {allSelectableIds.length > 0 && (
+              <Button variant="outline" size="sm" onClick={handlePayToday} className="text-xs">
+                <CalendarClock className="h-4 w-4 mr-1" />
+                {t('contacts.payToday')}
+              </Button>
+            )}
+            {allParentIds.length > 0 && (
+              <Button variant="ghost" size="sm" onClick={toggleAllParents} className="text-xs">
+                {allExpanded ? (
+                  <ChevronDown className="h-4 w-4 mr-1" />
+                ) : (
+                  <ChevronRight className="h-4 w-4 mr-1" />
+                )}
+                {allExpanded ? t('contacts.collapseAll') : t('contacts.expandAll')}
+              </Button>
+            )}
+          </div>
         </CardHeader>
         <CardContent className="space-y-2">
           {isLoading ? (
             <ListSkeleton rows={4} />
+          ) : debtsError ? (
+            <EmptyState
+              icon={Users}
+              title={t('errors.loadError')}
+              className="py-6"
+            />
           ) : (debts ?? []).length === 0 ? (
             <EmptyState
               icon={Users}
@@ -289,7 +370,15 @@ export default function ContactDetailPage() {
                   <div key={debt.id}>
                     <div
                       className="flex items-start gap-3 p-3 rounded-md border border-transparent hover:bg-muted/40 transition-colors cursor-pointer"
+                      role="button"
+                      tabIndex={0}
                       onClick={() => toggleParent(debt.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          toggleParent(debt.id)
+                        }
+                      }}
                     >
                       <div className="mt-0.5 shrink-0 text-muted-foreground">
                         {isExpanded ? (
@@ -342,7 +431,15 @@ export default function ContactDetailPage() {
                                 className={`flex items-center gap-3 px-3 py-2 rounded-md border transition-colors ${
                                   selectable ? 'cursor-pointer hover:bg-muted/60' : 'opacity-60'
                                 } ${instSelected ? 'bg-primary/5 border-primary/30' : 'border-transparent'}`}
+                                role={selectable ? 'button' : undefined}
+                                tabIndex={selectable ? 0 : undefined}
                                 onClick={() => selectable && toggleInstallment(inst.id)}
+                                onKeyDown={(e) => {
+                                  if (selectable && (e.key === 'Enter' || e.key === ' ')) {
+                                    e.preventDefault()
+                                    toggleInstallment(inst.id)
+                                  }
+                                }}
                               >
                                 <div className="shrink-0">
                                   {selectable ? (
@@ -394,7 +491,15 @@ export default function ContactDetailPage() {
                   className={`flex items-start gap-3 p-3 rounded-md border transition-colors cursor-pointer hover:bg-muted/60 ${
                     isSelected ? 'bg-primary/5 border-primary/30' : 'border-transparent'
                   }`}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => toggleDebt(debt.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      toggleDebt(debt.id)
+                    }
+                  }}
                 >
                   <div className="mt-0.5 shrink-0">
                     {isSelected ? (
@@ -443,40 +548,42 @@ export default function ContactDetailPage() {
       </Card>
 
       {selected.size > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 p-4 bg-background border-t shadow-lg flex items-center justify-between gap-4 z-10">
+        <div className="fixed bottom-0 left-0 right-0 p-3 sm:p-4 bg-background border-t shadow-lg flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 sm:gap-4 z-10">
           <div className="min-w-0 overflow-hidden flex-1">
             <p className="text-sm font-medium text-foreground flex items-center gap-1">
               <span className="shrink-0">{selected.size}</span>
               <span className="truncate">{t('contacts.selectDebts')}</span>
             </p>
-            {Object.entries(netBySelectedCurrency).map(([currency, { owedToMe, iOwe, net }]) => (
-              <div key={currency} className="text-xs text-muted-foreground truncate">
-                <span className="font-medium text-foreground">{currency}</span>
-                {owedToMe > 0 && (
-                  <span className="ml-1 text-green-600">
-                    {t('contacts.owedToMe')}: <CurrencyAmount amount={owedToMe} currency={currency} />
+            <div className="flex flex-col gap-0.5">
+              {Object.entries(netBySelectedCurrency).map(([currency, { owedToMe, iOwe, net }]) => (
+                <div key={currency} className="text-xs text-muted-foreground truncate">
+                  <span className="font-medium text-foreground">{currency}</span>
+                  {owedToMe > 0 && (
+                    <span className="ml-1 text-green-600">
+                      {t('contacts.owedToMe')}: <CurrencyAmount amount={owedToMe} currency={currency} />
+                    </span>
+                  )}
+                  {iOwe > 0 && (
+                    <span className="ml-1 text-red-600">
+                      {t('contacts.iOwe')}: <CurrencyAmount amount={iOwe} currency={currency} />
+                    </span>
+                  )}
+                  <span className={`ml-1 font-medium ${net > 0 ? 'text-green-600' : net < 0 ? 'text-red-600' : 'text-muted-foreground'}`}>
+                    {net === 0
+                      ? t('contacts.netZero')
+                      : net > 0
+                      ? <>{t('contacts.netPositive')} <CurrencyAmount amount={Math.abs(net)} currency={currency} /></>
+                      : <>{t('contacts.netNegative')} <CurrencyAmount amount={Math.abs(net)} currency={currency} /></>
+                    }
                   </span>
-                )}
-                {iOwe > 0 && (
-                  <span className="ml-1 text-red-600">
-                    {t('contacts.iOwe')}: <CurrencyAmount amount={iOwe} currency={currency} />
-                  </span>
-                )}
-                <span className={`ml-1 font-medium ${net > 0 ? 'text-green-600' : net < 0 ? 'text-red-600' : 'text-muted-foreground'}`}>
-                  {net === 0
-                    ? t('contacts.netZero')
-                    : net > 0
-                    ? <>{t('contacts.netPositive')} <CurrencyAmount amount={Math.abs(net)} currency={currency} /></>
-                    : <>{t('contacts.netNegative')} <CurrencyAmount amount={Math.abs(net)} currency={currency} /></>
-                  }
-                </span>
-              </div>
-            ))}
+                </div>
+              ))}
+            </div>
           </div>
           <Button
             onClick={() => doBulkPay(Array.from(selected))}
             disabled={paying}
-            className="shrink-0"
+            className="shrink-0 w-full sm:w-auto"
           >
             {paying ? (
               <Loader2 className="h-4 w-4 mr-2 animate-spin" />

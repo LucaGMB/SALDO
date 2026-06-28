@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Search, Users, Pencil, UserCheck, Link, TrendingUp, TrendingDown, Eye } from 'lucide-react'
+import { Plus, Search, Users, Pencil, UserCheck, Link, TrendingUp, TrendingDown } from 'lucide-react'
 import { listContacts, createContact, updateContact, deleteContact, inviteContact, getContactBalances } from '@/api/contacts'
 import type { ContactBalanceDto, ContactDto } from '@/types/api'
 import { Button } from '@/components/ui/button'
@@ -90,7 +90,7 @@ function ContactFormDialog({
 
   const { mutate, isPending } = useMutation({
     mutationFn: (values: ContactFormValues) => {
-      const payload: Record<string, unknown> = {
+      const payload = {
         firstName: values.firstName,
         lastName: values.lastName || null,
         nickname: values.nickname || null,
@@ -105,6 +105,7 @@ function ContactFormDialog({
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['contacts'] })
+      toast({ title: contact ? t('contacts.updateSuccess') : t('contacts.createSuccess') })
       form.reset()
       onOpenChange(false)
     },
@@ -261,7 +262,7 @@ export default function ContactsPage() {
   const [deleteTarget, setDeleteTarget] = useState<ContactDto | null>(null)
   const [linkingId, setLinkingId] = useState<string | null>(null)
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ['contacts'],
     queryFn: () => listContacts({ size: 100 }),
     refetchInterval: 1000 * 30,
@@ -344,6 +345,12 @@ export default function ContactsPage() {
 
       {isLoading ? (
         <ListSkeleton rows={5} />
+      ) : isError ? (
+        <EmptyState
+          icon={Users}
+          title={t('errors.loadError')}
+          action={{ label: t('errors.retry'), onClick: () => window.location.reload() }}
+        />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={Users}
@@ -353,7 +360,11 @@ export default function ContactsPage() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filtered.map((contact) => (
-            <Card key={contact.id} className="hover:bg-muted/50 transition-colors">
+            <Card
+              key={contact.id}
+              className="hover:bg-muted/50 transition-colors cursor-pointer"
+              onClick={() => navigate(`/app/contacts/${contact.id}`)}
+            >
               <CardContent className="flex items-start gap-3 pt-4">
                 <Avatar className="h-10 w-10 shrink-0">
                   <AvatarFallback className="text-sm">{getInitials(contact)}</AvatarFallback>
@@ -413,7 +424,8 @@ export default function ContactsPage() {
                       size="sm"
                       className="mt-2 h-7 text-xs"
                       disabled={linking && linkingId === contact.id}
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.stopPropagation()
                         setLinkingId(contact.id)
                         doLink(contact.id)
                       }}
@@ -432,21 +444,7 @@ export default function ContactsPage() {
                         variant="ghost"
                         size="icon"
                         className="h-8 w-8"
-                        onClick={() => navigate(`/app/contacts/${contact.id}`)}
-                        aria-label={t('contacts.viewContact')}
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom">{t('contacts.viewContact')}</TooltipContent>
-                  </Tooltip>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8"
-                        onClick={() => setEditContact(contact)}
+                        onClick={(e) => { e.stopPropagation(); setEditContact(contact) }}
                         aria-label={t('contacts.editContact')}
                       >
                         <Pencil className="h-3.5 w-3.5" />
@@ -460,7 +458,7 @@ export default function ContactsPage() {
                         variant="ghost"
                         size="icon"
                         className="h-8 w-8 text-destructive hover:text-destructive"
-                        onClick={() => setDeleteTarget(contact)}
+                        onClick={(e) => { e.stopPropagation(); setDeleteTarget(contact) }}
                         aria-label={t('contacts.deleteContact')}
                       >
                         <span className="text-xs">✕</span>

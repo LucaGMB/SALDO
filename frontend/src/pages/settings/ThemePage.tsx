@@ -44,7 +44,7 @@ export default function ThemePage() {
           </div>
           {stored !== null && (
             <Button variant="link" size="sm" onClick={resetTheme} className="text-xs text-muted-foreground">
-              Seguir preferencia del dispositivo
+              {t('settings.followSystem')}
             </Button>
           )}
         </CardContent>

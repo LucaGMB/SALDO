@@ -12,16 +12,24 @@ export async function listPayments(
   params?: ListPaymentsParams
 ): Promise<PageResponse<PaymentDto>> {
   const { data } = await api.get<PageResponse<PaymentDto>>(
-    `/api/debts/${debtId}/payments`,
+    `/api/v1/debts/${debtId}/payments`,
     { params }
   )
   return data
 }
 
+export interface RecordPaymentPayload {
+  amount: number
+  currency: string
+  paidAt: string
+  description: string | null
+  exchangeRate: number | null
+}
+
 export async function recordPayment(
   debtId: string,
-  payload: Record<string, unknown>
+  payload: RecordPaymentPayload
 ): Promise<PaymentDto> {
-  const { data } = await api.post<PaymentDto>(`/api/debts/${debtId}/payments`, payload)
+  const { data } = await api.post<PaymentDto>(`/api/v1/debts/${debtId}/payments`, payload)
   return data
 }

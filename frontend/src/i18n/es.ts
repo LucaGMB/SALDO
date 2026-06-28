@@ -41,6 +41,9 @@ const es = {
     yesterday: 'Ayer',
     unknown: 'Desconocido',
     me: 'Yo',
+    switchToEnglish: 'ES → EN',
+    switchToSpanish: 'EN → ES',
+    to: 'a',
   },
 
   auth: {
@@ -78,6 +81,7 @@ const es = {
     futureIOwe: 'Vas a deber',
     pendingInvitations: 'Invitaciones pendientes',
     recentActivity: 'Actividad reciente',
+    upcomingDebts: 'Proximas cuotas',
     overdueDebts: 'Deudas vencidas',
     activeDebts: 'Deudas activas',
     upcomingOrOverdue: 'Proximas a vencer o vencidas',
@@ -194,6 +198,8 @@ const es = {
     },
     installments: 'Cuotas',
     noInstallments: 'Sin cuotas generadas',
+    expandInstallments: 'Expandir cuotas',
+    collapseInstallments: 'Colapsar cuotas',
     installmentN: 'Cuota {{n}}',
     paidAmount: 'Pagado',
     youAreCreditor: 'Sos el acreedor',
@@ -255,6 +261,9 @@ const es = {
     netZero: 'cuenta saldada',
     netPositive: 'te transfiere',
     netNegative: 'le transferis',
+    payToday: 'Pagar hoy',
+    collapseAll: 'Colapsar todo',
+    expandAll: 'Expandir todo',
   },
 
   installments: {
@@ -307,6 +316,7 @@ const es = {
     from: 'De',
     to: 'Para',
     contact: 'Contacto',
+    noContactsCreate: 'No tenes contactos. Crea uno primero en la seccion Contactos.',
     wantsToLink: 'Quiere vincular su contacto',
     youAreCreditor: 'Sos el acreedor',
     youAreDebtor: 'Sos el deudor',
@@ -345,6 +355,7 @@ const es = {
     themeLight: 'Claro',
     themeDark: 'Oscuro',
     themeSystem: 'Sistema',
+    followSystem: 'Seguir preferencia del dispositivo',
     currencyTitle: 'Moneda preferida',
     currencyDescription: 'Esta moneda se usara por defecto en nuevas deudas',
     saveSuccess: 'Cambios guardados',
@@ -485,6 +496,15 @@ const es = {
     retry: 'Reintentar',
     somethingWentWrong: 'Algo salio mal',
     tryAgain: 'Intenta de nuevo',
+    loadError: 'Error al cargar los datos',
+  },
+
+  validation: {
+    required: 'La descripcion es requerida',
+    enterAmount: 'Ingresa un monto',
+    positiveAmount: 'El monto debe ser mayor a cero',
+    firstClosingRequired: 'La fecha de primer cierre es requerida',
+    firstDueRequired: 'La fecha de primer vencimiento es requerida',
   },
 
   attachments: {

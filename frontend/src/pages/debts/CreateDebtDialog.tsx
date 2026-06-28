@@ -45,57 +45,59 @@ const installmentItemSchema = z.object({
   dueDate: z.string().min(1),
 })
 
-const schema = z
-  .object({
-    description: z.string().min(1, 'La descripcion es requerida'),
-    originalAmount: z.number({ message: 'Ingresa un monto' }).positive('El monto debe ser mayor a cero'),
-    originalCurrency: z.string().min(1),
-    settlementCurrency: z.string().optional(),
-    dueDate: z.string().optional(),
-    creditorType: z.enum(['me', 'contact']),
-    creditorContactId: z.string().optional(),
-    debtorType: z.enum(['me', 'contact']),
-    debtorContactId: z.string().optional(),
-    interestEnabled: z.boolean(),
-    interestRate: z.number().optional(),
-    interestType: z.enum(['SIMPLE', 'COMPOUND']).optional(),
-    accrualFrequency: z.enum(['DAILY', 'MONTHLY', 'YEARLY']).optional(),
-    interestStartDate: z.string().optional(),
-    recurringEnabled: z.boolean(),
-    recurringFrequency: z.enum(['WEEKLY', 'MONTHLY', 'YEARLY']).optional(),
-    recurringInterval: z.number().int().positive().optional(),
-    recurringStartDate: z.string().optional(),
-    recurringEndDate: z.string().optional(),
-    recurringTotalInstallments: z.number().int().positive().optional(),
-    installmentsEnabled: z.boolean(),
-    installmentsCount: z.number().int().min(2).optional(),
-    installmentsDateMode: z.enum(['AUTO', 'MANUAL']).optional(),
-    installmentsFirstClosing: z.string().optional(),
-    installmentsFirstDue: z.string().optional(),
-    installmentsItems: z.array(installmentItemSchema).optional(),
-  })
-  .refine((d) => !(d.creditorType === 'contact' && !d.creditorContactId), {
-    message: 'Selecciona un contacto',
-    path: ['creditorContactId'],
-  })
-  .refine((d) => !(d.debtorType === 'contact' && !d.debtorContactId), {
-    message: 'Selecciona un contacto',
-    path: ['debtorContactId'],
-  })
-  .refine((d) => !(d.creditorType === 'me' && d.debtorType === 'me'), {
-    message: 'El acreedor y el deudor no pueden ser el mismo',
-    path: ['debtorType'],
-  })
-  .refine(
-    (d) => !(d.installmentsEnabled && d.installmentsDateMode === 'AUTO' && !d.installmentsFirstClosing),
-    { message: 'La fecha de primer cierre es requerida', path: ['installmentsFirstClosing'] }
-  )
-  .refine(
-    (d) => !(d.installmentsEnabled && d.installmentsDateMode === 'AUTO' && !d.installmentsFirstDue),
-    { message: 'La fecha de primer vencimiento es requerida', path: ['installmentsFirstDue'] }
-  )
+function createSchema(t: (key: string) => string) {
+  return z
+    .object({
+      description: z.string().min(1, t('validation.required')),
+      originalAmount: z.number({ message: t('validation.enterAmount') }).positive(t('validation.positiveAmount')),
+      originalCurrency: z.string().min(1),
+      settlementCurrency: z.string().optional(),
+      dueDate: z.string().optional(),
+      creditorType: z.enum(['me', 'contact']),
+      creditorContactId: z.string().optional(),
+      debtorType: z.enum(['me', 'contact']),
+      debtorContactId: z.string().optional(),
+      interestEnabled: z.boolean(),
+      interestRate: z.number().optional(),
+      interestType: z.enum(['SIMPLE', 'COMPOUND']).optional(),
+      accrualFrequency: z.enum(['DAILY', 'MONTHLY', 'YEARLY']).optional(),
+      interestStartDate: z.string().optional(),
+      recurringEnabled: z.boolean(),
+      recurringFrequency: z.enum(['WEEKLY', 'MONTHLY', 'YEARLY']).optional(),
+      recurringInterval: z.number().int().positive().optional(),
+      recurringStartDate: z.string().optional(),
+      recurringEndDate: z.string().optional(),
+      recurringTotalInstallments: z.number().int().positive().optional(),
+      installmentsEnabled: z.boolean(),
+      installmentsCount: z.number().int().min(2).optional(),
+      installmentsDateMode: z.enum(['AUTO', 'MANUAL']).optional(),
+      installmentsFirstClosing: z.string().optional(),
+      installmentsFirstDue: z.string().optional(),
+      installmentsItems: z.array(installmentItemSchema).optional(),
+    })
+    .refine((d) => !(d.creditorType === 'contact' && !d.creditorContactId), {
+      message: t('errors.selectContact'),
+      path: ['creditorContactId'],
+    })
+    .refine((d) => !(d.debtorType === 'contact' && !d.debtorContactId), {
+      message: t('errors.selectContact'),
+      path: ['debtorContactId'],
+    })
+    .refine((d) => !(d.creditorType === 'me' && d.debtorType === 'me'), {
+      message: t('errors.sameParty'),
+      path: ['debtorType'],
+    })
+    .refine(
+      (d) => !(d.installmentsEnabled && d.installmentsDateMode === 'AUTO' && !d.installmentsFirstClosing),
+      { message: t('validation.firstClosingRequired'), path: ['installmentsFirstClosing'] }
+    )
+    .refine(
+      (d) => !(d.installmentsEnabled && d.installmentsDateMode === 'AUTO' && !d.installmentsFirstDue),
+      { message: t('validation.firstDueRequired'), path: ['installmentsFirstDue'] }
+    )
+}
 
-type FormValues = z.infer<typeof schema>
+type FormValues = z.infer<ReturnType<typeof createSchema>>
 
 interface CreateDebtDialogProps {
   open: boolean
@@ -112,7 +114,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
   const [showSettlementCurrency, setShowSettlementCurrency] = useState(false)
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(createSchema(t)),
     defaultValues: {
       description: '',
       originalCurrency: user?.preferredCurrency ?? 'ARS',
@@ -141,7 +143,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
 
   const { mutate, isPending } = useMutation({
     mutationFn: (values: FormValues) => {
-      const payload: Record<string, unknown> = {
+      const payload = {
         description: values.description,
         originalAmount: values.originalAmount,
         originalCurrency: values.originalCurrency,
@@ -149,10 +151,10 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
         dueDate: values.dueDate || null,
         estimatedExchangeRate: null,
         manualExchangeRate: null,
-        creditorUserId: values.creditorType === 'me' ? user?.id : null,
+        creditorUserId: values.creditorType === 'me' ? (user?.id ?? null) : null,
         creditorContactId:
           values.creditorType === 'contact' ? (values.creditorContactId ?? null) : null,
-        debtorUserId: values.debtorType === 'me' ? user?.id : null,
+        debtorUserId: values.debtorType === 'me' ? (user?.id ?? null) : null,
         debtorContactId:
           values.debtorType === 'contact' ? (values.debtorContactId ?? null) : null,
         interestConfig: {
@@ -375,7 +377,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                         <FormItem>
                           {contactList.length === 0 ? (
                             <p className="text-xs text-muted-foreground">
-                              No tenés contactos. Creá uno primero en la sección Contactos.
+                              {t('contacts.noContactsCreate')}
                             </p>
                           ) : (
                             <Select onValueChange={field.onChange} value={field.value ?? ''}>
@@ -434,7 +436,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                         <FormItem>
                           {contactList.length === 0 ? (
                             <p className="text-xs text-muted-foreground">
-                              No tenés contactos. Creá uno primero en la sección Contactos.
+                              {t('contacts.noContactsCreate')}
                             </p>
                           ) : (
                             <Select onValueChange={field.onChange} value={field.value ?? ''}>
@@ -847,6 +849,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                                     ref={field.ref}
                                   />
                                 </FormControl>
+                                <FormMessage />
                               </FormItem>
                             )}
                           />
@@ -859,6 +862,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                                 <FormControl>
                                   <Input type="date" className="h-8 text-xs" {...field} />
                                 </FormControl>
+                                <FormMessage />
                               </FormItem>
                             )}
                           />
@@ -871,6 +875,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                                 <FormControl>
                                   <Input type="date" className="h-8 text-xs" {...field} />
                                 </FormControl>
+                                <FormMessage />
                               </FormItem>
                             )}
                           />
