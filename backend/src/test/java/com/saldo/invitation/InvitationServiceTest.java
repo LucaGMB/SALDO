@@ -31,7 +31,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -105,7 +106,7 @@ class InvitationServiceTest {
                 .invitedEmail(invitedUser.getEmail())
                 .token("test-token-123")
                 .status(InvitationStatus.PENDIENTE)
-                .expiresAt(LocalDateTime.now().plusDays(6))
+                .expiresAt(OffsetDateTime.now(ZoneOffset.UTC).plusDays(6))
                 .build();
 
         when(securityUtils.getCurrentUser()).thenReturn(currentUser);
@@ -178,6 +179,7 @@ class InvitationServiceTest {
     void accept_acceptsInvitationAndLinksDebt() {
         invitation.setContact(null);
 
+        when(securityUtils.getCurrentUser()).thenReturn(invitedUser);
         when(invitationRepository.findByToken("test-token")).thenReturn(Optional.of(invitation));
         when(invitationRepository.save(any(Invitation.class))).thenReturn(invitation);
         doNothing().when(auditService).log(any(), any(), any(), any(), any(), any(), any());
@@ -194,6 +196,7 @@ class InvitationServiceTest {
         contact.setLinkedUser(invitedUser);
         invitation.setContact(contact);
 
+        when(securityUtils.getCurrentUser()).thenReturn(invitedUser);
         when(invitationRepository.findByToken("test-token")).thenReturn(Optional.of(invitation));
         when(invitationRepository.save(any(Invitation.class))).thenReturn(invitation);
         when(contactRepository.save(any(Contact.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -218,8 +221,9 @@ class InvitationServiceTest {
 
     @Test
     void accept_throwsWhenExpired() {
-        invitation.setExpiresAt(LocalDateTime.now().minusDays(1));
+        invitation.setExpiresAt(OffsetDateTime.now(ZoneOffset.UTC).minusDays(1));
 
+        when(securityUtils.getCurrentUser()).thenReturn(invitedUser);
         when(invitationRepository.findByToken("test-token")).thenReturn(Optional.of(invitation));
 
         assertThatThrownBy(() -> invitationService.accept("test-token"))
@@ -230,6 +234,7 @@ class InvitationServiceTest {
 
     @Test
     void decline_setsRechazada() {
+        when(securityUtils.getCurrentUser()).thenReturn(invitedUser);
         when(invitationRepository.findByToken("test-token")).thenReturn(Optional.of(invitation));
         when(invitationRepository.save(any(Invitation.class))).thenReturn(invitation);
         doNothing().when(auditService).log(any(), any(), any(), any(), any(), any(), any());

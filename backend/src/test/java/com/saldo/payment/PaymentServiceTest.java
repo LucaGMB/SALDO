@@ -135,7 +135,7 @@ class PaymentServiceTest {
                 new BigDecimal("300.00"), "USD", null, LocalDate.now(), "Test payment"
         );
 
-        when(debtRepository.findByIdForUser(debt.getId(), currentUser))
+        when(debtRepository.findByIdForUserWithLock(debt.getId(), currentUser))
                 .thenReturn(Optional.of(debt));
         when(paymentRepository.save(any(Payment.class))).thenAnswer(inv -> inv.getArgument(0));
         when(paymentRepository.findByDebtOrderByPaidAtAsc(debt)).thenReturn(List.of());
@@ -157,7 +157,7 @@ class PaymentServiceTest {
                 new BigDecimal("100.00"), "USD", null, LocalDate.now(), null
         );
 
-        when(debtRepository.findByIdForUser(debt.getId(), currentUser))
+        when(debtRepository.findByIdForUserWithLock(debt.getId(), currentUser))
                 .thenReturn(Optional.of(debt));
 
         assertThatThrownBy(() -> paymentService.record(debt.getId(), req))
@@ -170,7 +170,7 @@ class PaymentServiceTest {
                 new BigDecimal("100.00"), "INVALID", null, LocalDate.now(), null
         );
 
-        when(debtRepository.findByIdForUser(debt.getId(), currentUser))
+        when(debtRepository.findByIdForUserWithLock(debt.getId(), currentUser))
                 .thenReturn(Optional.of(debt));
 
         assertThatThrownBy(() -> paymentService.record(debt.getId(), req))
@@ -213,7 +213,7 @@ class PaymentServiceTest {
                 new BigDecimal("1000.00"), "USD", null, LocalDate.now(), "Full payment"
         );
 
-        when(debtRepository.findByIdForUser(debt.getId(), currentUser))
+        when(debtRepository.findByIdForUserWithLock(debt.getId(), currentUser))
                 .thenReturn(Optional.of(debt));
         when(paymentRepository.save(any(Payment.class))).thenAnswer(inv -> inv.getArgument(0));
         when(paymentRepository.findByDebtOrderByPaidAtAsc(debt)).thenReturn(List.of());
@@ -233,7 +233,7 @@ class PaymentServiceTest {
                 new BigDecimal("300.00"), "USD", null, LocalDate.now(), "Partial payment"
         );
 
-        when(debtRepository.findByIdForUser(debt.getId(), currentUser))
+        when(debtRepository.findByIdForUserWithLock(debt.getId(), currentUser))
                 .thenReturn(Optional.of(debt));
         when(paymentRepository.save(any(Payment.class))).thenAnswer(inv -> inv.getArgument(0));
         when(paymentRepository.findByDebtOrderByPaidAtAsc(debt)).thenReturn(List.of());

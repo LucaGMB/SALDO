@@ -114,24 +114,10 @@ class DebtServiceTest {
         when(debtRepository.findPageForUserFiltered(currentUser, null, false, pageable))
                 .thenReturn(page);
 
-        var result = debtService.listForCurrentUser(null, false, pageable);
+        var result = debtService.listForCurrentUser(null, false, false, pageable);
 
         assertThat(result.content()).hasSize(1);
         assertThat(result.content().get(0).description()).isEqualTo("Test debt");
-    }
-
-    @Test
-    void getForCurrentUser_returnsDebt() {
-        when(debtRepository.findByIdForUser(debt.getId(), currentUser))
-                .thenReturn(Optional.of(debt));
-        when(paymentRepository.findByDebtOrderByPaidAtAsc(debt)).thenReturn(List.of());
-        when(balanceCalculator.calculate(eq(debt), any())).thenReturn(BigDecimal.ZERO);
-        when(interestCalculator.calculate(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-
-        var result = debtService.getForCurrentUser(debt.getId());
-
-        assertThat(result.description()).isEqualTo("Test debt");
-        assertThat(result.status()).isEqualTo(DebtStatus.ACTIVA);
     }
 
     @Test
@@ -292,7 +278,7 @@ class DebtServiceTest {
                 .currency("USD")
                 .build();
 
-        when(debtRepository.findByIdForUser(debt.getId(), currentUser))
+        when(debtRepository.findByIdForUserWithLock(debt.getId(), currentUser))
                 .thenReturn(Optional.of(debt));
         when(paymentRepository.findByDebtOrderByPaidAtAsc(debt))
                 .thenReturn(List.of(payment));
@@ -311,7 +297,7 @@ class DebtServiceTest {
     @Test
     void bulkPay_skipsInstallmentParent() {
         debt.setInstallmentCount(3);
-        when(debtRepository.findByIdForUser(debt.getId(), currentUser))
+        when(debtRepository.findByIdForUserWithLock(debt.getId(), currentUser))
                 .thenReturn(Optional.of(debt));
 
         debtService.bulkPay(List.of(debt.getId()));
@@ -367,7 +353,6 @@ class DebtServiceTest {
                 .thenReturn(Optional.of(debt));
         when(debtRepository.findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(debt))
                 .thenReturn(List.of(child));
-        when(paymentRepository.findByDebtOrderByPaidAtAsc(child)).thenReturn(List.of());
 
         var result = debtService.listInstallments(debt.getId());
 

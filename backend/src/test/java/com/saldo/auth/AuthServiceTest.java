@@ -19,7 +19,8 @@ import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -105,14 +106,14 @@ class AuthServiceTest {
         assertThat(saved.getUser()).isEqualTo(user);
         assertThat(saved.isRevoked()).isFalse();
         assertThat(saved.getTokenHash()).isNotEqualTo(plaintext);
-        assertThat(saved.getExpiresAt()).isAfter(LocalDateTime.now());
+        assertThat(saved.getExpiresAt()).isAfter(OffsetDateTime.now(ZoneOffset.UTC));
     }
 
     @Test
     void rotateRefreshToken_rotatesSuccessfully() {
         String plaintext = "abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890";
         String hash = sha256Hex(plaintext);
-        LocalDateTime future = LocalDateTime.now().plusDays(10);
+        OffsetDateTime future = OffsetDateTime.now(ZoneOffset.UTC).plusDays(10);
 
         RefreshToken stored = RefreshToken.builder()
                 .id(UUID.randomUUID())
@@ -155,7 +156,7 @@ class AuthServiceTest {
                 .id(UUID.randomUUID())
                 .user(user)
                 .tokenHash(hash)
-                .expiresAt(LocalDateTime.now().minusDays(1))
+                .expiresAt(OffsetDateTime.now(ZoneOffset.UTC).minusDays(1))
                 .revoked(false)
                 .build();
 
@@ -177,7 +178,7 @@ class AuthServiceTest {
                 .id(UUID.randomUUID())
                 .user(user)
                 .tokenHash(hash)
-                .expiresAt(LocalDateTime.now().plusDays(10))
+                .expiresAt(OffsetDateTime.now(ZoneOffset.UTC).plusDays(10))
                 .revoked(false)
                 .build();
 
@@ -199,7 +200,7 @@ class AuthServiceTest {
                 .id(UUID.randomUUID())
                 .user(user)
                 .tokenHash(hash)
-                .expiresAt(LocalDateTime.now().minusDays(1))
+                .expiresAt(OffsetDateTime.now(ZoneOffset.UTC).minusDays(1))
                 .revoked(false)
                 .build();
 
@@ -219,7 +220,7 @@ class AuthServiceTest {
                 .id(UUID.randomUUID())
                 .user(user)
                 .tokenHash(hash)
-                .expiresAt(LocalDateTime.now().plusDays(10))
+                .expiresAt(OffsetDateTime.now(ZoneOffset.UTC).plusDays(10))
                 .revoked(false)
                 .build();
 

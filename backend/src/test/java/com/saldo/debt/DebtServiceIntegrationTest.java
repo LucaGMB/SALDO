@@ -111,7 +111,7 @@ class DebtServiceIntegrationTest {
         debtService.create(req);
 
         var pageable = PageRequest.of(0, 10);
-        var result = debtService.listForCurrentUser(null, false, pageable);
+        var result = debtService.listForCurrentUser(null, false, false, pageable);
 
         assertThat(result.content()).isNotEmpty();
         assertThat(result.content().get(0).description()).isEqualTo("List test");
@@ -172,7 +172,7 @@ class DebtServiceIntegrationTest {
         debtRepository.save(debt);
 
         var pageable = PageRequest.of(0, 10);
-        var result = debtService.listForCurrentUser(null, false, pageable);
+        var result = debtService.listForCurrentUser(null, false, false, pageable);
 
         assertThat(result.content()).noneMatch(d -> d.id().equals(created.id()));
     }

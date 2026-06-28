@@ -16,7 +16,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.TestPropertySource;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -79,7 +80,7 @@ class InvitationRepositoryTest {
                 .invitedEmail(recipient.getEmail())
                 .token("unique-token-123")
                 .status(InvitationStatus.PENDIENTE)
-                .expiresAt(LocalDateTime.now().plusDays(7))
+                .expiresAt(OffsetDateTime.now(ZoneOffset.UTC).plusDays(7))
                 .build());
     }
 
@@ -151,7 +152,7 @@ class InvitationRepositoryTest {
                 .invitedEmail("other@example.com")
                 .token("unique-token-456")
                 .status(InvitationStatus.PENDIENTE)
-                .expiresAt(LocalDateTime.now().plusDays(7))
+                .expiresAt(OffsetDateTime.now(ZoneOffset.UTC).plusDays(7))
                 .build();
 
         Invitation saved = invitationRepository.save(another);

@@ -58,7 +58,7 @@ class UserServiceTest {
     @Test
     void updateCurrentUser_updatesDisplayName() {
         when(securityUtils.getCurrentUser()).thenReturn(currentUser);
-        var req = new UpdateUserRequest("New Name", null, null);
+        var req = new UpdateUserRequest("New Name", null, null, null);
 
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -71,7 +71,7 @@ class UserServiceTest {
     @Test
     void updateCurrentUser_updatesPreferredCurrency() {
         when(securityUtils.getCurrentUser()).thenReturn(currentUser);
-        var req = new UpdateUserRequest(null, "EUR", null);
+        var req = new UpdateUserRequest(null, "EUR", null, null);
 
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -83,7 +83,7 @@ class UserServiceTest {
     @Test
     void updateCurrentUser_updatesNumberFormat() {
         when(securityUtils.getCurrentUser()).thenReturn(currentUser);
-        var req = new UpdateUserRequest(null, null, "de-DE");
+        var req = new UpdateUserRequest(null, null, "de-DE", null);
 
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 

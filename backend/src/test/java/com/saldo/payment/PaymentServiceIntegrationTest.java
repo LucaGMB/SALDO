@@ -25,13 +25,13 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
-@SpringBootTest
+@SpringBootTest(properties = {"spring.jpa.properties.hibernate.dialect=com.saldo.common.FixedH2Dialect"})
 @TestPropertySource(properties = {
         "spring.datasource.url=jdbc:h2:mem:testpayint;DB_CLOSE_DELAY=-1",
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
-        "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
+        "spring.jpa.database-platform=com.saldo.common.FixedH2Dialect",
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "spring.security.oauth2.client.registration.google.client-id=test",
         "spring.security.oauth2.client.registration.google.client-secret=test",
