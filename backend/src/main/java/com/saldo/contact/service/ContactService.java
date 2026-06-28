@@ -1,6 +1,8 @@
 package com.saldo.contact.service;
 
 import com.saldo.audit.service.AuditService;
+import com.saldo.common.DebtUtils;
+import com.saldo.common.TokenUtils;
 import com.saldo.common.SecurityUtils;
 import com.saldo.common.dto.PageResponse;
 import com.saldo.common.exception.BadRequestException;
@@ -92,12 +94,6 @@ public class ContactService {
         return debts.stream().map(this::toContactDebtItemDto).toList();
     }
 
-    private String resolveParticipantName(com.saldo.user.model.User user, Contact contact) {
-        if (user != null) return user.getDisplayName();
-        if (contact != null) return contact.getFirstName() + (contact.getLastName() != null ? " " + contact.getLastName() : "");
-        return null;
-    }
-
     private ContactDebtItemDto toContactDebtItemDto(Debt debt) {
         var payments = paymentRepository.findByDebtOrderByPaidAtAsc(debt);
         var remaining = balanceCalculator.calculate(debt, payments);
@@ -119,8 +115,8 @@ public class ContactService {
                 debt.isArchived(),
                 debt.getCreatedAt(),
                 debt.getUpdatedAt(),
-                resolveParticipantName(debt.getCreditorUser(), debt.getCreditorContact()),
-                resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact())
+                DebtUtils.resolveParticipantName(debt.getCreditorUser(), debt.getCreditorContact()),
+                DebtUtils.resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact())
         );
     }
 
@@ -234,7 +230,7 @@ public class ContactService {
             return new InviteContactResult("invitation_pending", toDto(contact), null);
         }
 
-        String token = generateToken();
+        String token = TokenUtils.generateSecureToken();
         invitationRepository.save(Invitation.builder()
                 .contact(contact)
                 .invitedBy(currentUser)
@@ -248,6 +244,26 @@ public class ContactService {
         auditService.log(currentUser, "CONTACT", contact.getId(),
                 "invitation", null, targetUser.getId().toString(), "INVITE");
         return new InviteContactResult("invitation_sent", toDto(contact), null);
+    }
+
+    private void accumulateContactBalance(Debt d, Contact contact,
+                                           Map<String, BigDecimal> activeOwedToMe,
+                                           Map<String, BigDecimal> activeIOwe,
+                                           Map<String, BigDecimal> futureOwedToMe,
+                                           Map<String, BigDecimal> futureIOwe) {
+        String currency = d.getOriginalCurrency();
+        BigDecimal amount = d.getOriginalAmount();
+        boolean isFuture = d.getStatus() == DebtStatus.FUTURA;
+        boolean contactIsCreditor = contact.equals(d.getCreditorContact());
+        boolean contactIsDebtor = contact.equals(d.getDebtorContact());
+
+        if (contactIsCreditor) {
+            if (isFuture) futureIOwe.merge(currency, amount, BigDecimal::add);
+            else activeIOwe.merge(currency, amount, BigDecimal::add);
+        } else if (contactIsDebtor) {
+            if (isFuture) futureOwedToMe.merge(currency, amount, BigDecimal::add);
+            else activeOwedToMe.merge(currency, amount, BigDecimal::add);
+        }
     }
 
     @Transactional(readOnly = true)
@@ -266,20 +282,13 @@ public class ContactService {
             Map<String, BigDecimal> futureIOwe = new LinkedHashMap<>();
 
             for (Debt d : debts) {
-                if (d.getInstallmentCount() != null && d.getInstallmentCount() > 0) continue;
-
-                String currency = d.getOriginalCurrency();
-                BigDecimal amount = d.getOriginalAmount();
-                boolean isFuture = d.getStatus() == DebtStatus.FUTURA;
-                boolean contactIsCreditor = contact.equals(d.getCreditorContact());
-                boolean contactIsDebtor = contact.equals(d.getDebtorContact());
-
-                if (contactIsCreditor) {
-                    if (isFuture) futureIOwe.merge(currency, amount, BigDecimal::add);
-                    else activeIOwe.merge(currency, amount, BigDecimal::add);
-                } else if (contactIsDebtor) {
-                    if (isFuture) futureOwedToMe.merge(currency, amount, BigDecimal::add);
-                    else activeOwedToMe.merge(currency, amount, BigDecimal::add);
+                if (d.getInstallmentCount() != null && d.getInstallmentCount() > 0) {
+                    List<Debt> children = debtRepository.findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(d);
+                    for (Debt child : children) {
+                        accumulateContactBalance(child, contact, activeOwedToMe, activeIOwe, futureOwedToMe, futureIOwe);
+                    }
+                } else {
+                    accumulateContactBalance(d, contact, activeOwedToMe, activeIOwe, futureOwedToMe, futureIOwe);
                 }
             }
 
@@ -306,12 +315,6 @@ public class ContactService {
         }
 
         return result;
-    }
-
-    private String generateToken() {
-        byte[] bytes = new byte[32];
-        new java.security.SecureRandom().nextBytes(bytes);
-        return java.util.HexFormat.of().formatHex(bytes);
     }
 
     public ContactDto toDto(Contact contact) {
