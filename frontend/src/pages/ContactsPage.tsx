@@ -90,7 +90,7 @@ function ContactFormDialog({
 
   const { mutate, isPending } = useMutation({
     mutationFn: (values: ContactFormValues) => {
-      const payload: Record<string, unknown> = {
+      const payload = {
         firstName: values.firstName,
         lastName: values.lastName || null,
         nickname: values.nickname || null,
@@ -261,7 +261,7 @@ export default function ContactsPage() {
   const [deleteTarget, setDeleteTarget] = useState<ContactDto | null>(null)
   const [linkingId, setLinkingId] = useState<string | null>(null)
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ['contacts'],
     queryFn: () => listContacts({ size: 100 }),
     refetchInterval: 1000 * 30,
@@ -344,6 +344,12 @@ export default function ContactsPage() {
 
       {isLoading ? (
         <ListSkeleton rows={5} />
+      ) : isError ? (
+        <EmptyState
+          icon={Users}
+          title={t('errors.loadError')}
+          action={{ label: t('errors.retry'), onClick: () => window.location.reload() }}
+        />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={Users}

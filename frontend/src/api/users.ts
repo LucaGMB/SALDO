@@ -6,7 +6,13 @@ export async function getMe(): Promise<UserDto> {
   return data
 }
 
-export async function updateMe(payload: Record<string, unknown>): Promise<UserDto> {
+export interface UpdateMePayload {
+  displayName?: string
+  preferredCurrency?: string
+  numberFormat?: string
+}
+
+export async function updateMe(payload: UpdateMePayload): Promise<UserDto> {
   const { data } = await api.patch<UserDto>('/api/users/me', payload)
   return data
 }

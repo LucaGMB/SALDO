@@ -32,14 +32,59 @@ export async function listInstallments(parentId: string): Promise<InstallmentSum
   return data
 }
 
-export async function createDebt(payload: Record<string, unknown>): Promise<DebtDto> {
+export interface CreateDebtPayload {
+  description: string
+  originalAmount: number
+  originalCurrency: string
+  settlementCurrency: string | null
+  dueDate: string | null
+  estimatedExchangeRate: null
+  manualExchangeRate: null
+  creditorUserId: string | null
+  creditorContactId: string | null
+  debtorUserId: string | null
+  debtorContactId: string | null
+  interestConfig: {
+    interestEnabled: boolean
+    rate: number | null
+    interestType: string | null
+    accrualFrequency: string | null
+    startDate: string | null
+  }
+  recurringConfig: {
+    recurringEnabled: boolean
+    frequency: string | null
+    intervalValue: number | null
+    startDate: string | null
+    endDate: string | null
+    totalInstallments: number | null
+  }
+  installmentConfig: {
+    enabled: boolean
+    dateMode: string
+    totalInstallments: number
+    firstClosingDate: string | null
+    firstDueDate: string | null
+    items: { number: number; amount: number; closingDate: string; dueDate: string }[] | null
+  } | null
+}
+
+export interface UpdateDebtPayload {
+  description?: string
+  originalAmount?: number
+  dueDate?: string | null
+  closingDate?: string | null
+  totalInstallments?: number | null
+}
+
+export async function createDebt(payload: CreateDebtPayload): Promise<DebtDto> {
   const { data } = await api.post<DebtDto>('/api/debts', payload)
   return data
 }
 
 export async function updateDebt(
   id: string,
-  payload: Record<string, unknown>
+  payload: UpdateDebtPayload
 ): Promise<DebtDto> {
   const { data } = await api.patch<DebtDto>(`/api/debts/${id}`, payload)
   return data
