@@ -11,7 +11,7 @@ export interface ListContactsParams {
 export async function listContacts(
   params?: ListContactsParams
 ): Promise<PageResponse<ContactDto>> {
-  const { data } = await api.get<PageResponse<ContactDto>>('/api/v1/v1/contacts', { params })
+  const { data } = await api.get<PageResponse<ContactDto>>('/api/v1/contacts', { params })
   return data
 }
 
@@ -20,14 +20,34 @@ export async function getContact(id: string): Promise<ContactDto> {
   return data
 }
 
-export async function createContact(payload: Record<string, unknown>): Promise<ContactDto> {
+export interface CreateContactPayload {
+  firstName: string
+  lastName: string | null
+  nickname: string | null
+  email: string | null
+  phone: string | null
+  notes: string | null
+  autoAcceptDebts: boolean
+}
+
+export interface UpdateContactPayload {
+  firstName?: string
+  lastName?: string | null
+  nickname?: string | null
+  email?: string | null
+  phone?: string | null
+  notes?: string | null
+  autoAcceptDebts?: boolean
+}
+
+export async function createContact(payload: CreateContactPayload): Promise<ContactDto> {
   const { data } = await api.post<ContactDto>('/api/v1/contacts', payload)
   return data
 }
 
 export async function updateContact(
   id: string,
-  payload: Record<string, unknown>
+  payload: UpdateContactPayload
 ): Promise<ContactDto> {
   const { data } = await api.patch<ContactDto>(`/api/v1/contacts/${id}`, payload)
   return data

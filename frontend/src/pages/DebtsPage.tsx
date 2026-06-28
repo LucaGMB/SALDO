@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Search, CreditCard, Repeat, ChevronDown, ChevronRight, ChevronsUpDown } from 'lucide-react'
@@ -89,7 +89,6 @@ function InstallmentRows({ parentDebt }: { parentDebt: DebtSummaryDto }) {
 export default function DebtsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const { user, setUser } = useAuthStore()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL')
@@ -98,7 +97,7 @@ export default function DebtsPage() {
   const [createOpen, setCreateOpen] = useState(false)
   const [expandedParents, setExpandedParents] = useState<Set<string>>(new Set())
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ['debts', 'list', statusFilter, sortValue, page],
     queryFn: () => {
       const [sortBy, sortDir] = sortValue.split(',')
@@ -143,11 +142,13 @@ export default function DebtsPage() {
     }
   }
 
-  const filtered = search
-    ? debts.filter((d) =>
-        d.description.toLowerCase().includes(search.toLowerCase())
-      )
-    : debts
+  const filtered = useMemo(() => {
+    return search
+      ? debts.filter((d) =>
+          d.description.toLowerCase().includes(search.toLowerCase())
+        )
+      : debts
+  }, [debts, search])
 
   return (
     <div className="space-y-4">
@@ -226,6 +227,12 @@ export default function DebtsPage() {
       {/* List */}
       {isLoading ? (
         <ListSkeleton rows={8} />
+      ) : isError ? (
+        <EmptyState
+          icon={CreditCard}
+          title={t('errors.loadError')}
+          action={{ label: t('errors.retry'), onClick: () => window.location.reload() }}
+        />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={CreditCard}
@@ -305,7 +312,7 @@ export default function DebtsPage() {
                               return next
                             })
                           }}
-                          aria-label={isExpanded ? 'Colapsar cuotas' : 'Expandir cuotas'}
+                          aria-label={isExpanded ? t('debts.collapseInstallments') : t('debts.expandInstallments')}
                         >
                           {isExpanded
                             ? <ChevronDown className="h-4 w-4" />

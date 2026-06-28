@@ -29,15 +29,14 @@ export default function ContactDetailPage() {
 
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [expandedParents, setExpandedParents] = useState<Set<string>>(new Set())
-  const [preferenceSaving, setPreferenceSaving] = useState(false)
 
-  const { data: contact, isLoading: loadingContact } = useQuery({
+  const { data: contact, isLoading: loadingContact, isError: contactError } = useQuery({
     queryKey: ['contacts', id],
     queryFn: () => getContact(id!),
     enabled: !!id,
   })
 
-  const { data: debts, isLoading: loadingDebts } = useQuery({
+  const { data: debts, isLoading: loadingDebts, isError: debtsError } = useQuery({
     queryKey: ['contacts', id, 'debts'],
     queryFn: () => getContactDebts(id!),
     enabled: !!id,
@@ -255,6 +254,12 @@ export default function ContactDetailPage() {
         )}
       </div>
 
+      {contactError && (
+        <div className="rounded-md bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">
+          {t('errors.loadError')}
+        </div>
+      )}
+
       {!isLoading && (Object.keys(balanceSummary.owedToMe).length > 0 || Object.keys(balanceSummary.iOwe).length > 0) && (
         <div className="grid grid-cols-2 gap-3">
           {Object.keys(balanceSummary.owedToMe).length > 0 && (
@@ -329,6 +334,12 @@ export default function ContactDetailPage() {
         <CardContent className="space-y-2">
           {isLoading ? (
             <ListSkeleton rows={4} />
+          ) : debtsError ? (
+            <EmptyState
+              icon={Users}
+              title={t('errors.loadError')}
+              className="py-6"
+            />
           ) : (debts ?? []).length === 0 ? (
             <EmptyState
               icon={Users}

@@ -41,6 +41,9 @@ const en = {
     yesterday: 'Yesterday',
     unknown: 'Unknown',
     me: 'Me',
+    switchToEnglish: 'ES → EN',
+    switchToSpanish: 'EN → ES',
+    to: 'to',
   },
 
   auth: {
@@ -168,6 +171,8 @@ const en = {
     },
     installments: 'Installments',
     noInstallments: 'No installments generated',
+    expandInstallments: 'Expand installments',
+    collapseInstallments: 'Collapse installments',
     installmentN: 'Installment {{n}}',
     paidAmount: 'Paid',
     youAreCreditor: 'You are the creditor',
@@ -276,6 +281,7 @@ const en = {
     from: 'From',
     to: 'To',
     contact: 'Contact',
+    noContactsCreate: 'No contacts. Create one first in the Contacts section.',
     wantsToLink: 'Wants to link their contact',
     youAreCreditor: 'You are the creditor',
     youAreDebtor: 'You are the debtor',
@@ -314,6 +320,7 @@ const en = {
     themeLight: 'Light',
     themeDark: 'Dark',
     themeSystem: 'System',
+    followSystem: 'Follow system preference',
     currencyTitle: 'Preferred currency',
     currencyDescription: 'This currency will be used by default in new debts',
     saveSuccess: 'Changes saved',
@@ -454,6 +461,15 @@ const en = {
     retry: 'Retry',
     somethingWentWrong: 'Something went wrong',
     tryAgain: 'Try again',
+    loadError: 'Error loading data',
+  },
+
+  validation: {
+    required: 'Description is required',
+    enterAmount: 'Enter an amount',
+    positiveAmount: 'Amount must be greater than zero',
+    firstClosingRequired: 'First closing date is required',
+    firstDueRequired: 'First due date is required',
   },
 
   attachments: {
