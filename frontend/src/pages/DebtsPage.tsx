@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -96,7 +96,7 @@ export default function DebtsPage() {
   const [createOpen, setCreateOpen] = useState(false)
   const [expandedParents, setExpandedParents] = useState<Set<string>>(new Set())
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ['debts', 'list', statusFilter, sortValue, page],
     queryFn: () => {
       const [sortBy, sortDir] = sortValue.split(',')
@@ -111,12 +111,14 @@ export default function DebtsPage() {
     refetchInterval: 1000 * 30,
   })
 
-  const debts = data?.content ?? []
-  const filtered = search
-    ? debts.filter((d) =>
-        d.description.toLowerCase().includes(search.toLowerCase())
-      )
-    : debts
+  const filtered = useMemo(() => {
+    const debts = data?.content ?? []
+    return search
+      ? debts.filter((d) =>
+          d.description.toLowerCase().includes(search.toLowerCase())
+        )
+      : debts
+  }, [data, search])
 
   return (
     <div className="space-y-4">
@@ -183,6 +185,12 @@ export default function DebtsPage() {
       {/* List */}
       {isLoading ? (
         <ListSkeleton rows={8} />
+      ) : isError ? (
+        <EmptyState
+          icon={CreditCard}
+          title={t('errors.loadError')}
+          action={{ label: t('errors.retry'), onClick: () => window.location.reload() }}
+        />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={CreditCard}
@@ -262,7 +270,7 @@ export default function DebtsPage() {
                               return next
                             })
                           }}
-                          aria-label={isExpanded ? 'Colapsar cuotas' : 'Expandir cuotas'}
+                          aria-label={isExpanded ? t('debts.collapseInstallments') : t('debts.expandInstallments')}
                         >
                           {isExpanded
                             ? <ChevronDown className="h-4 w-4" />
