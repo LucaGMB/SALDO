@@ -6,7 +6,9 @@ import com.saldo.debt.model.DebtStatus;
 import com.saldo.user.model.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -80,6 +82,15 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
               AND (d.creditorUser = :user OR d.debtorUser = :user OR d.creator = :user)
             """)
     Optional<Debt> findByIdForUser(@Param("id") UUID id, @Param("user") User user);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT d FROM Debt d
+            WHERE d.id = :id
+              AND d.deleted = false
+              AND (d.creditorUser = :user OR d.debtorUser = :user OR d.creator = :user)
+            """)
+    Optional<Debt> findByIdForUserWithLock(@Param("id") UUID id, @Param("user") User user);
 
     List<Debt> findByParentDebtOrderByInstallmentNumberAsc(Debt parentDebt);
 

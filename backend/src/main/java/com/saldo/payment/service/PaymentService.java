@@ -60,7 +60,7 @@ public class PaymentService {
     @Transactional
     public PaymentDto record(UUID debtId, CreatePaymentRequest req) {
         User user = securityUtils.getCurrentUser();
-        Debt debt = debtRepository.findByIdForUser(debtId, user)
+        Debt debt = debtRepository.findByIdForUserWithLock(debtId, user)
                 .orElseThrow(() -> new ResourceNotFoundException("Deuda no encontrada"));
 
         if (debt.getInstallmentCount() != null && debt.getInstallmentCount() > 0) {
