@@ -186,6 +186,16 @@ export default function ContactDetailPage() {
   const allSelected = allSelectableIds.length > 0 && selected.size === allSelectableIds.length
   const isLoading = loadingContact || loadingDebts
 
+  if (!loadingContact && !contact) {
+    return (
+      <EmptyState
+        icon={Users}
+        title={t('errors.notFound')}
+        action={{ label: t('common.back'), onClick: () => navigate('/app/contacts') }}
+      />
+    )
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
@@ -289,7 +299,15 @@ export default function ContactDetailPage() {
                   <div key={debt.id}>
                     <div
                       className="flex items-start gap-3 p-3 rounded-md border border-transparent hover:bg-muted/40 transition-colors cursor-pointer"
+                      role="button"
+                      tabIndex={0}
                       onClick={() => toggleParent(debt.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          toggleParent(debt.id)
+                        }
+                      }}
                     >
                       <div className="mt-0.5 shrink-0 text-muted-foreground">
                         {isExpanded ? (
@@ -342,7 +360,15 @@ export default function ContactDetailPage() {
                                 className={`flex items-center gap-3 px-3 py-2 rounded-md border transition-colors ${
                                   selectable ? 'cursor-pointer hover:bg-muted/60' : 'opacity-60'
                                 } ${instSelected ? 'bg-primary/5 border-primary/30' : 'border-transparent'}`}
+                                role={selectable ? 'button' : undefined}
+                                tabIndex={selectable ? 0 : undefined}
                                 onClick={() => selectable && toggleInstallment(inst.id)}
+                                onKeyDown={(e) => {
+                                  if (selectable && (e.key === 'Enter' || e.key === ' ')) {
+                                    e.preventDefault()
+                                    toggleInstallment(inst.id)
+                                  }
+                                }}
                               >
                                 <div className="shrink-0">
                                   {selectable ? (
@@ -394,7 +420,15 @@ export default function ContactDetailPage() {
                   className={`flex items-start gap-3 p-3 rounded-md border transition-colors cursor-pointer hover:bg-muted/60 ${
                     isSelected ? 'bg-primary/5 border-primary/30' : 'border-transparent'
                   }`}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => toggleDebt(debt.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      toggleDebt(debt.id)
+                    }
+                  }}
                 >
                   <div className="mt-0.5 shrink-0">
                     {isSelected ? (

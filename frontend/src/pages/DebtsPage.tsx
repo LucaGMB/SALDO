@@ -54,7 +54,15 @@ function InstallmentRows({ parentDebt }: { parentDebt: DebtSummaryDto }) {
         <div
           key={inst.id}
           className="flex items-center gap-3 px-3 py-2 rounded-md hover:bg-muted/60 cursor-pointer transition-colors"
+          role="button"
+          tabIndex={0}
           onClick={() => navigate(`/app/debts/${inst.id}`)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              navigate(`/app/debts/${inst.id}`)
+            }
+          }}
         >
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -203,7 +211,15 @@ export default function DebtsPage() {
               <div key={debt.id}>
               <Card
                 className="cursor-pointer hover:bg-muted/50 transition-colors"
+                role="button"
+                tabIndex={0}
                 onClick={() => navigate(`/app/debts/${debt.id}`)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    navigate(`/app/debts/${debt.id}`)
+                  }
+                }}
               >
                 <CardContent className="py-3 px-4">
                   <div className="flex items-start gap-4">
