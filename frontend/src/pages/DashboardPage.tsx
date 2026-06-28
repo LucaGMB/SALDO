@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -17,19 +18,19 @@ export default function DashboardPage() {
   const { t } = useTranslation()
   const { user } = useAuthStore()
 
-  const { data: stats, isLoading: loadingStats } = useQuery({
+  const { data: stats, isLoading: loadingStats, isError: statsError } = useQuery({
     queryKey: ['debts', 'stats'],
     queryFn: () => getDebtStats(),
     refetchInterval: 1000 * 30,
   })
 
-  const { data: overdueDebts, isLoading: loadingOverdue } = useQuery({
+  const { data: overdueDebts, isLoading: loadingOverdue, isError: overdueError } = useQuery({
     queryKey: ['debts', 'attention'],
     queryFn: () => listDebts({ size: 50, sortBy: 'dueDate', sortDir: 'asc' }),
     refetchInterval: 1000 * 30,
   })
 
-  const attentionDebts = (() => {
+  const attentionDebts = useMemo(() => {
     if (!overdueDebts) return []
     const in30Days = new Date()
     in30Days.setDate(in30Days.getDate() + 30)
@@ -45,9 +46,9 @@ export default function DashboardPage() {
         return (a.dueDate ?? '').localeCompare(b.dueDate ?? '')
       })
       .slice(0, 10)
-  })()
+  }, [overdueDebts])
 
-  const { data: recentDebts, isLoading: loadingRecent } = useQuery({
+  const { data: recentDebts, isLoading: loadingRecent, isError: recentError } = useQuery({
     queryKey: ['debts', 'recent'],
     queryFn: () => listDebts({ sortBy: 'updatedAt', sortDir: 'desc', size: 5 }),
     refetchInterval: 1000 * 30,
@@ -77,6 +78,12 @@ export default function DashboardPage() {
           {user ? t('dashboard.welcome', { name: user.displayName || user.email }) : t('dashboard.title')}
         </h1>
       </div>
+
+      {(statsError || overdueError || recentError) && (
+        <div className="rounded-md bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">
+          {t('errors.loadError')}
+        </div>
+      )}
 
       {pendingCount > 0 && (
         <div className="flex items-center justify-between p-4 rounded-lg bg-primary/10 border border-primary/20">
