@@ -27,14 +27,16 @@ import type { InstallmentSummaryDto, DebtStatus } from '@/types/api'
 
 const EDITABLE_STATUSES: DebtStatus[] = ['FUTURA', 'ACTIVA', 'PARCIALMENTE_PAGADA', 'VENCIDA']
 
-const schema = z.object({
-  description: z.string().min(1, 'La descripcion es requerida').max(500),
-  amount: z.number({ message: 'Ingresa un monto' }).positive('El monto debe ser mayor a cero'),
-  closingDate: z.string().optional(),
-  dueDate: z.string().optional(),
-})
+function createSchema(t: (key: string) => string) {
+  return z.object({
+    description: z.string().min(1, t('validation.required')).max(500),
+    amount: z.number({ message: t('validation.enterAmount') }).positive(t('validation.positiveAmount')),
+    closingDate: z.string().optional(),
+    dueDate: z.string().optional(),
+  })
+}
 
-type FormValues = z.infer<typeof schema>
+type FormValues = z.infer<ReturnType<typeof createSchema>>
 
 interface Props {
   open: boolean
@@ -51,7 +53,7 @@ export function EditInstallmentDialog({ open, onOpenChange, installment, parentD
   const canEdit = EDITABLE_STATUSES.includes(installment.status)
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(createSchema(t)),
     defaultValues: {
       description: parentDescription,
       amount: installment.amount,

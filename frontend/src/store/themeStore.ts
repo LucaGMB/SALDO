@@ -17,12 +17,16 @@ function getResolvedTheme(stored: Theme | null): Theme {
   return stored ?? getSystemTheme()
 }
 
+let mqListener: MediaQueryList | null = null
+let mqHandler: ((e: MediaQueryListEvent) => void) | null = null
+
 interface ThemeState {
   stored: Theme | null
   theme: Theme
   setTheme: (theme: Theme) => void
   resetTheme: () => void
   initialize: () => void
+  destroy: () => void
 }
 
 export const useThemeStore = create<ThemeState>()(
@@ -44,14 +48,23 @@ export const useThemeStore = create<ThemeState>()(
         const resolved = getResolvedTheme(stored)
         applyTheme(resolved)
         set({ theme: resolved })
-        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+        mqHandler = () => {
           const current = useThemeStore.getState()
           if (current.stored === null) {
             const sys = getSystemTheme()
             applyTheme(sys)
             set({ theme: sys })
           }
-        })
+        }
+        mqListener = window.matchMedia('(prefers-color-scheme: dark)')
+        mqListener.addEventListener('change', mqHandler)
+      },
+      destroy: () => {
+        if (mqListener && mqHandler) {
+          mqListener.removeEventListener('change', mqHandler)
+          mqListener = null
+          mqHandler = null
+        }
       },
     }),
     {
