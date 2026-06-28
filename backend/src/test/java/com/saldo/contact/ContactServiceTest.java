@@ -8,6 +8,10 @@ import com.saldo.contact.dto.CreateContactRequest;
 import com.saldo.contact.model.Contact;
 import com.saldo.contact.repository.ContactRepository;
 import com.saldo.contact.service.ContactService;
+import com.saldo.debt.repository.DebtRepository;
+import com.saldo.invitation.repository.InvitationRepository;
+import com.saldo.payment.repository.PaymentRepository;
+import com.saldo.payment.service.BalanceCalculator;
 import com.saldo.user.model.User;
 import com.saldo.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +21,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -31,6 +36,10 @@ class ContactServiceTest {
 
     @Mock private ContactRepository contactRepository;
     @Mock private UserRepository userRepository;
+    @Mock private DebtRepository debtRepository;
+    @Mock private InvitationRepository invitationRepository;
+    @Mock private PaymentRepository paymentRepository;
+    @Mock private BalanceCalculator balanceCalculator;
     @Mock private AuditService auditService;
     @Mock private SecurityUtils securityUtils;
 
@@ -98,6 +107,7 @@ class ContactServiceTest {
         Contact contact = Contact.builder().id(id).owner(currentUser).firstName("Test").build();
 
         when(contactRepository.findByIdAndOwner(id, currentUser)).thenReturn(Optional.of(contact));
+        when(debtRepository.findActiveForContact(contact)).thenReturn(Collections.emptyList());
         doNothing().when(auditService).log(any(), any(), any(), any(), any(), any(), any());
 
         contactService.delete(id);

@@ -4,7 +4,7 @@ import com.saldo.debt.model.DebtStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -33,8 +33,8 @@ public record DebtDto(
         boolean archived,
         BigDecimal balance,
         BigDecimal accruedInterest,
-        LocalDateTime createdAt,
-        LocalDateTime updatedAt,
+        OffsetDateTime createdAt,
+        OffsetDateTime updatedAt,
         String creditorName,
         String debtorName
 ) {}

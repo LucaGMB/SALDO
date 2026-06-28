@@ -1,6 +1,6 @@
 package com.saldo.user.dto;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record UserDto(
@@ -10,5 +10,5 @@ public record UserDto(
         String avatarUrl,
         String preferredCurrency,
         String numberFormat,
-        LocalDateTime createdAt
+        OffsetDateTime createdAt
 ) {}

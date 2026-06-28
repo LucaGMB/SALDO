@@ -3,7 +3,7 @@ package com.saldo.invitation.dto;
 import com.saldo.invitation.model.InvitationStatus;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record InvitationDto(
@@ -19,9 +19,9 @@ public record InvitationDto(
         UUID acceptedById,
         String token,
         InvitationStatus status,
-        LocalDateTime expiresAt,
-        LocalDateTime createdAt,
-        LocalDateTime respondedAt,
+        OffsetDateTime expiresAt,
+        OffsetDateTime createdAt,
+        OffsetDateTime respondedAt,
         // contact invitation context
         String contactName,
         // debt invitation context

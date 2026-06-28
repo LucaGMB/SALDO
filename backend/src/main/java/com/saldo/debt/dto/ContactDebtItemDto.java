@@ -4,7 +4,7 @@ import com.saldo.debt.model.DebtStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record ContactDebtItemDto(
@@ -23,8 +23,8 @@ public record ContactDebtItemDto(
         BigDecimal remainingBalance,
         Integer installmentCount,
         boolean archived,
-        LocalDateTime createdAt,
-        LocalDateTime updatedAt,
+        OffsetDateTime createdAt,
+        OffsetDateTime updatedAt,
         String creditorName,
         String debtorName
 ) {}
