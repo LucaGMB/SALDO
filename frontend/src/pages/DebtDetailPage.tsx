@@ -2,18 +2,14 @@ import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
 import {
   ArrowLeft, Archive, Pencil, Plus, TrendingUp, Users, Repeat, Paperclip, Share2,
 } from 'lucide-react'
 import { getDebt, archiveDebt, listDebts, sendDebtInvitation } from '@/api/debts'
 import { EditDebtDialog } from '@/pages/debts/EditDebtDialog'
 import { EditInstallmentDialog } from '@/pages/debts/EditInstallmentDialog'
-import { listPayments, recordPayment } from '@/api/payments'
+import { listPayments } from '@/api/payments'
 import { getAuditLog } from '@/api/audit'
-import { uploadPaymentAttachment } from '@/api/attachments'
 import { getContact } from '@/api/contacts'
 import { useAuthStore } from '@/store/authStore'
 import { toast } from '@/hooks/useToast'
@@ -22,52 +18,18 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Progress } from '@/components/ui/progress'
 import { Badge } from '@/components/ui/badge'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog'
-import {
-  Form,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormControl,
-  FormMessage,
-} from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { DebtStatusBadge } from '@/components/DebtStatusBadge'
 import { CurrencyAmount } from '@/components/CurrencyAmount'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ListSkeleton, CardSkeleton } from '@/components/LoadingSkeleton'
 import { EmptyState } from '@/components/EmptyState'
+import { RecordPaymentDialog } from '@/components/RecordPaymentDialog'
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { format } from 'date-fns'
-
-const CURRENCIES = ['ARS', 'USD', 'EUR', 'BRL', 'UYU', 'USDT'] as const
-
-const paymentSchema = z.object({
-  amount: z.number({ message: 'Ingresa un monto' }).positive(),
-  currency: z.string().min(1),
-  paidAt: z.string().min(1),
-  description: z.string().optional(),
-  exchangeRate: z.number().optional(),
-})
-
-type PaymentFormValues = z.infer<typeof paymentSchema>
 
 function ParticipantName({
   userId,
@@ -104,24 +66,23 @@ export default function DebtDetailPage() {
   const [editOpen, setEditOpen] = useState(false)
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [paymentOpen, setPaymentOpen] = useState(false)
-  const [paymentFile, setPaymentFile] = useState<File | null>(null)
   const [editingInstallment, setEditingInstallment] = useState<string | null>(null)
 
-  const { data: debt, isLoading } = useQuery({
+  const { data: debt, isLoading, isError: debtError } = useQuery({
     queryKey: ['debts', id],
     queryFn: () => getDebt(id!),
     enabled: !!id,
     refetchInterval: 1000 * 30,
   })
 
-  const { data: payments, isLoading: loadingPayments } = useQuery({
+  const { data: payments, isLoading: loadingPayments, isError: paymentsError } = useQuery({
     queryKey: ['payments', id],
     queryFn: () => listPayments(id!),
     enabled: !!id,
     refetchInterval: 1000 * 30,
   })
 
-  const { data: auditLog, isLoading: loadingAudit } = useQuery({
+  const { data: auditLog, isLoading: loadingAudit, isError: auditError } = useQuery({
     queryKey: ['audit', id],
     queryFn: () => getAuditLog('DEBT', id!),
     enabled: !!id,
@@ -175,43 +136,6 @@ export default function DebtDetailPage() {
     onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
   })
 
-  const paymentForm = useForm<PaymentFormValues>({
-    resolver: zodResolver(paymentSchema),
-    defaultValues: {
-      currency: debt?.originalCurrency ?? 'ARS',
-      paidAt: new Date().toISOString().split('T')[0],
-    },
-  })
-
-  const { mutate: doPayment, isPending: recordingPayment } = useMutation({
-    mutationFn: async (values: PaymentFormValues) => {
-      const payment = await recordPayment(id!, {
-        amount: values.amount,
-        currency: values.currency,
-        paidAt: values.paidAt,
-        description: values.description ?? null,
-        exchangeRate: values.exchangeRate ?? null,
-      })
-      if (paymentFile) {
-        await uploadPaymentAttachment(payment.id, paymentFile)
-      }
-      return payment
-    },
-    onSuccess: () => {
-      toast({ title: t('payments.createSuccess') })
-      void queryClient.invalidateQueries({ queryKey: ['payments', id] })
-      void queryClient.invalidateQueries({ queryKey: ['debts', id] })
-      void queryClient.invalidateQueries({ queryKey: ['debts'] })
-      paymentForm.reset({
-        currency: debt?.originalCurrency ?? 'ARS',
-        paidAt: new Date().toISOString().split('T')[0],
-      })
-      setPaymentFile(null)
-      setPaymentOpen(false)
-    },
-    onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
-  })
-
   if (isLoading) {
     return (
       <div className="space-y-4">
@@ -221,7 +145,7 @@ export default function DebtDetailPage() {
     )
   }
 
-  if (!debt) {
+  if (debtError || !debt) {
     return (
       <EmptyState
         title={t('errors.notFound')}
@@ -351,93 +275,12 @@ export default function DebtDetailPage() {
           </div>
         )}
 
-        {/* Payment dialog (reused) */}
-        <Dialog open={paymentOpen} onOpenChange={setPaymentOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{t('payments.newPayment')}</DialogTitle>
-            </DialogHeader>
-            <Form {...paymentForm}>
-              <form onSubmit={paymentForm.handleSubmit((v) => doPayment(v))} className="space-y-4">
-                <FormField
-                  control={paymentForm.control}
-                  name="amount"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('common.amount')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          {...field}
-                          value={field.value ?? ''}
-                          onChange={(e) => field.onChange(parseFloat(e.target.value))}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={paymentForm.control}
-                  name="currency"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('common.currency')}</FormLabel>
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {CURRENCIES.map((c) => (
-                            <SelectItem key={c} value={c}>{c}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={paymentForm.control}
-                  name="paidAt"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('common.date')}</FormLabel>
-                      <FormControl>
-                        <Input type="date" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={paymentForm.control}
-                  name="description"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('common.description')} ({t('common.optional')})</FormLabel>
-                      <FormControl>
-                        <Input {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <DialogFooter>
-                  <Button type="button" variant="outline" onClick={() => setPaymentOpen(false)}>
-                    {t('common.cancel')}
-                  </Button>
-                  <Button type="submit" disabled={recordingPayment}>
-                    {recordingPayment ? t('common.saving') : t('payments.newPayment')}
-                  </Button>
-                </DialogFooter>
-              </form>
-            </Form>
-          </DialogContent>
-        </Dialog>
+        <RecordPaymentDialog
+          debtId={debt.id}
+          open={paymentOpen}
+          onOpenChange={setPaymentOpen}
+          defaultCurrency={debt.originalCurrency}
+        />
       </div>
     )
   }
@@ -657,7 +500,7 @@ export default function DebtDetailPage() {
                   <span className="text-sm font-medium">
                     {debt.originalCurrency}
                     {debt.settlementCurrency !== debt.originalCurrency
-                      ? ` → ${debt.settlementCurrency}`
+                      ? ` ${t('common.to')} ${debt.settlementCurrency}`
                       : ''}
                   </span>
                 </div>
@@ -793,6 +636,8 @@ export default function DebtDetailPage() {
 
           {loadingPayments ? (
             <ListSkeleton rows={4} />
+          ) : paymentsError ? (
+            <EmptyState title={t('errors.loadError')} />
           ) : (payments?.content.length ?? 0) === 0 ? (
             <EmptyState
               title={t('payments.noPayments')}
@@ -958,6 +803,8 @@ export default function DebtDetailPage() {
           <h2 className="text-lg font-semibold mb-4">{t('common.history')}</h2>
           {loadingAudit ? (
             <ListSkeleton rows={6} />
+          ) : auditError ? (
+            <EmptyState title={t('errors.loadError')} />
           ) : (auditLog?.content.length ?? 0) === 0 ? (
             <EmptyState title={t('common.noData')} />
           ) : (
@@ -1025,148 +872,14 @@ export default function DebtDetailPage() {
         loading={archiving}
       />
 
-      {/* Add Payment Dialog */}
-      <Dialog open={paymentOpen} onOpenChange={setPaymentOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('payments.newPayment')}</DialogTitle>
-          </DialogHeader>
-          <Form {...paymentForm}>
-            <form
-              onSubmit={paymentForm.handleSubmit((v) => doPayment(v))}
-              className="space-y-4"
-            >
-              <div className="grid grid-cols-2 gap-3">
-                <FormField
-                  control={paymentForm.control}
-                  name="amount"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('payments.amount')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          placeholder="0.00"
-                          value={Number.isNaN(field.value) ? '' : field.value}
-                          onChange={(e) => {
-                            const val = e.target.valueAsNumber;
-                            field.onChange(Number.isNaN(val) ? undefined : val);
-                          }}
-                          onBlur={field.onBlur}
-                          name={field.name}
-                          ref={field.ref}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={paymentForm.control}
-                  name="currency"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('common.currency')}</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {CURRENCIES.map((c) => (
-                            <SelectItem key={c} value={c}>
-                              {c}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              <FormField
-                control={paymentForm.control}
-                name="paidAt"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('payments.paidAt')}</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={paymentForm.control}
-                name="description"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>
-                      {t('common.description')} ({t('common.optional')})
-                    </FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={paymentForm.control}
-                name="exchangeRate"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>
-                      {t('payments.exchangeRate')} ({t('common.optional')})
-                    </FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        step="0.0001"
-                        placeholder="1.0"
-                        value={Number.isNaN(field.value) ? '' : (field.value ?? '')}
-                        onChange={(e) => {
-                          const val = e.target.valueAsNumber;
-                          field.onChange(Number.isNaN(val) ? undefined : val);
-                        }}
-                        onBlur={field.onBlur}
-                        name={field.name}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormItem>
-                <FormLabel>{t('attachments.uploadReceipt')} ({t('common.optional')})</FormLabel>
-                <FormControl>
-                  <Input
-                    type="file"
-                    accept="image/*,application/pdf"
-                    onChange={(e) => setPaymentFile(e.target.files?.[0] ?? null)}
-                  />
-                </FormControl>
-                {paymentFile && (
-                  <p className="text-xs text-muted-foreground truncate">{paymentFile.name}</p>
-                )}
-              </FormItem>
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => { setPaymentOpen(false); setPaymentFile(null) }}>
-                  {t('common.cancel')}
-                </Button>
-                <Button type="submit" disabled={recordingPayment}>
-                  {recordingPayment ? t('common.saving') : t('payments.confirmRecord')}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
+      <RecordPaymentDialog
+        debtId={debt.id}
+        open={paymentOpen}
+        onOpenChange={setPaymentOpen}
+        defaultCurrency={debt.originalCurrency}
+        showExchangeRate
+        showFileUpload
+      />
 
     </div>
   )

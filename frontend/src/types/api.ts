@@ -34,6 +34,7 @@ export interface UserDto {
   avatarUrl: string | null
   preferredCurrency: string
   numberFormat: string | null
+  installmentsExpandedDefault: boolean
   createdAt: string
   updatedAt: string
 }

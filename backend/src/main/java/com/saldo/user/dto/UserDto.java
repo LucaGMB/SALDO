@@ -1,8 +1,11 @@
 package com.saldo.user.dto;
 
-import java.time.LocalDateTime;
+import io.swagger.v3.oas.annotations.media.Schema;
+
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
+@Schema(description = "User profile information")
 public record UserDto(
         UUID id,
         String email,
@@ -10,5 +13,6 @@ public record UserDto(
         String avatarUrl,
         String preferredCurrency,
         String numberFormat,
-        LocalDateTime createdAt
+        boolean installmentsExpandedDefault,
+        OffsetDateTime createdAt
 ) {}

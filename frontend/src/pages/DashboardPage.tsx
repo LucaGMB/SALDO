@@ -1,7 +1,8 @@
+import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, CreditCard, Inbox } from 'lucide-react'
+import { AlertTriangle, CalendarClock, Inbox } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { listDebts, getDebtStats } from '@/api/debts'
 import { listReceived } from '@/api/invitations'
@@ -10,26 +11,26 @@ import { Button } from '@/components/ui/button'
 import { DebtStatusBadge } from '@/components/DebtStatusBadge'
 import { CurrencyAmount } from '@/components/CurrencyAmount'
 import { StatsSkeleton, ListSkeleton } from '@/components/LoadingSkeleton'
-import { EmptyState } from '@/components/EmptyState'
+
 import { format } from 'date-fns'
 
 export default function DashboardPage() {
   const { t } = useTranslation()
   const { user } = useAuthStore()
 
-  const { data: stats, isLoading: loadingStats } = useQuery({
+  const { data: stats, isLoading: loadingStats, isError: statsError } = useQuery({
     queryKey: ['debts', 'stats'],
     queryFn: () => getDebtStats(),
     refetchInterval: 1000 * 30,
   })
 
-  const { data: overdueDebts, isLoading: loadingOverdue } = useQuery({
+  const { data: overdueDebts, isLoading: loadingOverdue, isError: overdueError } = useQuery({
     queryKey: ['debts', 'attention'],
     queryFn: () => listDebts({ size: 50, sortBy: 'dueDate', sortDir: 'asc' }),
     refetchInterval: 1000 * 30,
   })
 
-  const attentionDebts = (() => {
+  const attentionDebts = useMemo(() => {
     if (!overdueDebts) return []
     const in30Days = new Date()
     in30Days.setDate(in30Days.getDate() + 30)
@@ -45,11 +46,11 @@ export default function DashboardPage() {
         return (a.dueDate ?? '').localeCompare(b.dueDate ?? '')
       })
       .slice(0, 10)
-  })()
+  }, [overdueDebts])
 
-  const { data: recentDebts, isLoading: loadingRecent } = useQuery({
-    queryKey: ['debts', 'recent'],
-    queryFn: () => listDebts({ sortBy: 'updatedAt', sortDir: 'desc', size: 5 }),
+  const { data: upcomingInstallments, isLoading: loadingUpcoming } = useQuery({
+    queryKey: ['debts', 'upcoming-installments'],
+    queryFn: () => listDebts({ childOnly: true, sortBy: 'dueDate', sortDir: 'asc', size: 10 }),
     refetchInterval: 1000 * 30,
   })
 
@@ -68,7 +69,7 @@ export default function DashboardPage() {
   const futureIOwe = stats?.futureIOwe ?? {}
   const nextMonthOwedToMe = stats?.nextMonthOwedToMe ?? {}
   const nextMonthIOwe = stats?.nextMonthIOwe ?? {}
-  const isLoading = loadingStats || loadingOverdue || loadingRecent
+  const isLoading = loadingStats || loadingOverdue || loadingUpcoming
 
   return (
     <div className="space-y-6">
@@ -77,6 +78,12 @@ export default function DashboardPage() {
           {user ? t('dashboard.welcome', { name: user.displayName || user.email }) : t('dashboard.title')}
         </h1>
       </div>
+
+      {(statsError || overdueError) && (
+        <div className="rounded-md bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">
+          {t('errors.loadError')}
+        </div>
+      )}
 
       {pendingCount > 0 && (
         <div className="flex items-center justify-between p-4 rounded-lg bg-primary/10 border border-primary/20">
@@ -245,25 +252,23 @@ export default function DashboardPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <CardTitle className="text-base flex items-center gap-2">
-              <CreditCard className="h-4 w-4 text-primary" />
-              {t('dashboard.recentActivity')}
+              <CalendarClock className="h-4 w-4 text-primary" />
+              {t('dashboard.upcomingDebts')}
             </CardTitle>
             <Button size="sm" variant="ghost" asChild>
               <Link to="/app/debts">{t('dashboard.viewAll')}</Link>
             </Button>
           </CardHeader>
           <CardContent>
-            {loadingRecent ? (
+            {loadingUpcoming ? (
               <ListSkeleton rows={5} />
-            ) : (recentDebts?.content.length ?? 0) === 0 ? (
-              <EmptyState
-                icon={CreditCard}
-                title={t('dashboard.noActivity')}
-                className="py-6"
-              />
+            ) : (upcomingInstallments?.content.length ?? 0) === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">
+                {t('dashboard.noUpcoming')}
+              </p>
             ) : (
               <div className="space-y-2">
-                {recentDebts?.content.map((debt) => (
+                {upcomingInstallments?.content.map((debt) => (
                   <Link
                     key={debt.id}
                     to={`/app/debts/${debt.id}`}
@@ -271,7 +276,9 @@ export default function DashboardPage() {
                   >
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-foreground truncate">
-                        {debt.description}
+                        {debt.installmentNumber != null
+                          ? `${debt.description} - ${t('debts.installmentN', { n: debt.installmentNumber })}`
+                          : debt.description}
                       </p>
                       <div className="flex items-center gap-2 mt-1 flex-wrap">
                         <DebtStatusBadge status={debt.status} />

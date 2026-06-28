@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '@/store/authStore'
 import { getMe } from '@/api/users'
-import { TOKEN_KEY } from '@/lib/axios'
+import { setAccessToken } from '@/lib/axios'
+import axios from 'axios'
 
 export default function AuthCallbackPage() {
   const { t } = useTranslation()
@@ -17,20 +18,26 @@ export default function AuthCallbackPage() {
 
     async function processCallback() {
       const params = new URLSearchParams(window.location.search)
-      const token = params.get('token')
+      const code = params.get('code')
 
-      if (!token) {
+      if (!code) {
         navigate('/login?error=callback_failed', { replace: true })
         return
       }
 
       try {
-        localStorage.setItem(TOKEN_KEY, token)
+        const { data } = await axios.post<{ accessToken: string }>(
+          '/api/auth/callback-exchange',
+          null,
+          { params: { code } }
+        )
+
+        const token = data.accessToken
+        setAccessToken(token)
         const user = await getMe()
         setAuth(token, user)
         navigate('/app/dashboard', { replace: true })
       } catch {
-        localStorage.removeItem(TOKEN_KEY)
         navigate('/login?error=callback_failed', { replace: true })
       }
     }

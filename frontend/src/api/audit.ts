@@ -12,7 +12,7 @@ export async function getAuditLog(
   entityId: string,
   params?: GetAuditLogParams
 ): Promise<PageResponse<AuditLogDto>> {
-  const { data } = await api.get<PageResponse<AuditLogDto>>('/api/audit', {
+  const { data } = await api.get<PageResponse<AuditLogDto>>('/api/v1/audit', {
     params: { entityType, entityId, ...params },
   })
   return data

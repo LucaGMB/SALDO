@@ -8,13 +8,13 @@ interface PresignedUrlResponse {
 }
 
 export async function listAttachments(debtId: string): Promise<AttachmentDto[]> {
-  const { data } = await api.get<AttachmentDto[]>(`/api/debts/${debtId}/attachments`)
+  const { data } = await api.get<AttachmentDto[]>(`/api/v1/debts/${debtId}/attachments`)
   return data
 }
 
 export async function uploadAttachment(debtId: string, file: File): Promise<AttachmentDto> {
   const presign = await api.post<PresignedUrlResponse>(
-    `/api/debts/${debtId}/attachments/presign`,
+    `/api/v1/debts/${debtId}/attachments/uploads`,
     null,
     {
       params: {
@@ -33,7 +33,7 @@ export async function uploadAttachment(debtId: string, file: File): Promise<Atta
     headers: { 'Content-Type': file.type },
   })
 
-  const { data } = await api.get<AttachmentDto[]>(`/api/debts/${debtId}/attachments`)
+  const { data } = await api.get<AttachmentDto[]>(`/api/v1/debts/${debtId}/attachments`)
   const attachment = data.find((a) => a.id === presign.data.attachmentId)
   if (!attachment) throw new Error('Attachment not found after upload')
   return attachment
@@ -41,7 +41,7 @@ export async function uploadAttachment(debtId: string, file: File): Promise<Atta
 
 export async function uploadPaymentAttachment(paymentId: string, file: File): Promise<AttachmentDto> {
   const presign = await api.post<PresignedUrlResponse>(
-    `/api/payments/${paymentId}/attachments/presign`,
+    `/api/v1/payments/${paymentId}/attachments/uploads`,
     null,
     {
       params: {
@@ -58,17 +58,17 @@ export async function uploadPaymentAttachment(paymentId: string, file: File): Pr
     headers: { 'Content-Type': file.type },
   })
 
-  const { data } = await api.get<AttachmentDto[]>(`/api/payments/${paymentId}/attachments`)
+  const { data } = await api.get<AttachmentDto[]>(`/api/v1/payments/${paymentId}/attachments`)
   const attachment = data.find((a) => a.id === presign.data.attachmentId)
   if (!attachment) throw new Error('Attachment not found after upload')
   return attachment
 }
 
 export async function deleteAttachment(id: string): Promise<void> {
-  await api.delete(`/api/attachments/${id}`)
+  await api.delete(`/api/v1/attachments/${id}`)
 }
 
 export async function getDownloadUrl(id: string): Promise<string> {
-  const { data } = await api.get<string>(`/api/attachments/${id}/download-url`)
+  const { data } = await api.get<string>(`/api/v1/attachments/${id}/download`)
   return data
 }

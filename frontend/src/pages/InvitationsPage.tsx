@@ -187,13 +187,13 @@ export default function InvitationsPage() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
 
-  const { data: sent, isLoading: loadingSent } = useQuery({
+  const { data: sent, isLoading: loadingSent, isError: sentError } = useQuery({
     queryKey: ['invitations', 'sent'],
     queryFn: () => listSent(),
     refetchInterval: 1000 * 30,
   })
 
-  const { data: received, isLoading: loadingReceived } = useQuery({
+  const { data: received, isLoading: loadingReceived, isError: receivedError } = useQuery({
     queryKey: ['invitations', 'received'],
     queryFn: () => listReceived(),
     refetchInterval: 1000 * 30,
@@ -248,6 +248,8 @@ export default function InvitationsPage() {
         <CardContent>
           {loadingReceived ? (
             <ListSkeleton rows={3} />
+          ) : receivedError ? (
+            <EmptyState icon={Inbox} title={t('errors.loadError')} className="py-6" />
           ) : (received?.content.length ?? 0) === 0 ? (
             <EmptyState icon={Inbox} title={t('invitations.noReceived')} className="py-6" />
           ) : (
@@ -274,6 +276,8 @@ export default function InvitationsPage() {
         <CardContent>
           {loadingSent ? (
             <ListSkeleton rows={3} />
+          ) : sentError ? (
+            <EmptyState icon={Send} title={t('errors.loadError')} className="py-6" />
           ) : (sent?.content.length ?? 0) === 0 ? (
             <EmptyState icon={Send} title={t('invitations.noSent')} className="py-6" />
           ) : (

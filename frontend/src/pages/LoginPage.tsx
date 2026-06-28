@@ -72,7 +72,7 @@ export default function LoginPage() {
 
         <div className="text-center">
           <Button variant="ghost" size="sm" onClick={toggleLanguage} className="font-mono text-xs">
-            {i18n.language.startsWith('es') ? 'ES → EN' : 'EN → ES'}
+            {i18n.language.startsWith('es') ? t('common.switchToEnglish') : t('common.switchToSpanish')}
           </Button>
         </div>
       </div>
