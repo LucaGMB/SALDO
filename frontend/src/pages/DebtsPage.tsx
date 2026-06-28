@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Search, CreditCard, Repeat, ChevronDown, ChevronRight, ChevronsUpDown } from 'lucide-react'
@@ -89,7 +89,6 @@ function InstallmentRows({ parentDebt }: { parentDebt: DebtSummaryDto }) {
 export default function DebtsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const { user, setUser } = useAuthStore()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL')

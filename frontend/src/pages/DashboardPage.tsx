@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { DebtStatusBadge } from '@/components/DebtStatusBadge'
 import { CurrencyAmount } from '@/components/CurrencyAmount'
 import { StatsSkeleton, ListSkeleton } from '@/components/LoadingSkeleton'
-import { EmptyState } from '@/components/EmptyState'
+
 import { format } from 'date-fns'
 
 export default function DashboardPage() {
@@ -79,7 +79,7 @@ export default function DashboardPage() {
         </h1>
       </div>
 
-      {(statsError || overdueError || recentError) && (
+      {(statsError || overdueError) && (
         <div className="rounded-md bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">
           {t('errors.loadError')}
         </div>

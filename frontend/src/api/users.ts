@@ -10,14 +10,15 @@ export interface UpdateMePayload {
   displayName?: string
   preferredCurrency?: string
   numberFormat?: string
+  installmentsExpandedDefault?: boolean
 }
 
 export async function updateMe(payload: UpdateMePayload): Promise<UserDto> {
-  const { data } = await api.patch<UserDto>('/api/users/me', payload)
+  const { data } = await api.patch<UserDto>('/api/v1/users/me', payload)
   return data
 }
 
 export async function updateInstallmentsPreference(expanded: boolean): Promise<UserDto> {
-  const { data } = await api.patch<UserDto>('/api/users/me', { installmentsExpandedDefault: expanded })
+  const { data } = await api.patch<UserDto>('/api/v1/users/me', { installmentsExpandedDefault: expanded })
   return data
 }
