@@ -76,6 +76,7 @@ const en = {
     totalDebt: 'Total you owe',
     pendingInvitations: 'Pending invitations',
     recentActivity: 'Recent activity',
+    upcomingDebts: 'Upcoming installments',
     overdueDebts: 'Overdue debts',
     upcomingDue: 'Upcoming due dates',
     noActivity: 'No recent activity',
@@ -226,6 +227,9 @@ const en = {
     netZero: 'settled',
     netPositive: 'transfers you',
     netNegative: 'you transfer',
+    payToday: 'Pay today',
+    collapseAll: 'Collapse all',
+    expandAll: 'Expand all',
   },
 
   payments: {

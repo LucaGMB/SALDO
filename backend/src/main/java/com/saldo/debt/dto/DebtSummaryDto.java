@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @Schema(description = "Summary view of a debt for list display")
@@ -28,8 +28,8 @@ public record DebtSummaryDto(
         @Schema(description = "Total installment count") Integer installmentCount,
         @Schema(description = "Whether the debt is archived") boolean archived,
         @Schema(description = "Whether recurring is enabled") boolean recurringEnabled,
-        @Schema(description = "Creation timestamp") LocalDateTime createdAt,
-        @Schema(description = "Last update timestamp") LocalDateTime updatedAt,
+        @Schema(description = "Creation timestamp") OffsetDateTime createdAt,
+        @Schema(description = "Last update timestamp") OffsetDateTime updatedAt,
         @Schema(description = "Creditor display name") String creditorName,
         @Schema(description = "Debtor display name") String debtorName
 ) {}

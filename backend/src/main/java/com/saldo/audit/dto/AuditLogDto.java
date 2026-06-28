@@ -2,7 +2,7 @@ package com.saldo.audit.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @Schema(description = "Audit log entry tracking changes to entities")
@@ -16,5 +16,5 @@ public record AuditLogDto(
         @Schema(description = "Previous value") String oldValue,
         @Schema(description = "New value") String newValue,
         @Schema(description = "Action type: CREATE, UPDATE, DELETE, STATUS_CHANGE") String action,
-        @Schema(description = "Timestamp of the change") LocalDateTime createdAt
+        @Schema(description = "Timestamp of the change") OffsetDateTime createdAt
 ) {}

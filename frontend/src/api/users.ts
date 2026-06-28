@@ -7,6 +7,11 @@ export async function getMe(): Promise<UserDto> {
 }
 
 export async function updateMe(payload: Record<string, unknown>): Promise<UserDto> {
-  const { data } = await api.patch<UserDto>('/api/v1/users/me', payload)
+  const { data } = await api.patch<UserDto>('/api/users/me', payload)
+  return data
+}
+
+export async function updateInstallmentsPreference(expanded: boolean): Promise<UserDto> {
+  const { data } = await api.patch<UserDto>('/api/users/me', { installmentsExpandedDefault: expanded })
   return data
 }

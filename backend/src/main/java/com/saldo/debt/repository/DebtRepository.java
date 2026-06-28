@@ -6,7 +6,9 @@ import com.saldo.debt.model.DebtStatus;
 import com.saldo.user.model.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -19,7 +21,11 @@ import java.util.UUID;
 public interface DebtRepository extends JpaRepository<Debt, UUID> {
 
     @Query("""
-            SELECT d FROM Debt d
+            SELECT DISTINCT d FROM Debt d
+            LEFT JOIN FETCH d.creditorUser
+            LEFT JOIN FETCH d.debtorUser
+            LEFT JOIN FETCH d.creditorContact
+            LEFT JOIN FETCH d.debtorContact
             WHERE d.deleted = false
               AND (d.creditorUser = :user OR d.debtorUser = :user OR d.creator = :user)
             ORDER BY d.createdAt DESC
@@ -28,6 +34,10 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
 
     @Query("""
             SELECT d FROM Debt d
+            LEFT JOIN FETCH d.creditorUser
+            LEFT JOIN FETCH d.debtorUser
+            LEFT JOIN FETCH d.creditorContact
+            LEFT JOIN FETCH d.debtorContact
             WHERE d.deleted = false
               AND (d.creditorUser = :user OR d.debtorUser = :user OR d.creator = :user)
             """)
@@ -35,6 +45,10 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
 
     @Query("""
             SELECT d FROM Debt d
+            LEFT JOIN FETCH d.creditorUser
+            LEFT JOIN FETCH d.debtorUser
+            LEFT JOIN FETCH d.creditorContact
+            LEFT JOIN FETCH d.debtorContact
             WHERE d.deleted = false
               AND d.status = :status
               AND (d.creditorUser = :user OR d.debtorUser = :user OR d.creator = :user)
@@ -44,6 +58,10 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
 
     @Query("""
             SELECT d FROM Debt d
+            LEFT JOIN FETCH d.creditorUser
+            LEFT JOIN FETCH d.debtorUser
+            LEFT JOIN FETCH d.creditorContact
+            LEFT JOIN FETCH d.debtorContact
             WHERE d.deleted = false
               AND d.parentDebt IS NULL
               AND (:status IS NULL OR d.status = :status)
@@ -57,6 +75,10 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
 
     @Query("""
             SELECT d FROM Debt d
+            LEFT JOIN FETCH d.creditorUser
+            LEFT JOIN FETCH d.debtorUser
+            LEFT JOIN FETCH d.creditorContact
+            LEFT JOIN FETCH d.debtorContact
             WHERE d.deleted = false
               AND d.status = :status
               AND d.dueDate <= :today
@@ -67,6 +89,10 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
 
     @Query("""
             SELECT d FROM Debt d
+            LEFT JOIN FETCH d.creditorUser
+            LEFT JOIN FETCH d.debtorUser
+            LEFT JOIN FETCH d.creditorContact
+            LEFT JOIN FETCH d.debtorContact
             WHERE d.deleted = false
               AND d.status = 'FUTURA'
               AND d.closingDate <= :today
@@ -75,11 +101,24 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
 
     @Query("""
             SELECT d FROM Debt d
+            LEFT JOIN FETCH d.creditorUser
+            LEFT JOIN FETCH d.debtorUser
+            LEFT JOIN FETCH d.creditorContact
+            LEFT JOIN FETCH d.debtorContact
             WHERE d.id = :id
               AND d.deleted = false
               AND (d.creditorUser = :user OR d.debtorUser = :user OR d.creator = :user)
             """)
     Optional<Debt> findByIdForUser(@Param("id") UUID id, @Param("user") User user);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT d FROM Debt d
+            WHERE d.id = :id
+              AND d.deleted = false
+              AND (d.creditorUser = :user OR d.debtorUser = :user OR d.creator = :user)
+            """)
+    Optional<Debt> findByIdForUserWithLock(@Param("id") UUID id, @Param("user") User user);
 
     List<Debt> findByParentDebtOrderByInstallmentNumberAsc(Debt parentDebt);
 
@@ -87,6 +126,10 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
 
     @Query("""
             SELECT d FROM Debt d
+            LEFT JOIN FETCH d.creditorUser
+            LEFT JOIN FETCH d.debtorUser
+            LEFT JOIN FETCH d.creditorContact
+            LEFT JOIN FETCH d.debtorContact
             WHERE d.deleted = false
               AND d.archived = false
               AND d.status NOT IN ('PAGADA', 'ARCHIVADA', 'BORRADOR')
@@ -96,6 +139,10 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
 
     @Query("""
             SELECT d FROM Debt d
+            LEFT JOIN FETCH d.creditorUser
+            LEFT JOIN FETCH d.debtorUser
+            LEFT JOIN FETCH d.creditorContact
+            LEFT JOIN FETCH d.debtorContact
             WHERE d.deleted = false
               AND d.archived = false
               AND d.status NOT IN ('PAGADA', 'ARCHIVADA', 'BORRADOR')
@@ -105,6 +152,10 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
 
     @Query("""
             SELECT d FROM Debt d
+            LEFT JOIN FETCH d.creditorUser
+            LEFT JOIN FETCH d.debtorUser
+            LEFT JOIN FETCH d.creditorContact
+            LEFT JOIN FETCH d.debtorContact
             WHERE d.deleted = false
               AND (d.creditorContact = :contact OR d.debtorContact = :contact)
             """)
@@ -112,6 +163,10 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
 
     @Query("""
             SELECT d FROM Debt d
+            LEFT JOIN FETCH d.creditorUser
+            LEFT JOIN FETCH d.debtorUser
+            LEFT JOIN FETCH d.creditorContact
+            LEFT JOIN FETCH d.debtorContact
             WHERE d.deleted = false
               AND d.archived = false
               AND d.parentDebt IS NULL
@@ -123,6 +178,10 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
 
     @Query("""
             SELECT d FROM Debt d
+            LEFT JOIN FETCH d.creditorUser
+            LEFT JOIN FETCH d.debtorUser
+            LEFT JOIN FETCH d.creditorContact
+            LEFT JOIN FETCH d.debtorContact
             WHERE d.deleted = false
               AND d.archived = false
               AND d.parentDebt IS NULL
@@ -134,12 +193,29 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
 
     @Query("""
             SELECT d FROM Debt d
+            LEFT JOIN FETCH d.creditorUser
+            LEFT JOIN FETCH d.debtorUser
+            LEFT JOIN FETCH d.creditorContact
+            LEFT JOIN FETCH d.debtorContact
             WHERE d.deleted = false
               AND d.archived = false
               AND d.status IN ('FUTURA', 'ACTIVA', 'VENCIDA', 'PARCIALMENTE_PAGADA')
               AND (d.creditorContact = :contact OR d.debtorContact = :contact)
             """)
     List<Debt> findActiveForContact(@Param("contact") Contact contact);
+
+    @Query("""
+            SELECT d FROM Debt d
+            LEFT JOIN FETCH d.creditorUser
+            LEFT JOIN FETCH d.debtorUser
+            LEFT JOIN FETCH d.creditorContact
+            LEFT JOIN FETCH d.debtorContact
+            LEFT JOIN FETCH d.parentDebt
+            WHERE d.deleted = false
+              AND d.parentDebt IS NOT NULL
+              AND (d.creditorUser = :user OR d.debtorUser = :user OR d.creator = :user)
+            """)
+    Page<Debt> findChildInstallmentsForUser(@Param("user") User user, Pageable pageable);
 
     @Modifying
     @Query("UPDATE Debt d SET d.creditorContact = NULL WHERE d.creditorContact = :contact")

@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @Schema(description = "Debt item associated with a contact")
@@ -25,8 +25,8 @@ public record ContactDebtItemDto(
         @Schema(description = "Remaining balance") BigDecimal remainingBalance,
         @Schema(description = "Installment count") Integer installmentCount,
         @Schema(description = "Whether archived") boolean archived,
-        @Schema(description = "Creation timestamp") LocalDateTime createdAt,
-        @Schema(description = "Last update timestamp") LocalDateTime updatedAt,
+        @Schema(description = "Creation timestamp") OffsetDateTime createdAt,
+        @Schema(description = "Last update timestamp") OffsetDateTime updatedAt,
         @Schema(description = "Creditor display name") String creditorName,
         @Schema(description = "Debtor display name") String debtorName
 ) {}

@@ -26,6 +26,7 @@ import java.util.Arrays;
 public class AuthController {
 
     private final AuthService authService;
+    private final com.saldo.auth.service.OneTimeCodeService oneTimeCodeService;
 
     @Value("${app.refresh-token.expiration-days}")
     private int refreshTokenExpirationDays;
@@ -44,6 +45,12 @@ public class AuthController {
 
         response.addHeader("Set-Cookie", refreshCookie(newRefreshToken).toString());
 
+        return ResponseEntity.ok(new AuthResponse(accessToken));
+    }
+
+    @PostMapping("/callback-exchange")
+    public ResponseEntity<AuthResponse> callbackExchange(@org.springframework.web.bind.annotation.RequestParam String code) {
+        String accessToken = oneTimeCodeService.redeem(code);
         return ResponseEntity.ok(new AuthResponse(accessToken));
     }
 

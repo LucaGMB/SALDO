@@ -6,6 +6,7 @@ export interface ListDebtsParams {
   size?: number
   status?: string
   showArchived?: boolean
+  childOnly?: boolean
   sortBy?: string
   sortDir?: string
 }

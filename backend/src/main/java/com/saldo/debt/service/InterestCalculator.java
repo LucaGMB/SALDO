@@ -14,6 +14,11 @@ import java.time.temporal.ChronoUnit;
 @Component
 public class InterestCalculator {
 
+    private static final MathContext MC = MathContext.DECIMAL64;
+    private static final BigDecimal ONE = BigDecimal.ONE;
+    private static final BigDecimal ONE_HUNDRED = new BigDecimal("100");
+    private static final BigDecimal DAYS_IN_YEAR = new BigDecimal("365");
+
     public BigDecimal calculate(InterestConfig config, BigDecimal principal, LocalDate to) {
         if (config == null || !Boolean.TRUE.equals(config.getInterestEnabled())) {
             return BigDecimal.ZERO;
@@ -26,23 +31,32 @@ public class InterestCalculator {
         long days = ChronoUnit.DAYS.between(from, to);
         if (days <= 0) return BigDecimal.ZERO;
 
-        double t = days / 365.0;
-        double r = config.getRate().doubleValue() / 100.0;
-        double p = principal.doubleValue();
+        BigDecimal t = BigDecimal.valueOf(days).divide(DAYS_IN_YEAR, MC);
+        BigDecimal r = config.getRate().divide(ONE_HUNDRED, MC);
 
-        double interest;
+        BigDecimal interest;
         if (config.getInterestType() == InterestType.COMPOUND) {
             int n = periodsPerYear(config.getAccrualFrequency());
-            interest = p * (Math.pow(1.0 + r / n, n * t) - 1.0);
+            BigDecimal nBD = BigDecimal.valueOf(n);
+            BigDecimal base = ONE.add(r.divide(nBD, MC));
+            BigDecimal exponent = nBD.multiply(t, MC);
+            BigDecimal factor = pow(base, exponent);
+            interest = principal.multiply(factor.subtract(ONE, MC), MC);
         } else {
-            interest = p * r * t;
+            interest = principal.multiply(r, MC).multiply(t, MC);
         }
 
-        if (Double.isNaN(interest) || Double.isInfinite(interest)) {
-            return BigDecimal.ZERO;
-        }
+        return interest.setScale(4, RoundingMode.HALF_UP);
+    }
 
-        return BigDecimal.valueOf(interest).setScale(4, RoundingMode.HALF_UP);
+    private BigDecimal pow(BigDecimal base, BigDecimal exponent) {
+        try {
+            return base.pow(exponent.intValueExact(), MC);
+        } catch (ArithmeticException e) {
+            return BigDecimal.valueOf(
+                Math.pow(base.doubleValue(), exponent.doubleValue())
+            );
+        }
     }
 
     private int periodsPerYear(AccrualFrequency frequency) {

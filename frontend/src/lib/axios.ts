@@ -1,9 +1,16 @@
 import axios from 'axios'
 
-export const TOKEN_KEY = 'saldo_access_token'
-
+let accessToken: string | null = null
 let isRefreshing = false
 let refreshPromise: Promise<string> | null = null
+
+export function setAccessToken(token: string | null) {
+  accessToken = token
+}
+
+export function getAccessToken(): string | null {
+  return accessToken
+}
 
 function getTokenExpiry(token: string): number | null {
   try {
@@ -28,12 +35,12 @@ async function doRefresh(): Promise<string> {
     .post<{ accessToken: string }>('/api/v1/auth/refresh', null, { withCredentials: true })
     .then(({ data }) => {
       const newToken = data.accessToken
-      localStorage.setItem(TOKEN_KEY, newToken)
+      setAccessToken(newToken)
       api.defaults.headers.common.Authorization = `Bearer ${newToken}`
       return newToken
     })
     .catch((err) => {
-      localStorage.removeItem(TOKEN_KEY)
+      setAccessToken(null)
       window.location.href = '/login'
       return Promise.reject(err)
     })
@@ -51,7 +58,7 @@ const api = axios.create({
 })
 
 api.interceptors.request.use(async (config) => {
-  let token = localStorage.getItem(TOKEN_KEY)
+  let token = accessToken
   if (token && isTokenExpiringSoon(token)) {
     token = await doRefresh()
   }

@@ -37,15 +37,16 @@ public class DebtController {
     @ApiResponse(responseCode = "401", description = "Missing or expired JWT")
     @GetMapping
     public ResponseEntity<PageResponse<DebtSummaryDto>> list(
-            @RequestParam(required = false) @Parameter(description = "Filter by debt status") DebtStatus status,
-            @RequestParam(defaultValue = "false") @Parameter(description = "Include archived debts") boolean showArchived,
-            @RequestParam(defaultValue = "0") @Parameter(description = "Page number (0-indexed)") int page,
-            @RequestParam(defaultValue = "20") @Parameter(description = "Page size") int size,
-            @RequestParam(defaultValue = "createdAt") @Parameter(description = "Sort field") String sortBy,
-            @RequestParam(defaultValue = "desc") @Parameter(description = "Sort direction: asc or desc") String sortDir) {
+            @RequestParam(required = false) DebtStatus status,
+            @RequestParam(defaultValue = "false") boolean showArchived,
+            @RequestParam(defaultValue = "false") boolean childOnly,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDir) {
         Sort sort = sortDir.equalsIgnoreCase("asc") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
         Pageable pageable = PageRequest.of(page, size, sort);
-        return ResponseEntity.ok(debtService.listForCurrentUser(status, showArchived, pageable));
+        return ResponseEntity.ok(debtService.listForCurrentUser(status, showArchived, childOnly, pageable));
     }
 
     @Operation(summary = "Get debt statistics",
@@ -128,7 +129,7 @@ public class DebtController {
     @ApiResponse(responseCode = "404", description = "Debt not found")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable @Parameter(description = "Debt ID") UUID id) {
-        debtService.archive(id);
+        debtService.delete(id);
         return ResponseEntity.noContent().build();
     }
 }

@@ -40,15 +40,4 @@ public class UserController {
         return ResponseEntity.ok(userService.updateCurrentUser(request));
     }
 
-    @Operation(summary = "Search user by email",
-            description = "Looks up a user by their email address.")
-    @ApiResponse(responseCode = "200", description = "User found")
-    @ApiResponse(responseCode = "401", description = "Missing or expired JWT")
-    @ApiResponse(responseCode = "404", description = "User not found")
-    @GetMapping("/search")
-    public ResponseEntity<UserDto> search(@RequestParam @Parameter(description = "Email address to search") String email) {
-        return userService.findByEmail(email)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
-    }
 }

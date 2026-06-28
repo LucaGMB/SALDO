@@ -63,8 +63,8 @@ app:
   minio:
     enabled: ${MINIO_ENABLED:false}
     endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
-    access-key: ${MINIO_ACCESS_KEY:minioadmin}
-    secret-key: ${MINIO_SECRET_KEY:minioadmin}
+    access-key: ${MINIO_ACCESS_KEY}
+    secret-key: ${MINIO_SECRET_KEY}
     bucket: ${MINIO_BUCKET:saldo}
     max-file-size-mb: ${MINIO_MAX_FILE_SIZE_MB:10}
 

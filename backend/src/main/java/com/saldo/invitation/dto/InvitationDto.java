@@ -4,7 +4,7 @@ import com.saldo.invitation.model.InvitationStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @Schema(description = "Invitation details (debt or contact sharing)")
@@ -21,9 +21,9 @@ public record InvitationDto(
         @Schema(description = "ID of the user who accepted") UUID acceptedById,
         @Schema(description = "Invitation token") String token,
         @Schema(description = "Current status: PENDIENTE, ACEPTADA, DECLINADA, CANCELADA") InvitationStatus status,
-        @Schema(description = "Expiration timestamp") LocalDateTime expiresAt,
-        @Schema(description = "Creation timestamp") LocalDateTime createdAt,
-        @Schema(description = "Response timestamp") LocalDateTime respondedAt,
+        @Schema(description = "Expiration timestamp") OffsetDateTime expiresAt,
+        @Schema(description = "Creation timestamp") OffsetDateTime createdAt,
+        @Schema(description = "Response timestamp") OffsetDateTime respondedAt,
         @Schema(description = "Contact name (for contact invitations)") String contactName,
         @Schema(description = "Debt description (for debt invitations)") String debtDescription,
         @Schema(description = "Debt amount (for debt invitations)") BigDecimal debtAmount,
