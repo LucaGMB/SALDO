@@ -19,7 +19,8 @@ import org.springframework.test.context.TestPropertySource;
         "app.refresh-token.expiration-days=30",
         "app.frontend-url=http://localhost:5173",
         "app.cors.allowed-origins=http://localhost:5173",
-        "app.minio.enabled=false"
+        "app.minio.enabled=false",
+        "spring.flyway.enabled=false"
 })
 class SaldoApplicationTests {
 
