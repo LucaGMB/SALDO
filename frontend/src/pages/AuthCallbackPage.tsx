@@ -27,7 +27,7 @@ export default function AuthCallbackPage() {
 
       try {
         const { data } = await axios.post<{ accessToken: string }>(
-          '/api/auth/callback-exchange',
+          '/api/v1/auth/callback-exchange',
           null,
           { params: { code } }
         )
