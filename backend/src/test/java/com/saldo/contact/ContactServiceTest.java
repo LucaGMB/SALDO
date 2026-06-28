@@ -102,7 +102,7 @@ class ContactServiceTest {
     }
 
     @Test
-    void delete_removesContact() {
+    void delete_removesContact_whenNoActiveDebts() {
         UUID id = UUID.randomUUID();
         Contact contact = Contact.builder().id(id).owner(currentUser).firstName("Test").build();
 
@@ -112,6 +112,8 @@ class ContactServiceTest {
 
         contactService.delete(id);
 
+        verify(debtRepository).clearCreditorContact(contact);
+        verify(debtRepository).clearDebtorContact(contact);
         verify(contactRepository).delete(contact);
     }
 }
