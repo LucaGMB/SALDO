@@ -4,6 +4,7 @@ import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/rea
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, Pencil, CheckSquare, Square, Loader2, ChevronDown, ChevronRight, CalendarClock, Users } from 'lucide-react'
 import { format } from 'date-fns'
+import { parseLocalDate } from '@/lib/utils'
 import { getContact, getContactDebts } from '@/api/contacts'
 import { bulkPayDebts, listInstallments } from '@/api/debts'
 import { updateMe } from '@/api/users'
@@ -460,7 +461,7 @@ export default function ContactDetailPage() {
                                     <DebtStatusBadge status={inst.status} />
                                     {inst.dueDate && (
                                       <span className="text-xs text-muted-foreground">
-                                        {format(new Date(inst.dueDate), 'dd/MM/yyyy')}
+                                        {format(parseLocalDate(inst.dueDate), 'dd/MM/yyyy')}
                                       </span>
                                     )}
                                   </div>
@@ -525,7 +526,7 @@ export default function ContactDetailPage() {
                       </Badge>
                       {debt.dueDate && (
                         <span className="text-xs text-muted-foreground">
-                          {format(new Date(debt.dueDate), 'dd/MM/yyyy')}
+                          {format(parseLocalDate(debt.dueDate), 'dd/MM/yyyy')}
                         </span>
                       )}
                     </div>
