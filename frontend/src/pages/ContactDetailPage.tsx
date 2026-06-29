@@ -183,6 +183,19 @@ export default function ContactDetailPage() {
     }
   }
 
+  useEffect(() => {
+    if (user?.installmentsExpandedDefault && allParentIds.length > 0 && expandedParents.size === 0) {
+      setExpandedParents(new Set(allParentIds))
+    }
+  }, [user?.installmentsExpandedDefault, allParentIds])
+
+  const { mutate: savePreference } = useMutation({
+    mutationFn: (expanded: boolean) => updateMe({ installmentsExpandedDefault: expanded }),
+    onSuccess: (userData) => {
+      setUser(userData)
+    },
+  })
+
   const allSelected = allSelectableIds.length > 0 && selected.size === allSelectableIds.length
   const allExpanded = allParentIds.length > 0 && expandedParents.size === allParentIds.length
   const isLoading = loadingContact || loadingDebts
@@ -196,19 +209,6 @@ export default function ContactDetailPage() {
       />
     )
   }
-
-  useEffect(() => {
-    if (user?.installmentsExpandedDefault && allParentIds.length > 0 && expandedParents.size === 0) {
-      setExpandedParents(new Set(allParentIds))
-    }
-  }, [user?.installmentsExpandedDefault, allParentIds])
-
-  const { mutate: savePreference } = useMutation({
-    mutationFn: (expanded: boolean) => updateMe({ installmentsExpandedDefault: expanded }),
-    onSuccess: (userData) => {
-      setUser(userData)
-    },
-  })
 
   function toggleAllParents() {
     if (allExpanded) {
