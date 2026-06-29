@@ -549,7 +549,10 @@ export default function ContactDetailPage() {
       </Card>
 
       {selected.size > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 p-3 sm:p-4 bg-background border-t shadow-lg flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 sm:gap-4 z-10">
+        <div
+          className="fixed bottom-0 right-0 p-3 sm:p-4 bg-background border-t shadow-lg flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 sm:gap-4 z-10"
+          style={{ left: 'var(--sidebar-width, 0px)' }}
+        >
           <div className="min-w-0 overflow-hidden flex-1">
             <p className="text-sm font-medium text-foreground flex items-center gap-1">
               <span className="shrink-0">{selected.size}</span>
