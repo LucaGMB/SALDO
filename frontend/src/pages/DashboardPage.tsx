@@ -13,6 +13,7 @@ import { CurrencyAmount } from '@/components/CurrencyAmount'
 import { StatsSkeleton, ListSkeleton } from '@/components/LoadingSkeleton'
 
 import { format } from 'date-fns'
+import { parseLocalDate } from '@/lib/utils'
 
 export default function DashboardPage() {
   const { t } = useTranslation()
@@ -222,7 +223,7 @@ export default function DashboardPage() {
                         )}
                         {debt.dueDate && (
                           <p className="text-xs text-muted-foreground">
-                            {format(new Date(debt.dueDate), 'dd/MM/yyyy')}
+                            {format(parseLocalDate(debt.dueDate), 'dd/MM/yyyy')}
                           </p>
                         )}
                       </div>
@@ -274,7 +275,7 @@ export default function DashboardPage() {
                         <DebtStatusBadge status={debt.status} />
                         {debt.dueDate ? (
                           <span className="text-xs text-muted-foreground">
-                            {format(new Date(debt.dueDate), 'dd/MM/yyyy')}
+                            {format(parseLocalDate(debt.dueDate), 'dd/MM/yyyy')}
                           </span>
                         ) : (
                           <span className="text-xs text-muted-foreground">—</span>

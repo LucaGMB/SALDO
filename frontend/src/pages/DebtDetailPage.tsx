@@ -30,6 +30,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { format } from 'date-fns'
+import { parseLocalDate } from '@/lib/utils'
 
 function ParticipantName({
   userId,
@@ -214,7 +215,7 @@ export default function DebtDetailPage() {
             <Card>
               <CardContent className="py-3 px-4">
                 <p className="text-xs text-muted-foreground">{t('debts.closingDate')}</p>
-                <p className="font-medium">{format(new Date(debt.closingDate), 'dd/MM/yyyy')}</p>
+                <p className="font-medium">{format(parseLocalDate(debt.closingDate), 'dd/MM/yyyy')}</p>
               </CardContent>
             </Card>
           )}
@@ -222,7 +223,7 @@ export default function DebtDetailPage() {
             <Card>
               <CardContent className="py-3 px-4">
                 <p className="text-xs text-muted-foreground">{t('debts.dueDate')}</p>
-                <p className="font-medium">{format(new Date(debt.dueDate), 'dd/MM/yyyy')}</p>
+                <p className="font-medium">{format(parseLocalDate(debt.dueDate), 'dd/MM/yyyy')}</p>
               </CardContent>
             </Card>
           )}
@@ -491,7 +492,7 @@ export default function DebtDetailPage() {
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">{t('debts.dueDate')}</span>
                     <span className="text-sm font-medium">
-                      {format(new Date(debt.dueDate), 'dd/MM/yyyy')}
+                      {format(parseLocalDate(debt.dueDate), 'dd/MM/yyyy')}
                     </span>
                   </div>
                 )}
@@ -541,7 +542,7 @@ export default function DebtDetailPage() {
                   <div>
                     <p className="text-xs text-muted-foreground">{t('debts.interest.startDate')}</p>
                     <p className="font-medium">
-                      {format(new Date(debt.interestConfig.startDate), 'dd/MM/yyyy')}
+                      {format(parseLocalDate(debt.interestConfig.startDate), 'dd/MM/yyyy')}
                     </p>
                   </div>
                 )}
@@ -575,7 +576,7 @@ export default function DebtDetailPage() {
                   <div>
                     <p className="text-xs text-muted-foreground">{t('debts.recurring.endDate')}</p>
                     <p className="font-medium">
-                      {format(new Date(debt.recurringConfig.endDate), 'dd/MM/yyyy')}
+                      {format(parseLocalDate(debt.recurringConfig.endDate), 'dd/MM/yyyy')}
                     </p>
                   </div>
                 )}
@@ -713,12 +714,12 @@ export default function DebtDetailPage() {
                               <DebtStatusBadge status={inst.status} />
                               {inst.closingDate && (
                                 <span className="text-xs text-muted-foreground">
-                                  {t('debts.closingDate')}: {format(new Date(inst.closingDate), 'dd/MM/yyyy')}
+                                  {t('debts.closingDate')}: {format(parseLocalDate(inst.closingDate), 'dd/MM/yyyy')}
                                 </span>
                               )}
                               {inst.dueDate && (
                                 <span className="text-xs text-muted-foreground">
-                                  {t('debts.dueDate')}: {format(new Date(inst.dueDate), 'dd/MM/yyyy')}
+                                  {t('debts.dueDate')}: {format(parseLocalDate(inst.dueDate), 'dd/MM/yyyy')}
                                 </span>
                               )}
                               {inst.amountPaid > 0 && (
@@ -779,7 +780,7 @@ export default function DebtDetailPage() {
                             <DebtStatusBadge status={inst.status} />
                             {inst.dueDate && (
                               <span className="text-xs text-muted-foreground">
-                                {t('debts.dueDate')}: {format(new Date(inst.dueDate), 'dd/MM/yyyy')}
+                                {t('debts.dueDate')}: {format(parseLocalDate(inst.dueDate), 'dd/MM/yyyy')}
                               </span>
                             )}
                           </div>

@@ -25,6 +25,7 @@ import { ListSkeleton } from '@/components/LoadingSkeleton'
 import { EmptyState } from '@/components/EmptyState'
 import { CreateDebtDialog } from '@/pages/debts/CreateDebtDialog'
 import { format } from 'date-fns'
+import { parseLocalDate } from '@/lib/utils'
 
 type StatusFilter = 'ALL' | DebtStatus
 
@@ -73,7 +74,7 @@ function InstallmentRows({ parentDebt }: { parentDebt: DebtSummaryDto }) {
               <DebtStatusBadge status={inst.status} />
               {inst.dueDate && (
                 <span className="text-xs text-muted-foreground">
-                  {t('debts.dueDate')}: {format(new Date(inst.dueDate), 'dd/MM/yyyy')}
+                  {t('debts.dueDate')}: {format(parseLocalDate(inst.dueDate), 'dd/MM/yyyy')}
                 </span>
               )}
               {inst.amountPaid > 0 && (
@@ -302,7 +303,7 @@ export default function DebtsPage() {
                         )}
                         {debt.dueDate && (
                           <span className="text-xs text-muted-foreground">
-                            {t('debts.dueDate')}: {format(new Date(debt.dueDate), 'dd/MM/yyyy')}
+                            {t('debts.dueDate')}: {format(parseLocalDate(debt.dueDate), 'dd/MM/yyyy')}
                           </span>
                         )}
                       </div>
