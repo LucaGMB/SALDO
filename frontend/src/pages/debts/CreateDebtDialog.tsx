@@ -130,6 +130,8 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
 
   const creditorType = form.watch('creditorType')
   const debtorType = form.watch('debtorType')
+  const watchedDebtorContactId = form.watch('debtorContactId')
+  const watchedCreditorContactId = form.watch('creditorContactId')
   const installmentsCount = form.watch('installmentsCount')
   const installmentsDateMode = form.watch('installmentsDateMode')
   const installmentsItems = form.watch('installmentsItems') ?? []
@@ -138,7 +140,6 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
   const { data: contacts } = useQuery({
     queryKey: ['contacts'],
     queryFn: () => listContacts({ size: 100 }),
-    enabled: open,
   })
 
   const { data: recentDebts } = useQuery({
@@ -161,17 +162,17 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
 
   useEffect(() => {
     if (!open || !bestContactId) return
-    if (creditorType === 'contact' && !form.getValues('creditorContactId')) {
+    if (creditorType === 'contact' && !watchedCreditorContactId) {
       form.setValue('creditorContactId', bestContactId)
     }
-  }, [open, creditorType, bestContactId, form])
+  }, [open, creditorType, bestContactId, watchedCreditorContactId, form])
 
   useEffect(() => {
     if (!open || !bestContactId) return
-    if (debtorType === 'contact' && !form.getValues('debtorContactId')) {
+    if (debtorType === 'contact' && !watchedDebtorContactId) {
       form.setValue('debtorContactId', bestContactId)
     }
-  }, [open, debtorType, bestContactId, form])
+  }, [open, debtorType, bestContactId, watchedDebtorContactId, form])
 
   const { mutate, isPending } = useMutation({
     mutationFn: (values: FormValues) => {
@@ -412,7 +413,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                               {t('contacts.noContactsCreate')}
                             </p>
                           ) : (
-                            <Select onValueChange={field.onChange} value={field.value ?? ''}>
+                            <Select onValueChange={field.onChange} value={watchedCreditorContactId ?? ''}>
                               <FormControl>
                                 <SelectTrigger>
                                   <SelectValue placeholder={t('contacts.titleSingular')} />
@@ -471,7 +472,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                               {t('contacts.noContactsCreate')}
                             </p>
                           ) : (
-                            <Select onValueChange={field.onChange} value={field.value ?? ''}>
+                            <Select onValueChange={field.onChange} value={watchedDebtorContactId ?? ''}>
                               <FormControl>
                                 <SelectTrigger>
                                   <SelectValue placeholder={t('contacts.titleSingular')} />
