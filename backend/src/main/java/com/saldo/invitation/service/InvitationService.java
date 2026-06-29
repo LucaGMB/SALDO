@@ -175,9 +175,17 @@ public class InvitationService {
     @Transactional(readOnly = true)
     public PageResponse<InvitationDto> listSentPaged(Pageable pageable) {
         User user = securityUtils.getCurrentUser();
-        return PageResponse.from(
-                invitationRepository.findByInvitedBy(user, pageable).map(this::toDto)
-        );
+        List<InvitationDto> dtos = invitationRepository.findByInvitedByWithFetch(user)
+                .stream().map(this::toDto).toList();
+        int page = pageable.getPageNumber();
+        int size = pageable.getPageSize();
+        int total = dtos.size();
+        int from = Math.min(page * size, total);
+        int to = Math.min(from + size, total);
+        List<InvitationDto> pageContent = dtos.subList(from, to);
+        org.springframework.data.domain.PageImpl<InvitationDto> springPage =
+                new org.springframework.data.domain.PageImpl<>(pageContent, pageable, total);
+        return PageResponse.from(springPage);
     }
 
     @Transactional(readOnly = true)
