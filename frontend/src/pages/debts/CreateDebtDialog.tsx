@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '@/store/authStore'
 import { createDebt, listDebts } from '@/api/debts'
 import { listContacts } from '@/api/contacts'
+import { listCards } from '@/api/cards'
 import { toast } from '@/hooks/useToast'
 import {
   Dialog,
@@ -38,13 +39,6 @@ import { Label } from '@/components/ui/label'
 
 const CURRENCIES = ['ARS', 'USD', 'EUR', 'BRL', 'UYU', 'USDT'] as const
 
-const installmentItemSchema = z.object({
-  number: z.number().int().positive(),
-  amount: z.number().positive(),
-  closingDate: z.string().min(1),
-  dueDate: z.string().min(1),
-})
-
 function createSchema(t: (key: string) => string) {
   return z
     .object({
@@ -69,11 +63,10 @@ function createSchema(t: (key: string) => string) {
       recurringEndDate: z.string().optional(),
       recurringTotalInstallments: z.number().int().positive().optional(),
       installmentsEnabled: z.boolean(),
-      installmentsCount: z.number().int().min(2).optional(),
-      installmentsDateMode: z.enum(['AUTO', 'MANUAL']).optional(),
+      installmentsCount: z.number().int().min(1).optional(),
       installmentsFirstClosing: z.string().optional(),
       installmentsFirstDue: z.string().optional(),
-      installmentsItems: z.array(installmentItemSchema).optional(),
+      cardId: z.number().optional(),
     })
     .refine((d) => !(d.creditorType === 'contact' && !d.creditorContactId), {
       message: t('errors.selectContact'),
@@ -88,11 +81,11 @@ function createSchema(t: (key: string) => string) {
       path: ['debtorType'],
     })
     .refine(
-      (d) => !(d.installmentsEnabled && d.installmentsDateMode === 'AUTO' && !d.installmentsFirstClosing),
+      (d) => !(d.installmentsEnabled && !d.installmentsFirstClosing),
       { message: t('validation.firstClosingRequired'), path: ['installmentsFirstClosing'] }
     )
     .refine(
-      (d) => !(d.installmentsEnabled && d.installmentsDateMode === 'AUTO' && !d.installmentsFirstDue),
+      (d) => !(d.installmentsEnabled && !d.installmentsFirstDue),
       { message: t('validation.firstDueRequired'), path: ['installmentsFirstDue'] }
     )
 }
@@ -123,8 +116,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
       interestEnabled: false,
       recurringEnabled: false,
       installmentsEnabled: false,
-      installmentsCount: 3,
-      installmentsDateMode: 'AUTO',
+      installmentsCount: 1,
     },
   })
 
@@ -133,9 +125,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
   const watchedDebtorContactId = form.watch('debtorContactId')
   const watchedCreditorContactId = form.watch('creditorContactId')
   const installmentsCount = form.watch('installmentsCount')
-  const installmentsDateMode = form.watch('installmentsDateMode')
-  const installmentsItems = form.watch('installmentsItems') ?? []
-  const totalAmount = form.watch('originalAmount')
+  const selectedCardId = form.watch('cardId')
 
   const { data: contacts } = useQuery({
     queryKey: ['contacts'],
@@ -148,6 +138,19 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
     enabled: open,
     staleTime: 1000 * 60 * 5,
   })
+
+  const { data: cards = [] } = useQuery({
+    queryKey: ['cards'],
+    queryFn: listCards,
+  })
+
+  useEffect(() => {
+    if (!installmentsEnabled) return
+    const card = cards.find((c) => c.id === selectedCardId)
+    if (!card) return
+    if (card.currentClosingDate) form.setValue('installmentsFirstClosing', card.currentClosingDate)
+    if (card.currentDueDate) form.setValue('installmentsFirstDue', card.currentDueDate)
+  }, [selectedCardId, installmentsEnabled, cards, form])
 
   const bestContactId = useMemo(() => {
     const contactList = contacts?.content ?? []
@@ -210,11 +213,12 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
         installmentConfig: values.installmentsEnabled
           ? {
               enabled: true,
-              dateMode: values.installmentsDateMode ?? 'AUTO',
-              totalInstallments: values.installmentsCount ?? 2,
-              firstClosingDate: values.installmentsDateMode === 'AUTO' ? (values.installmentsFirstClosing ?? null) : null,
-              firstDueDate: values.installmentsDateMode === 'AUTO' ? (values.installmentsFirstDue ?? null) : null,
-              items: values.installmentsDateMode === 'MANUAL' ? (values.installmentsItems ?? []) : null,
+              dateMode: 'AUTO',
+              totalInstallments: values.installmentsCount ?? 1,
+              firstClosingDate: values.installmentsFirstClosing ?? null,
+              firstDueDate: values.installmentsFirstDue ?? null,
+              items: null,
+              cardId: values.cardId ?? null,
             }
           : null,
       }
@@ -223,7 +227,15 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
     onSuccess: () => {
       toast({ title: t('debts.createSuccess') })
       void queryClient.invalidateQueries({ queryKey: ['debts'] })
-      form.reset()
+      form.reset({
+        originalCurrency: user?.preferredCurrency ?? 'ARS',
+        creditorType: 'me',
+        debtorType: 'contact',
+        interestEnabled: false,
+        recurringEnabled: false,
+        installmentsEnabled: false,
+        installmentsCount: 1,
+      })
       setInterestEnabled(false)
       setRecurringEnabled(false)
       setInstallmentsEnabled(false)
@@ -731,56 +743,94 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
               )}
             </Card>
 
-            {/* Installments (credit card) */}
+            {/* Con tarjeta */}
             <Card>
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-sm">{t('debts.installmentsConfig')}</CardTitle>
+                  <CardTitle className="text-sm">{t('cards.withCard')}</CardTitle>
                   <Switch
                     checked={installmentsEnabled}
                     onCheckedChange={(v) => {
                       setInstallmentsEnabled(v)
                       form.setValue('installmentsEnabled', v)
+                      if (!v) {
+                        form.setValue('cardId', undefined)
+                        form.setValue('installmentsFirstClosing', undefined)
+                        form.setValue('installmentsFirstDue', undefined)
+                      }
                     }}
                   />
                 </div>
               </CardHeader>
               {installmentsEnabled && (
                 <CardContent className="space-y-3 border-t pt-3">
+                  <FormField
+                    control={form.control}
+                    name="cardId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t('cards.titleSingular')}</FormLabel>
+                        {cards.length === 0 ? (
+                          <p className="text-xs text-muted-foreground">{t('cards.noCardsCreate')}</p>
+                        ) : (
+                          <Select
+                            onValueChange={(v) => field.onChange(Number(v))}
+                            value={field.value != null ? String(field.value) : ''}
+                          >
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder={t('cards.selectCard')} />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {cards.map((c) => (
+                                <SelectItem key={c.id} value={String(c.id)}>
+                                  {c.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="installmentsCount"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t('debts.installmentsCount')}</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min="1"
+                            placeholder="1"
+                            value={Number.isNaN(field.value) ? '' : (field.value ?? '')}
+                            onChange={(e) => {
+                              const val = e.target.valueAsNumber
+                              field.onChange(Number.isNaN(val) ? undefined : val)
+                            }}
+                            onBlur={field.onBlur}
+                            name={field.name}
+                            ref={field.ref}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
                   <div className="grid grid-cols-2 gap-3">
                     <FormField
                       control={form.control}
-                      name="installmentsCount"
+                      name="installmentsFirstClosing"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>{t('debts.installmentsCount')}</FormLabel>
+                          <FormLabel>{t('debts.installmentsFirstClosing')}</FormLabel>
                           <FormControl>
-                            <Input
-                              type="number"
-                              min="2"
-                              placeholder="3"
-                              value={Number.isNaN(field.value) ? '' : (field.value ?? '')}
-                              onChange={(e) => {
-                                const val = e.target.valueAsNumber
-                                const count = Number.isNaN(val) ? undefined : val
-                                field.onChange(count)
-                                if (installmentsDateMode === 'MANUAL' && count && count >= 2) {
-                                  const perAmount = totalAmount && !Number.isNaN(totalAmount)
-                                    ? Math.round((totalAmount / count) * 100) / 100
-                                    : 0
-                                  const items = Array.from({ length: count }, (_, i) => ({
-                                    number: i + 1,
-                                    amount: perAmount,
-                                    closingDate: '',
-                                    dueDate: '',
-                                  }))
-                                  form.setValue('installmentsItems', items)
-                                }
-                              }}
-                              onBlur={field.onBlur}
-                              name={field.name}
-                              ref={field.ref}
-                            />
+                            <Input type="date" {...field} value={field.value ?? ''} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -788,133 +838,22 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                     />
                     <FormField
                       control={form.control}
-                      name="installmentsDateMode"
+                      name="installmentsFirstDue"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>{t('debts.installmentsDateMode')}</FormLabel>
-                          <Select
-                            onValueChange={(v) => {
-                              field.onChange(v)
-                              if (v === 'MANUAL' && installmentsCount && installmentsCount >= 2) {
-                                const perAmount = totalAmount && !Number.isNaN(totalAmount)
-                                  ? Math.round((totalAmount / installmentsCount) * 100) / 100
-                                  : 0
-                                const items = Array.from({ length: installmentsCount }, (_, i) => ({
-                                  number: i + 1,
-                                  amount: perAmount,
-                                  closingDate: '',
-                                  dueDate: '',
-                                }))
-                                form.setValue('installmentsItems', items)
-                              }
-                            }}
-                            value={field.value ?? 'AUTO'}
-                          >
-                            <FormControl>
-                              <SelectTrigger>
-                                <SelectValue />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              <SelectItem value="AUTO">{t('debts.installmentsDateModeAuto')}</SelectItem>
-                              <SelectItem value="MANUAL">{t('debts.installmentsDateModeManual')}</SelectItem>
-                            </SelectContent>
-                          </Select>
+                          <FormLabel>{t('debts.installmentsFirstDue')}</FormLabel>
+                          <FormControl>
+                            <Input type="date" {...field} value={field.value ?? ''} />
+                          </FormControl>
                           <FormMessage />
                         </FormItem>
                       )}
                     />
                   </div>
-
-                  {installmentsDateMode === 'AUTO' && (
-                    <div className="grid grid-cols-2 gap-3">
-                      <FormField
-                        control={form.control}
-                        name="installmentsFirstClosing"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>{t('debts.installmentsFirstClosing')}</FormLabel>
-                            <FormControl>
-                              <Input type="date" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={form.control}
-                        name="installmentsFirstDue"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>{t('debts.installmentsFirstDue')}</FormLabel>
-                            <FormControl>
-                              <Input type="date" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-                  )}
-
-                  {installmentsDateMode === 'MANUAL' && installmentsItems.length > 0 && (
-                    <div className="space-y-2">
-                      {installmentsItems.map((_, idx) => (
-                        <div key={idx} className="grid grid-cols-4 gap-2 items-end p-2 rounded border bg-muted/30">
-                          <div className="text-xs font-medium text-muted-foreground self-center">
-                            {t('debts.installmentN', { n: idx + 1 })}
-                          </div>
-                          <FormField
-                            control={form.control}
-                            name={`installmentsItems.${idx}.amount`}
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel className="text-xs">{t('debts.installmentAmount')}</FormLabel>
-                                <FormControl>
-                                  <Input
-                                    type="number"
-                                    step="0.01"
-                                    className="h-8 text-xs"
-                                    value={Number.isNaN(field.value) ? '' : (field.value ?? '')}
-                                    onChange={(e) => { const val = e.target.valueAsNumber; field.onChange(Number.isNaN(val) ? 0 : val) }}
-                                    onBlur={field.onBlur}
-                                    name={field.name}
-                                    ref={field.ref}
-                                  />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                          <FormField
-                            control={form.control}
-                            name={`installmentsItems.${idx}.closingDate`}
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel className="text-xs">{t('debts.installmentClosing')}</FormLabel>
-                                <FormControl>
-                                  <Input type="date" className="h-8 text-xs" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                          <FormField
-                            control={form.control}
-                            name={`installmentsItems.${idx}.dueDate`}
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel className="text-xs">{t('debts.installmentDue')}</FormLabel>
-                                <FormControl>
-                                  <Input type="date" className="h-8 text-xs" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                        </div>
-                      ))}
-                    </div>
+                  {(installmentsCount ?? 1) > 1 && (
+                    <p className="text-xs text-muted-foreground">
+                      {t('cards.subsequentMonths', { count: (installmentsCount ?? 1) - 1 })}
+                    </p>
                   )}
                 </CardContent>
               )}

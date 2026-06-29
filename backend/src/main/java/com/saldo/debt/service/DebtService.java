@@ -1,6 +1,8 @@
 package com.saldo.debt.service;
 
 import com.saldo.audit.service.AuditService;
+import com.saldo.card.model.Card;
+import com.saldo.card.repository.CardRepository;
 import com.saldo.common.DebtUtils;
 import com.saldo.common.FormatUtils;
 import com.saldo.common.SecurityUtils;
@@ -46,6 +48,7 @@ public class DebtService {
     private final UserRepository userRepository;
     private final ContactRepository contactRepository;
     private final InvitationRepository invitationRepository;
+    private final CardRepository cardRepository;
     private final AuditService auditService;
     private final InterestCalculator interestCalculator;
     private final BalanceCalculator balanceCalculator;
@@ -170,6 +173,12 @@ public class DebtService {
         InstallmentConfigRequest instCfg = req.installmentConfig();
         boolean isInstallmentParent = instCfg != null && instCfg.enabled();
 
+        Card card = null;
+        if (isInstallmentParent && instCfg.cardId() != null) {
+            card = cardRepository.findByIdAndUser(instCfg.cardId(), creator)
+                    .orElseThrow(() -> new ResourceNotFoundException("Tarjeta no encontrada"));
+        }
+
         Debt.DebtBuilder builder = Debt.builder()
                 .creator(creator)
                 .description(req.description())
@@ -181,6 +190,7 @@ public class DebtService {
                 .dueDate(isInstallmentParent ? null : req.dueDate())
                 .status(DebtStatus.ACTIVA)
                 .installmentCount(isInstallmentParent ? instCfg.totalInstallments() : null)
+                .card(card)
                 .archived(false)
                 .deleted(false);
 
@@ -674,7 +684,9 @@ public class DebtService {
                 debt.getCreatedAt(),
                 debt.getUpdatedAt(),
                 DebtUtils.resolveParticipantName(debt.getCreditorUser(), debt.getCreditorContact()),
-                DebtUtils.resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact())
+                DebtUtils.resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact()),
+                debt.getCard() != null ? debt.getCard().getId() : null,
+                debt.getCard() != null ? debt.getCard().getName() : null
         );
     }
 
@@ -726,7 +738,9 @@ public class DebtService {
                 debt.getCreatedAt(),
                 debt.getUpdatedAt(),
                 DebtUtils.resolveParticipantName(debt.getCreditorUser(), debt.getCreditorContact()),
-                DebtUtils.resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact())
+                DebtUtils.resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact()),
+                debt.getCard() != null ? debt.getCard().getId() : null,
+                debt.getCard() != null ? debt.getCard().getName() : null
         );
     }
 

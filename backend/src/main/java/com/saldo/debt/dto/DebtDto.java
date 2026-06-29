@@ -38,5 +38,7 @@ public record DebtDto(
         @Schema(description = "Creation timestamp") OffsetDateTime createdAt,
         @Schema(description = "Last update timestamp") OffsetDateTime updatedAt,
         @Schema(description = "Creditor display name") String creditorName,
-        @Schema(description = "Debtor display name") String debtorName
+        @Schema(description = "Debtor display name") String debtorName,
+        @Schema(description = "Associated card ID") Long cardId,
+        @Schema(description = "Associated card name") String cardName
 ) {}

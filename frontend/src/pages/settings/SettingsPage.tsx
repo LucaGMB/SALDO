@@ -8,6 +8,7 @@ const SETTINGS_NAV = [
   { to: '/app/settings/theme', labelKey: 'settings.theme' },
   { to: '/app/settings/currency', labelKey: 'settings.currency' },
   { to: '/app/settings/number-format', labelKey: 'settings.numberFormat' },
+  { to: '/app/settings/cards', labelKey: 'settings.cards' },
 ] as const
 
 export default function SettingsPage() {
