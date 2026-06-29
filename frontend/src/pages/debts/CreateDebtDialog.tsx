@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '@/store/authStore'
-import { createDebt } from '@/api/debts'
+import { createDebt, listDebts } from '@/api/debts'
 import { listContacts } from '@/api/contacts'
 import { toast } from '@/hooks/useToast'
 import {
@@ -140,6 +140,31 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
     queryFn: () => listContacts({ size: 100 }),
     enabled: open,
   })
+
+  const { data: recentDebts } = useQuery({
+    queryKey: ['debts', 'contact-frequency'],
+    queryFn: () => listDebts({ size: 50 }),
+    enabled: open,
+    staleTime: 1000 * 60 * 5,
+  })
+
+  useEffect(() => {
+    if (!open) return
+    const contactList = contacts?.content ?? []
+    if (contactList.length === 0) return
+
+    const freq: Record<string, number> = {}
+    for (const debt of recentDebts?.content ?? []) {
+      if (debt.creditorContactId) freq[debt.creditorContactId] = (freq[debt.creditorContactId] ?? 0) + 1
+      if (debt.debtorContactId) freq[debt.debtorContactId] = (freq[debt.debtorContactId] ?? 0) + 1
+    }
+
+    const sorted = [...contactList].sort((a, b) => (freq[b.id] ?? 0) - (freq[a.id] ?? 0))
+    const bestId = sorted[0]?.id
+    if (bestId && !form.getValues('debtorContactId')) {
+      form.setValue('debtorContactId', bestId)
+    }
+  }, [open, contacts, recentDebts, form])
 
   const { mutate, isPending } = useMutation({
     mutationFn: (values: FormValues) => {

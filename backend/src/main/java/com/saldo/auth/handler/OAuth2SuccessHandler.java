@@ -65,7 +65,7 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
         return ResponseCookie.from("refresh_token", token)
                 .httpOnly(true)
                 .secure(true)
-                .path("/api/auth")
+                .path("/api/v1/auth")
                 .maxAge((long) refreshTokenExpirationDays * 24 * 60 * 60)
                 .sameSite("Lax")
                 .build();
