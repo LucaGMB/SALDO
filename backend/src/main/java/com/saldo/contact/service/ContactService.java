@@ -286,6 +286,7 @@ public class ContactService {
                 if (d.getInstallmentCount() != null && d.getInstallmentCount() > 0) {
                     List<Debt> children = debtRepository.findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(d);
                     for (Debt child : children) {
+                        if (child.getStatus() == DebtStatus.PAGADA || child.getStatus() == DebtStatus.ARCHIVADA) continue;
                         accumulateContactBalance(child, contact, activeOwedToMe, activeIOwe, futureOwedToMe, futureIOwe);
                     }
                 } else {
