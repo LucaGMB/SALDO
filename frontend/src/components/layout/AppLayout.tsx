@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type React from 'react'
 import { Outlet, NavLink, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -71,7 +72,10 @@ export function AppLayout() {
 
   return (
     <TooltipProvider>
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div
+      className="flex h-screen overflow-hidden bg-background"
+      style={{ '--sidebar-width': sidebarCollapsed ? '4rem' : '16rem' } as React.CSSProperties}
+    >
       {/* Mobile overlay */}
       {mobileSidebarOpen && (
         <div
