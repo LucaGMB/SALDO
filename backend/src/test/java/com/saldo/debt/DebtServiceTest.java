@@ -186,7 +186,7 @@ class DebtServiceTest {
                 new InstallmentItemRequest(1, new BigDecimal("250.00"), LocalDate.now().plusDays(30), LocalDate.now().plusDays(45)),
                 new InstallmentItemRequest(2, new BigDecimal("250.00"), LocalDate.now().plusDays(60), LocalDate.now().plusDays(75))
         );
-        var instCfg = new InstallmentConfigRequest(true, "MANUAL", 2, null, null, items);
+        var instCfg = new InstallmentConfigRequest(true, "MANUAL", 2, null, null, items, null);
 
         var req = new CreateDebtRequest(
                 "Installment debt", new BigDecimal("500.00"), "USD", null,
