@@ -1,5 +1,6 @@
 package com.saldo.debt.model;
 
+import com.saldo.card.model.Card;
 import com.saldo.contact.model.Contact;
 import com.saldo.user.model.User;
 import jakarta.persistence.*;
@@ -104,6 +105,10 @@ public class Debt {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "parent_debt_id")
     private Debt parentDebt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "card_id")
+    private Card card;
 
     @Column(nullable = false)
     private boolean archived;

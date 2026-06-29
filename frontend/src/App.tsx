@@ -22,6 +22,7 @@ import LanguagePage from '@/pages/settings/LanguagePage'
 import ThemePage from '@/pages/settings/ThemePage'
 import CurrencyPage from '@/pages/settings/CurrencyPage'
 import NumberFormatPage from '@/pages/settings/NumberFormatPage'
+import CardsPage from '@/pages/settings/CardsPage'
 
 function NotFoundPage() {
   const { t } = useTranslation()
@@ -72,6 +73,7 @@ export default function App() {
                 <Route path="theme" element={<ThemePage />} />
                 <Route path="currency" element={<CurrencyPage />} />
                 <Route path="number-format" element={<NumberFormatPage />} />
+                <Route path="cards" element={<CardsPage />} />
               </Route>
             </Route>
           </Route>

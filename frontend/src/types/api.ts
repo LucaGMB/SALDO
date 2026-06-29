@@ -66,6 +66,15 @@ export interface InstallmentSummaryDto {
   amountPaid: number
 }
 
+export interface CardDto {
+  id: number
+  name: string
+  currentClosingDate: string | null
+  currentDueDate: string | null
+  createdAt: string
+  updatedAt: string
+}
+
 export interface DebtSummaryDto {
   id: string
   creatorId: string
@@ -89,6 +98,8 @@ export interface DebtSummaryDto {
   updatedAt: string
   creditorName: string | null
   debtorName: string | null
+  cardId: number | null
+  cardName: string | null
 }
 
 export interface DebtDto extends DebtSummaryDto {
