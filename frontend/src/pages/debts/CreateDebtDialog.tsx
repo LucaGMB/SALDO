@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -148,23 +148,30 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
     staleTime: 1000 * 60 * 5,
   })
 
-  useEffect(() => {
-    if (!open) return
+  const bestContactId = useMemo(() => {
     const contactList = contacts?.content ?? []
-    if (contactList.length === 0) return
-
+    if (contactList.length === 0) return null
     const freq: Record<string, number> = {}
     for (const debt of recentDebts?.content ?? []) {
       if (debt.creditorContactId) freq[debt.creditorContactId] = (freq[debt.creditorContactId] ?? 0) + 1
       if (debt.debtorContactId) freq[debt.debtorContactId] = (freq[debt.debtorContactId] ?? 0) + 1
     }
+    return [...contactList].sort((a, b) => (freq[b.id] ?? 0) - (freq[a.id] ?? 0))[0]?.id ?? null
+  }, [contacts, recentDebts])
 
-    const sorted = [...contactList].sort((a, b) => (freq[b.id] ?? 0) - (freq[a.id] ?? 0))
-    const bestId = sorted[0]?.id
-    if (bestId && !form.getValues('debtorContactId')) {
-      form.setValue('debtorContactId', bestId)
+  useEffect(() => {
+    if (!open || !bestContactId) return
+    if (creditorType === 'contact' && !form.getValues('creditorContactId')) {
+      form.setValue('creditorContactId', bestContactId)
     }
-  }, [open, contacts, recentDebts, form])
+  }, [open, creditorType, bestContactId, form])
+
+  useEffect(() => {
+    if (!open || !bestContactId) return
+    if (debtorType === 'contact' && !form.getValues('debtorContactId')) {
+      form.setValue('debtorContactId', bestContactId)
+    }
+  }, [open, debtorType, bestContactId, form])
 
   const { mutate, isPending } = useMutation({
     mutationFn: (values: FormValues) => {
