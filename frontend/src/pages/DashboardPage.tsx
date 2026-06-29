@@ -32,19 +32,9 @@ export default function DashboardPage() {
 
   const attentionDebts = useMemo(() => {
     if (!overdueDebts) return []
-    const in30Days = new Date()
-    in30Days.setDate(in30Days.getDate() + 30)
     return overdueDebts.content
-      .filter((d) => {
-        if (d.status === 'VENCIDA') return true
-        if (!d.dueDate) return false
-        return new Date(d.dueDate) <= in30Days && d.status !== 'PAGADA' && d.status !== 'ARCHIVADA'
-      })
-      .sort((a, b) => {
-        if (a.status === 'VENCIDA' && b.status !== 'VENCIDA') return -1
-        if (a.status !== 'VENCIDA' && b.status === 'VENCIDA') return 1
-        return (a.dueDate ?? '').localeCompare(b.dueDate ?? '')
-      })
+      .filter((d) => d.status === 'VENCIDA')
+      .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''))
       .slice(0, 10)
   }, [overdueDebts])
 

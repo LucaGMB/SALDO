@@ -214,7 +214,7 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
             LEFT JOIN FETCH d.parentDebt
             WHERE d.deleted = false
               AND d.archived = false
-              AND d.status NOT IN ('PAGADA', 'ARCHIVADA', 'BORRADOR', 'CANCELADA')
+              AND d.status NOT IN ('PAGADA', 'ARCHIVADA', 'BORRADOR', 'CANCELADA', 'VENCIDA')
               AND (d.installmentCount IS NULL OR d.installmentCount = 0)
               AND (d.creditorUser = :user OR d.debtorUser = :user OR d.creator = :user)
             """)

@@ -8,6 +8,8 @@ import com.saldo.user.model.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -18,6 +20,23 @@ public interface InvitationRepository extends JpaRepository<Invitation, UUID> {
     Optional<Invitation> findByToken(String token);
 
     List<Invitation> findByInvitedByOrderByCreatedAtDesc(User user);
+
+    @Query("""
+            SELECT i FROM Invitation i
+            LEFT JOIN FETCH i.debt d
+            LEFT JOIN FETCH d.creditorContact cc
+            LEFT JOIN FETCH cc.linkedUser
+            LEFT JOIN FETCH d.creditorUser
+            LEFT JOIN FETCH d.debtorContact dc
+            LEFT JOIN FETCH dc.linkedUser
+            LEFT JOIN FETCH d.debtorUser
+            LEFT JOIN FETCH i.contact c
+            LEFT JOIN FETCH i.invitedUser
+            LEFT JOIN FETCH i.acceptedBy
+            WHERE i.invitedBy = :user
+            ORDER BY i.createdAt DESC
+            """)
+    List<Invitation> findByInvitedByWithFetch(@Param("user") User user);
 
     Page<Invitation> findByInvitedBy(User user, Pageable pageable);
 

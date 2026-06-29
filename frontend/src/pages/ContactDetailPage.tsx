@@ -42,6 +42,9 @@ export default function ContactDetailPage() {
     enabled: !!id,
   })
 
+  const isInstallmentParent = (d: ContactDebtItemDto) =>
+    d.installmentCount != null && d.installmentCount > 0
+
   const allParentIds = useMemo(() => (debts ?? []).filter(isInstallmentParent).map(d => d.id), [debts])
 
   const installmentQueryResults = useQueries({
@@ -77,9 +80,6 @@ export default function ContactDetailPage() {
   const contactName = contact
     ? `${contact.firstName}${contact.lastName ? ` ${contact.lastName}` : ''}`
     : ''
-
-  const isInstallmentParent = (d: ContactDebtItemDto) =>
-    d.installmentCount != null && d.installmentCount > 0
 
   const payableDebts = useMemo(
     () => (debts ?? []).filter((d) => !isInstallmentParent(d)),
