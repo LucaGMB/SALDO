@@ -81,7 +81,10 @@ public class DebtService {
         Debt parent = debtRepository.findByIdForUser(parentId, user)
                 .orElseThrow(() -> new ResourceNotFoundException("Deuda no encontrada"));
         return debtRepository.findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(parent)
-                .stream().map(this::toInstallmentSummaryDto).toList();
+                .stream()
+                .filter(inst -> inst.getStatus() != DebtStatus.PAGADA && inst.getStatus() != DebtStatus.ARCHIVADA)
+                .map(this::toInstallmentSummaryDto)
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -95,6 +98,7 @@ public class DebtService {
             if (d.getInstallmentCount() != null && d.getInstallmentCount() > 0) {
                 List<Debt> children = debtRepository.findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(d);
                 for (Debt child : children) {
+                    if (child.getStatus() == DebtStatus.PAGADA || child.getStatus() == DebtStatus.ARCHIVADA) continue;
                     acc.accumulateFrom(child, user);
                 }
             } else {
@@ -689,6 +693,7 @@ public class DebtService {
                             row -> (BigDecimal) row[1]
                     ));
             installments = children.stream()
+                    .filter(inst -> inst.getStatus() != DebtStatus.PAGADA && inst.getStatus() != DebtStatus.ARCHIVADA)
                     .map(inst -> toInstallmentSummaryDto(inst, paymentTotals.getOrDefault(inst.getId(), BigDecimal.ZERO)))
                     .toList();
         }

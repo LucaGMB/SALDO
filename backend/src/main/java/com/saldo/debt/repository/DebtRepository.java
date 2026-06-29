@@ -132,8 +132,9 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
             LEFT JOIN FETCH d.debtorContact
             WHERE d.deleted = false
               AND d.archived = false
+              AND d.parentDebt IS NULL
               AND d.status NOT IN ('PAGADA', 'ARCHIVADA', 'BORRADOR')
-              AND (d.creditorUser = :user OR d.debtorUser = :user)
+              AND (d.creditorUser = :user OR d.debtorUser = :user OR d.creator = :user)
             """)
     List<Debt> findActiveAndFutureForUser(@Param("user") User user);
 
@@ -212,7 +213,9 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
             LEFT JOIN FETCH d.debtorContact
             LEFT JOIN FETCH d.parentDebt
             WHERE d.deleted = false
-              AND d.parentDebt IS NOT NULL
+              AND d.archived = false
+              AND d.status NOT IN ('PAGADA', 'ARCHIVADA', 'BORRADOR', 'CANCELADA')
+              AND (d.installmentCount IS NULL OR d.installmentCount = 0)
               AND (d.creditorUser = :user OR d.debtorUser = :user OR d.creator = :user)
             """)
     Page<Debt> findChildInstallmentsForUser(@Param("user") User user, Pageable pageable);
