@@ -255,7 +255,7 @@ export default function DebtsPage() {
             const isDebtor = debt.debtorUserId === user?.id
             const isInstallment = debt.parentDebtId !== null
             const isRecurring = !isInstallment && debt.recurringEnabled
-            const isInstallmentParent = (debt.installmentCount ?? 0) > 0
+            const isInstallmentParent = (debt.installmentCount ?? 0) > 0 && !debt.cardId
             const isExpanded = expandedParents.has(debt.id)
 
             return (

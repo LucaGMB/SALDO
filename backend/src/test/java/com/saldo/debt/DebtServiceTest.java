@@ -1,6 +1,8 @@
 package com.saldo.debt;
 
 import com.saldo.audit.service.AuditService;
+import com.saldo.card.model.Card;
+import com.saldo.card.repository.CardRepository;
 import com.saldo.common.SecurityUtils;
 import com.saldo.common.exception.BadRequestException;
 import com.saldo.common.exception.ResourceNotFoundException;
@@ -55,6 +57,7 @@ class DebtServiceTest {
     @Mock private AuditService auditService;
     @Mock private InterestCalculator interestCalculator;
     @Mock private BalanceCalculator balanceCalculator;
+    @Mock private CardRepository cardRepository;
     @Mock private SecurityUtils securityUtils;
 
     @InjectMocks
@@ -214,7 +217,7 @@ class DebtServiceTest {
     @Test
     void update_changesDescription() {
         var updateReq = new UpdateDebtRequest(
-                "Updated description", null, null, null, null, null, null, null, null, null
+                "Updated description", null, null, null, null, null, null, null, null, null, null
         );
 
         when(debtRepository.findByIdForUser(debt.getId(), currentUser))
@@ -237,7 +240,7 @@ class DebtServiceTest {
                 .thenReturn(Optional.of(debt));
 
         var updateReq = new UpdateDebtRequest(
-                "Updated", null, null, null, null, null, null, null, null, null
+                "Updated", null, null, null, null, null, null, null, null, null, null
         );
 
         assertThatThrownBy(() -> debtService.update(debt.getId(), updateReq))
@@ -303,6 +306,54 @@ class DebtServiceTest {
         debtService.bulkPay(List.of(debt.getId()));
 
         verify(paymentRepository, never()).save(any(Payment.class));
+    }
+
+    @Test
+    void create_withCard_createsSingleDebtNoChildren() {
+        Card card = Card.builder().id(1L).user(currentUser).name("Visa").build();
+        var instCfg = new InstallmentConfigRequest(
+                true, "AUTO", 1, LocalDate.now().plusDays(10), LocalDate.now().plusDays(25), null, 1L);
+
+        var req = new CreateDebtRequest(
+                "Card debt", new BigDecimal("500.00"), "USD", null,
+                null, null, null,
+                currentUser.getId(), null, otherUser.getId(), null,
+                null, null, instCfg
+        );
+
+        when(userRepository.findById(currentUser.getId())).thenReturn(Optional.of(currentUser));
+        when(userRepository.findById(otherUser.getId())).thenReturn(Optional.of(otherUser));
+        when(cardRepository.findByIdAndUser(1L, currentUser)).thenReturn(Optional.of(card));
+        when(debtRepository.save(any(Debt.class))).thenAnswer(inv -> {
+            Debt d = inv.getArgument(0);
+            d.setId(UUID.randomUUID());
+            return d;
+        });
+        doNothing().when(auditService).log(any(), any(), any(), any(), any(), any(), any());
+
+        var result = debtService.create(req);
+
+        // Card debt keeps the installment count as info but generates NO child installments.
+        assertThat(result.installmentCount()).isEqualTo(1);
+        assertThat(result.cardId()).isEqualTo(1L);
+        verify(debtRepository, never()).saveAll(anyList());
+    }
+
+    @Test
+    void bulkPay_paysCardDebtDirectly() {
+        Card card = Card.builder().id(1L).user(currentUser).name("Visa").build();
+        debt.setInstallmentCount(1);
+        debt.setCard(card);
+        when(debtRepository.findByIdForUserWithLock(debt.getId(), currentUser))
+                .thenReturn(Optional.of(debt));
+        when(paymentRepository.findByDebtOrderByPaidAtAsc(debt)).thenReturn(List.of());
+        when(balanceCalculator.calculate(eq(debt), anyList())).thenReturn(new BigDecimal("1000.00"));
+        when(paymentRepository.save(any(Payment.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        debtService.bulkPay(List.of(debt.getId()));
+
+        verify(paymentRepository).save(any(Payment.class));
+        assertThat(debt.getStatus()).isEqualTo(DebtStatus.PAGADA);
     }
 
     @Test

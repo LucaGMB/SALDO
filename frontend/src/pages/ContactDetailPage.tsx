@@ -43,8 +43,9 @@ export default function ContactDetailPage() {
     enabled: !!id,
   })
 
+  // A card debt is a single standalone debt, not an installment parent.
   const isInstallmentParent = (d: ContactDebtItemDto) =>
-    d.installmentCount != null && d.installmentCount > 0
+    d.installmentCount != null && d.installmentCount > 0 && d.cardId == null
 
   const allParentIds = useMemo(() => (debts ?? []).filter(isInstallmentParent).map(d => d.id), [debts])
 

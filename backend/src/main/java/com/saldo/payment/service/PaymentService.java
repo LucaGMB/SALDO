@@ -63,7 +63,7 @@ public class PaymentService {
         Debt debt = debtRepository.findByIdForUserWithLock(debtId, user)
                 .orElseThrow(() -> new ResourceNotFoundException("Deuda no encontrada"));
 
-        if (debt.getInstallmentCount() != null && debt.getInstallmentCount() > 0) {
+        if (debt.getCard() == null && debt.getInstallmentCount() != null && debt.getInstallmentCount() > 0) {
             throw new BadRequestException("Los pagos deben registrarse en las cuotas individuales, no en la deuda padre");
         }
 

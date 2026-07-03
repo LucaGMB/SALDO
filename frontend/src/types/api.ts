@@ -168,6 +168,8 @@ export interface ContactDebtItemDto {
   updatedAt: string
   creditorName: string | null
   debtorName: string | null
+  cardId: number | null
+  cardName: string | null
 }
 
 export interface PaymentDto {
