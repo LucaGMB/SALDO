@@ -76,6 +76,9 @@ export interface UpdateDebtPayload {
   dueDate?: string | null
   closingDate?: string | null
   totalInstallments?: number | null
+  settlementCurrency?: string | null
+  estimatedExchangeRate?: number | null
+  manualExchangeRate?: number | null
 }
 
 export async function createDebt(payload: CreateDebtPayload): Promise<DebtDto> {

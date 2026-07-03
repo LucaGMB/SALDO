@@ -156,6 +156,8 @@ const en = {
     viewDetail: 'View detail',
     useSettlementCurrency: 'Different settlement currency',
     settlementCurrencyLabel: 'Settlement currency',
+    exchangeRateLabel: 'Exchange rate',
+    agreedAmountLabel: 'Agreed amount',
     filters: {
       all: 'All',
       active: 'Active',

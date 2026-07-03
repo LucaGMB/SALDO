@@ -17,6 +17,10 @@ public record UpdateDebtRequest(
         @Schema(description = "Debt description", maxLength = 500)
         String description,
 
+        @Size(max = 10)
+        @Schema(description = "Settlement currency code (moneda de liquidación)")
+        String settlementCurrency,
+
         @DecimalMin(value = "0.0", inclusive = false, message = "El tipo de cambio estimado debe ser positivo")
         @Schema(description = "Estimated exchange rate to settlement currency")
         BigDecimal estimatedExchangeRate,
