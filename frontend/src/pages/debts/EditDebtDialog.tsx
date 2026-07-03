@@ -23,9 +23,17 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import type { DebtDto, DebtStatus } from '@/types/api'
 
 const EDITABLE_STATUSES: DebtStatus[] = ['FUTURA', 'ACTIVA', 'PARCIALMENTE_PAGADA', 'VENCIDA']
+const CURRENCIES = ['ARS', 'USD', 'EUR', 'BRL', 'UYU', 'USDT'] as const
 
 function createSchema(t: (key: string) => string) {
   return z.object({
@@ -34,6 +42,8 @@ function createSchema(t: (key: string) => string) {
     dueDate: z.string().optional(),
     closingDate: z.string().optional(),
     totalInstallments: z.number().int().min(1).optional(),
+    settlementCurrency: z.string().optional(),
+    manualExchangeRate: z.number().positive().optional(),
   })
 }
 
@@ -49,39 +59,56 @@ export function EditDebtDialog({ open, onOpenChange, debt }: Props) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
 
-  const isInstallmentParent = (debt.installmentCount ?? 0) > 0
+  const isCardDebt = debt.cardId != null
+  // Card debts keep an informational installment count but behave as a single debt.
+  const isInstallmentParent = (debt.installmentCount ?? 0) > 0 && !isCardDebt
+  const showInstallmentCount = isInstallmentParent || isCardDebt
+  const showDates = !isInstallmentParent
+
+  const defaults: FormValues = {
+    description: debt.description,
+    originalAmount: debt.originalAmount,
+    dueDate: debt.dueDate ?? '',
+    closingDate: debt.closingDate ?? '',
+    totalInstallments: debt.installmentCount ?? undefined,
+    settlementCurrency: debt.settlementCurrency ?? debt.originalCurrency,
+    manualExchangeRate: debt.manualExchangeRate ?? undefined,
+  }
 
   const form = useForm<FormValues>({
     resolver: zodResolver(createSchema(t)),
-    defaultValues: {
-      description: debt.description,
-      originalAmount: debt.originalAmount,
-      dueDate: debt.dueDate ?? '',
-      closingDate: debt.closingDate ?? '',
-      totalInstallments: debt.installmentCount ?? undefined,
-    },
+    defaultValues: defaults,
   })
 
   useEffect(() => {
     if (open) {
-      form.reset({
-        description: debt.description,
-        originalAmount: debt.originalAmount,
-        dueDate: debt.dueDate ?? '',
-        closingDate: debt.closingDate ?? '',
-        totalInstallments: debt.installmentCount ?? undefined,
-      })
+      form.reset(defaults)
     }
-  }, [open, debt, form])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, debt])
+
+  const settlementCurrency = form.watch('settlementCurrency')
+  const originalAmount = form.watch('originalAmount')
+  const manualExchangeRate = form.watch('manualExchangeRate')
+  const showExchange = !!settlementCurrency && settlementCurrency !== debt.originalCurrency
+  const agreedAmount =
+    manualExchangeRate != null && !Number.isNaN(manualExchangeRate) && !Number.isNaN(originalAmount)
+      ? originalAmount * manualExchangeRate
+      : undefined
 
   const { mutate, isPending } = useMutation({
     mutationFn: (values: FormValues) =>
       updateDebt(debt.id, {
         description: values.description,
         originalAmount: values.originalAmount,
-        dueDate: values.dueDate || null,
-        closingDate: values.closingDate || null,
-        totalInstallments: isInstallmentParent ? (values.totalInstallments ?? null) : null,
+        dueDate: showDates ? (values.dueDate || null) : null,
+        closingDate: showDates ? (values.closingDate || null) : null,
+        totalInstallments: showInstallmentCount ? (values.totalInstallments ?? null) : null,
+        settlementCurrency: values.settlementCurrency || debt.originalCurrency,
+        manualExchangeRate:
+          values.settlementCurrency && values.settlementCurrency !== debt.originalCurrency
+            ? (values.manualExchangeRate ?? null)
+            : null,
       }),
     onSuccess: () => {
       toast({ title: t('debts.editSuccess') })
@@ -144,7 +171,7 @@ export function EditDebtDialog({ open, onOpenChange, debt }: Props) {
               )}
             />
 
-            {isInstallmentParent && (
+            {showInstallmentCount && (
               <FormField
                 control={form.control}
                 name="totalInstallments"
@@ -171,7 +198,84 @@ export function EditDebtDialog({ open, onOpenChange, debt }: Props) {
               />
             )}
 
-            {!isInstallmentParent && (
+            {/* Forma de pago: moneda de liquidación + valor de cambio / monto acordado */}
+            <FormField
+              control={form.control}
+              name="settlementCurrency"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('debts.settlementCurrencyLabel')}</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value ?? ''}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder={debt.originalCurrency} />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {CURRENCIES.map((c) => (
+                        <SelectItem key={c} value={c}>
+                          {c}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {showExchange && (
+              <div className="grid grid-cols-2 gap-3">
+                <FormField
+                  control={form.control}
+                  name="manualExchangeRate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('debts.exchangeRateLabel')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.0001"
+                          placeholder="0.00"
+                          value={field.value == null || Number.isNaN(field.value) ? '' : field.value}
+                          onChange={(e) => {
+                            const val = e.target.valueAsNumber
+                            field.onChange(Number.isNaN(val) ? undefined : val)
+                          }}
+                          onBlur={field.onBlur}
+                          name={field.name}
+                          ref={field.ref}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormItem>
+                  <FormLabel>
+                    {t('debts.agreedAmountLabel')} ({settlementCurrency})
+                  </FormLabel>
+                  <FormControl>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      placeholder="0.00"
+                      value={agreedAmount == null ? '' : Number(agreedAmount.toFixed(2))}
+                      onChange={(e) => {
+                        const val = e.target.valueAsNumber
+                        if (Number.isNaN(val) || !originalAmount) {
+                          form.setValue('manualExchangeRate', undefined)
+                        } else {
+                          form.setValue('manualExchangeRate', val / originalAmount)
+                        }
+                      }}
+                    />
+                  </FormControl>
+                </FormItem>
+              </div>
+            )}
+
+            {showDates && (
               <div className="grid grid-cols-2 gap-3">
                 <FormField
                   control={form.control}

@@ -117,7 +117,9 @@ public class ContactService {
                 debt.getCreatedAt(),
                 debt.getUpdatedAt(),
                 DebtUtils.resolveParticipantName(debt.getCreditorUser(), debt.getCreditorContact()),
-                DebtUtils.resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact())
+                DebtUtils.resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact()),
+                debt.getCard() != null ? debt.getCard().getId() : null,
+                debt.getCard() != null ? debt.getCard().getName() : null
         );
     }
 
@@ -283,7 +285,7 @@ public class ContactService {
             Map<String, BigDecimal> futureIOwe = new LinkedHashMap<>();
 
             for (Debt d : debts) {
-                if (d.getInstallmentCount() != null && d.getInstallmentCount() > 0) {
+                if (d.getInstallmentCount() != null && d.getInstallmentCount() > 0 && d.getCard() == null) {
                     List<Debt> children = debtRepository.findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(d);
                     for (Debt child : children) {
                         if (child.getStatus() == DebtStatus.PAGADA || child.getStatus() == DebtStatus.ARCHIVADA) continue;

@@ -98,7 +98,8 @@ public class DebtService {
         StatsAccumulator acc = new StatsAccumulator();
 
         for (Debt d : debts) {
-            if (d.getInstallmentCount() != null && d.getInstallmentCount() > 0) {
+            // Card debts are standalone; only real installment parents expand into children.
+            if (d.getInstallmentCount() != null && d.getInstallmentCount() > 0 && d.getCard() == null) {
                 List<Debt> children = debtRepository.findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(d);
                 for (Debt child : children) {
                     if (child.getStatus() == DebtStatus.PAGADA || child.getStatus() == DebtStatus.ARCHIVADA) continue;
@@ -179,6 +180,16 @@ public class DebtService {
                     .orElseThrow(() -> new ResourceNotFoundException("Tarjeta no encontrada"));
         }
 
+        // A card debt behaves as a SINGLE independent debt: it carries the card and the
+        // installment count as informational metadata, but it does NOT spawn child installments.
+        boolean isCardDebt = isInstallmentParent && card != null;
+
+        LocalDate cardClosingDate = isCardDebt ? instCfg.firstClosingDate() : null;
+        LocalDate cardDueDate = isCardDebt ? instCfg.firstDueDate() : null;
+        DebtStatus initialStatus = isCardDebt && cardClosingDate != null && cardClosingDate.isAfter(LocalDate.now())
+                ? DebtStatus.FUTURA
+                : DebtStatus.ACTIVA;
+
         Debt.DebtBuilder builder = Debt.builder()
                 .creator(creator)
                 .description(req.description())
@@ -187,8 +198,9 @@ public class DebtService {
                 .settlementCurrency(req.settlementCurrency() != null ? req.settlementCurrency().toUpperCase() : null)
                 .estimatedExchangeRate(req.estimatedExchangeRate())
                 .manualExchangeRate(req.manualExchangeRate())
-                .dueDate(isInstallmentParent ? null : req.dueDate())
-                .status(DebtStatus.ACTIVA)
+                .closingDate(cardClosingDate)
+                .dueDate(isCardDebt ? cardDueDate : (isInstallmentParent ? null : req.dueDate()))
+                .status(initialStatus)
                 .installmentCount(isInstallmentParent ? instCfg.totalInstallments() : null)
                 .card(card)
                 .archived(false)
@@ -201,9 +213,9 @@ public class DebtService {
         if (req.recurringConfig() != null) builder.recurringConfig(toRecurringConfig(req.recurringConfig()));
 
         Debt saved = debtRepository.save(builder.build());
-        auditService.log(creator, "DEBT", saved.getId(), "status", null, DebtStatus.ACTIVA.name(), "CREATE");
+        auditService.log(creator, "DEBT", saved.getId(), "status", null, initialStatus.name(), "CREATE");
 
-        if (isInstallmentParent) {
+        if (isInstallmentParent && !isCardDebt) {
             generateInstallments(saved, instCfg);
         } else if (req.recurringConfig() != null && Boolean.TRUE.equals(req.recurringConfig().recurringEnabled())) {
             generateRecurringInstallments(saved, req.recurringConfig());
@@ -407,6 +419,12 @@ public class DebtService {
             auditService.log(user, "DEBT", id, "description", debt.getDescription(), req.description(), "UPDATE");
             debt.setDescription(req.description());
         }
+        if (req.settlementCurrency() != null) {
+            String newSettlement = req.settlementCurrency().toUpperCase();
+            validateCurrency(newSettlement);
+            auditService.log(user, "DEBT", id, "settlementCurrency", debt.getSettlementCurrency(), newSettlement, "UPDATE");
+            debt.setSettlementCurrency(newSettlement);
+        }
         if (req.originalAmount() != null) {
             auditService.log(user, "DEBT", id, "originalAmount", FormatUtils.str(debt.getOriginalAmount()), FormatUtils.str(req.originalAmount()), "UPDATE");
             debt.setOriginalAmount(req.originalAmount());
@@ -426,7 +444,7 @@ public class DebtService {
             debt.setClosingDate(req.closingDate());
         }
         if (req.dueDate() != null) {
-            if (debt.getInstallmentCount() != null && debt.getInstallmentCount() > 0) {
+            if (debt.getCard() == null && debt.getInstallmentCount() != null && debt.getInstallmentCount() > 0) {
                 throw new BadRequestException("No se puede asignar fecha de vencimiento a una deuda con cuotas");
             }
             auditService.log(user, "DEBT", id, "dueDate", FormatUtils.str(debt.getDueDate()), FormatUtils.str(req.dueDate()), "UPDATE");
@@ -450,7 +468,15 @@ public class DebtService {
         }
 
         boolean isInstallmentParent = debt.getInstallmentCount() != null && debt.getInstallmentCount() > 0;
-        if (isInstallmentParent && (req.originalAmount() != null || req.totalInstallments() != null)) {
+        boolean isCardDebt = debt.getCard() != null;
+        if (isCardDebt) {
+            // Card debts are a single standalone debt: no child installments to recalculate.
+            // The installment count is purely informational, so update it directly.
+            if (req.totalInstallments() != null) {
+                auditService.log(user, "DEBT", id, "installmentCount", FormatUtils.str(debt.getInstallmentCount()), FormatUtils.str(req.totalInstallments()), "UPDATE");
+                debt.setInstallmentCount(req.totalInstallments());
+            }
+        } else if (isInstallmentParent && (req.originalAmount() != null || req.totalInstallments() != null)) {
             int newCount = req.totalInstallments() != null ? req.totalInstallments() : debt.getInstallmentCount();
             recalculateInstallments(debt, newCount, req.originalAmount() != null ? req.originalAmount() : debt.getOriginalAmount(), user);
             if (req.totalInstallments() != null) {
@@ -568,7 +594,9 @@ public class DebtService {
             Debt debt = debtRepository.findByIdForUserWithLock(debtId, user)
                     .orElseThrow(() -> new ResourceNotFoundException("Deuda no encontrada: " + debtId));
 
-            if (debt.getInstallmentCount() != null && debt.getInstallmentCount() > 0) continue;
+            // Skip real installment parents (their children are paid individually).
+            // Card debts are single standalone debts and ARE payable directly.
+            if (debt.getInstallmentCount() != null && debt.getInstallmentCount() > 0 && debt.getCard() == null) continue;
 
             List<com.saldo.payment.model.Payment> payments = paymentRepository.findByDebtOrderByPaidAtAsc(debt);
             BigDecimal remaining = balanceCalculator.calculate(debt, payments);
@@ -696,7 +724,7 @@ public class DebtService {
         var accrued = interestCalculator.calculate(debt.getInterestConfig(), balance, LocalDate.now());
 
         List<InstallmentSummaryDto> installments = null;
-        if (debt.getInstallmentCount() != null && debt.getInstallmentCount() > 0) {
+        if (debt.getInstallmentCount() != null && debt.getInstallmentCount() > 0 && debt.getCard() == null) {
             List<Debt> children = debtRepository.findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(debt);
             List<UUID> childIds = children.stream().map(Debt::getId).toList();
             Map<UUID, BigDecimal> paymentTotals = paymentRepository.getPaymentTotalsByDebtIds(childIds)

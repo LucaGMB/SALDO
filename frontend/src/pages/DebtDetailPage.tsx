@@ -90,7 +90,9 @@ export default function DebtDetailPage() {
     refetchInterval: 1000 * 60,
   })
 
-  const isInstallmentParent = (debt?.installmentCount ?? 0) > 0
+  // A card debt is a single standalone debt (payable/editable directly), not an installment parent.
+  const isCardDebt = !!debt?.cardId
+  const isInstallmentParent = (debt?.installmentCount ?? 0) > 0 && !isCardDebt
   const isRecurringParent = !!(debt?.recurringConfig?.recurringEnabled) && !debt?.parentDebtId
 
   const contactParticipantId = debt?.creditorContactId ?? debt?.debtorContactId ?? null
@@ -316,7 +318,7 @@ export default function DebtDetailPage() {
                 {t('debts.recurringConfig')}
               </Badge>
             )}
-            {isInstallmentParent && (
+            {(isInstallmentParent || isCardDebt) && (
               <Badge variant="outline" className="gap-1 border-purple-300 bg-purple-50 text-purple-700">
                 {t('debts.installmentsConfig')}
               </Badge>
@@ -584,7 +586,7 @@ export default function DebtDetailPage() {
             </Card>
           )}
 
-          {/* Installment (credit card) summary */}
+          {/* Installment summary (real installment parents only) */}
           {isInstallmentParent && (
             <Card>
               <CardHeader className="pb-2">
@@ -608,6 +610,27 @@ export default function DebtDetailPage() {
                   <p className="font-medium text-purple-600">
                     {creditInstallments?.filter(i => i.status === 'FUTURA').length ?? 0}
                   </p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Card debt info (single standalone debt) */}
+          {isCardDebt && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
+                  {t('debts.installmentsConfig')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <p className="text-xs text-muted-foreground">{t('cards.titleSingular')}</p>
+                  <p className="font-medium">{debt.cardName ?? '-'}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">{t('debts.installmentsCount')}</p>
+                  <p className="font-medium">{debt.installmentCount}</p>
                 </div>
               </CardContent>
             </Card>

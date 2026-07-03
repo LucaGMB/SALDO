@@ -143,6 +143,8 @@ const es = {
     viewDetail: 'Ver detalle',
     useSettlementCurrency: 'Moneda de liquidacion diferente',
     settlementCurrencyLabel: 'Moneda de liquidacion',
+    exchangeRateLabel: 'Valor de cambio',
+    agreedAmountLabel: 'Monto acordado',
     filters: {
       all: 'Todas',
       active: 'Activas',
