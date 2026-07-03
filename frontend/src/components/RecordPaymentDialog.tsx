@@ -23,6 +23,7 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
@@ -211,19 +212,17 @@ export function RecordPaymentDialog({
               />
             )}
             {showFileUpload && (
-              <FormItem>
-                <FormLabel>{t('attachments.uploadReceipt')} ({t('common.optional')})</FormLabel>
-                <FormControl>
-                  <Input
-                    type="file"
-                    accept="image/*,application/pdf"
-                    onChange={(e) => setPaymentFile(e.target.files?.[0] ?? null)}
-                  />
-                </FormControl>
+              <div className="space-y-2">
+                <Label>{t('attachments.uploadReceipt')} ({t('common.optional')})</Label>
+                <Input
+                  type="file"
+                  accept="image/*,application/pdf"
+                  onChange={(e) => setPaymentFile(e.target.files?.[0] ?? null)}
+                />
                 {paymentFile && (
                   <p className="text-xs text-muted-foreground truncate">{paymentFile.name}</p>
                 )}
-              </FormItem>
+              </div>
             )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => { onOpenChange(false); setPaymentFile(null) }}>
