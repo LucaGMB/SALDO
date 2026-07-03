@@ -22,6 +22,7 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -251,27 +252,25 @@ export function EditDebtDialog({ open, onOpenChange, debt }: Props) {
                     </FormItem>
                   )}
                 />
-                <FormItem>
-                  <FormLabel>
+                <div className="space-y-2">
+                  <Label>
                     {t('debts.agreedAmountLabel')} ({settlementCurrency})
-                  </FormLabel>
-                  <FormControl>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      placeholder="0.00"
-                      value={agreedAmount == null ? '' : Number(agreedAmount.toFixed(2))}
-                      onChange={(e) => {
-                        const val = e.target.valueAsNumber
-                        if (Number.isNaN(val) || !originalAmount) {
-                          form.setValue('manualExchangeRate', undefined)
-                        } else {
-                          form.setValue('manualExchangeRate', val / originalAmount)
-                        }
-                      }}
-                    />
-                  </FormControl>
-                </FormItem>
+                  </Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={agreedAmount == null ? '' : Number(agreedAmount.toFixed(2))}
+                    onChange={(e) => {
+                      const val = e.target.valueAsNumber
+                      if (Number.isNaN(val) || !originalAmount) {
+                        form.setValue('manualExchangeRate', undefined)
+                      } else {
+                        form.setValue('manualExchangeRate', val / originalAmount)
+                      }
+                    }}
+                  />
+                </div>
               </div>
             )}
 
