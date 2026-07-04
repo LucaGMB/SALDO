@@ -104,6 +104,8 @@ public class ContactService {
                 debt.getOriginalAmount(),
                 debt.getOriginalCurrency(),
                 debt.getSettlementCurrency(),
+                debt.getEstimatedExchangeRate(),
+                debt.getManualExchangeRate(),
                 debt.getStatus(),
                 debt.getDueDate(),
                 debt.getClosingDate(),
