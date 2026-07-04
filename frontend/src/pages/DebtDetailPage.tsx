@@ -20,6 +20,7 @@ import { Progress } from '@/components/ui/progress'
 import { Badge } from '@/components/ui/badge'
 import { DebtStatusBadge } from '@/components/DebtStatusBadge'
 import { CurrencyAmount } from '@/components/CurrencyAmount'
+import { DualCurrencyAmount } from '@/components/DualCurrencyAmount'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ListSkeleton, CardSkeleton } from '@/components/LoadingSkeleton'
 import { EmptyState } from '@/components/EmptyState'
@@ -164,6 +165,8 @@ export default function DebtDetailPage() {
   const canEdit = EDITABLE_STATUSES.includes(debt.status as typeof EDITABLE_STATUSES[number])
 
   const paid = debt.originalAmount - debt.balance
+  // Rate to the settlement currency (the currency the transfer is actually made in).
+  const settlementRate = debt.manualExchangeRate ?? debt.estimatedExchangeRate
   const paidPct = debt.originalAmount > 0 ? Math.min(100, (paid / debt.originalAmount) * 100) : 0
 
   if (isInstallmentChild) {
@@ -381,7 +384,7 @@ export default function DebtDetailPage() {
           <div className="flex justify-between text-xs text-muted-foreground">
             <span>{t('debts.paidAmount')}</span>
             <span>
-              <CurrencyAmount amount={paid} currency={debt.settlementCurrency} />
+              <CurrencyAmount amount={paid} currency={debt.originalCurrency} />
               {' / '}
               <CurrencyAmount amount={debt.originalAmount} currency={debt.originalCurrency} />
             </span>
@@ -426,36 +429,44 @@ export default function DebtDetailPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex items-start justify-between">
                   <span className="text-sm text-muted-foreground">{t('debts.originalAmount')}</span>
-                  <CurrencyAmount
+                  <DualCurrencyAmount
                     amount={debt.originalAmount}
-                    currency={debt.originalCurrency}
+                    originalCurrency={debt.originalCurrency}
+                    settlementCurrency={debt.settlementCurrency}
+                    exchangeRate={settlementRate}
                     className="font-semibold"
                   />
                 </div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-start justify-between">
                   <span className="text-sm text-muted-foreground">{t('debts.paidAmount')}</span>
-                  <CurrencyAmount
+                  <DualCurrencyAmount
                     amount={paid}
-                    currency={debt.settlementCurrency}
+                    originalCurrency={debt.originalCurrency}
+                    settlementCurrency={debt.settlementCurrency}
+                    exchangeRate={settlementRate}
                     className="font-semibold text-green-600"
                   />
                 </div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-start justify-between">
                   <span className="text-sm text-muted-foreground">{t('debts.balance')}</span>
-                  <CurrencyAmount
+                  <DualCurrencyAmount
                     amount={debt.balance}
-                    currency={debt.settlementCurrency}
+                    originalCurrency={debt.originalCurrency}
+                    settlementCurrency={debt.settlementCurrency}
+                    exchangeRate={settlementRate}
                     className="font-semibold text-primary"
                   />
                 </div>
                 {debt.accruedInterest > 0 && (
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-start justify-between">
                     <span className="text-sm text-muted-foreground">{t('debts.interestConfig')}</span>
-                    <CurrencyAmount
+                    <DualCurrencyAmount
                       amount={debt.accruedInterest}
-                      currency={debt.settlementCurrency}
+                      originalCurrency={debt.originalCurrency}
+                      settlementCurrency={debt.settlementCurrency}
+                      exchangeRate={settlementRate}
                       className="font-semibold text-yellow-600"
                     />
                   </div>
@@ -507,6 +518,14 @@ export default function DebtDetailPage() {
                       : ''}
                   </span>
                 </div>
+                {debt.settlementCurrency !== debt.originalCurrency && settlementRate != null && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">{t('debts.exchangeRateLabel')}</span>
+                    <span className="text-sm font-medium">
+                      1 {debt.originalCurrency} = {settlementRate} {debt.settlementCurrency}
+                    </span>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>
