@@ -154,6 +154,8 @@ export interface ContactDebtItemDto {
   originalAmount: number
   originalCurrency: string
   settlementCurrency: string | null
+  estimatedExchangeRate: number | null
+  manualExchangeRate: number | null
   status: DebtStatus
   dueDate: string | null
   closingDate: string | null

@@ -15,6 +15,8 @@ public record ContactDebtItemDto(
         @Schema(description = "Original amount") BigDecimal originalAmount,
         @Schema(description = "Original currency code") String originalCurrency,
         @Schema(description = "Settlement currency code") String settlementCurrency,
+        @Schema(description = "Estimated exchange rate") BigDecimal estimatedExchangeRate,
+        @Schema(description = "Manual exchange rate override") BigDecimal manualExchangeRate,
         @Schema(description = "Debt status") DebtStatus status,
         @Schema(description = "Due date") LocalDate dueDate,
         @Schema(description = "Closing date") LocalDate closingDate,

@@ -46,6 +46,7 @@ function createSchema(t: (key: string) => string) {
       originalAmount: z.number({ message: t('validation.enterAmount') }).positive(t('validation.positiveAmount')),
       originalCurrency: z.string().min(1),
       settlementCurrency: z.string().optional(),
+      manualExchangeRate: z.number().positive().optional(),
       dueDate: z.string().optional(),
       creditorType: z.enum(['me', 'contact']),
       creditorContactId: z.string().optional(),
@@ -126,6 +127,18 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
   const watchedCreditorContactId = form.watch('creditorContactId')
   const installmentsCount = form.watch('installmentsCount')
   const selectedCardId = form.watch('cardId')
+  const watchedOriginalCurrency = form.watch('originalCurrency')
+  const watchedSettlementCurrency = form.watch('settlementCurrency')
+  const watchedManualRate = form.watch('manualExchangeRate')
+  const watchedOriginalAmount = form.watch('originalAmount')
+  const showExchange =
+    showSettlementCurrency &&
+    !!watchedSettlementCurrency &&
+    watchedSettlementCurrency !== watchedOriginalCurrency
+  const createAgreedAmount =
+    watchedManualRate != null && !Number.isNaN(watchedManualRate) && !Number.isNaN(watchedOriginalAmount)
+      ? watchedOriginalAmount * watchedManualRate
+      : undefined
 
   const { data: contacts } = useQuery({
     queryKey: ['contacts'],
@@ -186,7 +199,10 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
         settlementCurrency: values.settlementCurrency || values.originalCurrency,
         dueDate: values.dueDate || null,
         estimatedExchangeRate: null,
-        manualExchangeRate: null,
+        manualExchangeRate:
+          values.settlementCurrency && values.settlementCurrency !== values.originalCurrency
+            ? (values.manualExchangeRate ?? null)
+            : null,
         creditorUserId: values.creditorType === 'me' ? (user?.id ?? null) : null,
         creditorContactId:
           values.creditorType === 'contact' ? (values.creditorContactId ?? null) : null,
@@ -368,6 +384,55 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                       </FormItem>
                     )}
                   />
+                )}
+
+                {showExchange && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <FormField
+                      control={form.control}
+                      name="manualExchangeRate"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{t('debts.exchangeRateLabel')}</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="number"
+                              step="0.0001"
+                              placeholder="0.00"
+                              value={field.value == null || Number.isNaN(field.value) ? '' : field.value}
+                              onChange={(e) => {
+                                const val = e.target.valueAsNumber
+                                field.onChange(Number.isNaN(val) ? undefined : val)
+                              }}
+                              onBlur={field.onBlur}
+                              name={field.name}
+                              ref={field.ref}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <div className="space-y-2">
+                      <Label>
+                        {t('debts.agreedAmountLabel')} ({watchedSettlementCurrency})
+                      </Label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        placeholder="0.00"
+                        value={createAgreedAmount == null ? '' : Number(createAgreedAmount.toFixed(2))}
+                        onChange={(e) => {
+                          const val = e.target.valueAsNumber
+                          if (Number.isNaN(val) || !watchedOriginalAmount) {
+                            form.setValue('manualExchangeRate', undefined)
+                          } else {
+                            form.setValue('manualExchangeRate', val / watchedOriginalAmount)
+                          }
+                        }}
+                      />
+                    </div>
+                  </div>
                 )}
 
                 <FormField

@@ -15,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { DebtStatusBadge } from '@/components/DebtStatusBadge'
 import { CurrencyAmount } from '@/components/CurrencyAmount'
+import { DualCurrencyAmount } from '@/components/DualCurrencyAmount'
 import { ListSkeleton } from '@/components/LoadingSkeleton'
 import { EmptyState } from '@/components/EmptyState'
 import { toast } from '@/hooks/useToast'
@@ -102,7 +103,8 @@ export default function ContactDetailPage() {
     const owedToMe: Record<string, number> = {}
     const iOwe: Record<string, number> = {}
     for (const d of debts ?? []) {
-      const currency = d.settlementCurrency ?? d.originalCurrency
+      // remainingBalance is expressed in the debt's original currency.
+      const currency = d.originalCurrency
       const isCreditor = d.creditorUserId === user?.id
       if (isCreditor) {
         owedToMe[currency] = (owedToMe[currency] ?? 0) + d.remainingBalance
@@ -119,7 +121,7 @@ export default function ContactDetailPage() {
     for (const debtId of selected) {
       const debt = payableDebts.find((d) => d.id === debtId)
       if (debt) {
-        const currency = debt.settlementCurrency ?? debt.originalCurrency
+        const currency = debt.originalCurrency
         const isCreditor = debt.creditorUserId === user?.id
         if (!result[currency]) result[currency] = { owedToMe: 0, iOwe: 0, net: 0 }
         if (isCreditor) result[currency].owedToMe += debt.remainingBalance
@@ -363,7 +365,9 @@ export default function ContactDetailPage() {
               const isParent = isInstallmentParent(debt)
               const isSelected = selected.has(debt.id)
               const isCreditor = debt.creditorUserId === user?.id
-              const currency = debt.settlementCurrency ?? debt.originalCurrency
+              // Amounts (originalAmount / remainingBalance) are in the original currency;
+              // the settlement rate lets us also show the transfer-currency equivalent.
+              const settlementRate = debt.manualExchangeRate ?? debt.estimatedExchangeRate
               const isExpanded = expandedParents.has(debt.id)
               const loadedInstallments = installmentsMap[debt.id]
 
@@ -411,7 +415,12 @@ export default function ContactDetailPage() {
                       </div>
                       <div className="shrink-0 text-right">
                         <p className="text-sm font-semibold text-foreground">
-                          <CurrencyAmount amount={debt.originalAmount} currency={currency} />
+                          <DualCurrencyAmount
+                            amount={debt.originalAmount}
+                            originalCurrency={debt.originalCurrency}
+                            settlementCurrency={debt.settlementCurrency}
+                            exchangeRate={settlementRate}
+                          />
                         </p>
                       </div>
                     </div>
@@ -534,7 +543,12 @@ export default function ContactDetailPage() {
                   </div>
                   <div className="shrink-0 text-right">
                     <p className="text-sm font-semibold text-foreground">
-                      <CurrencyAmount amount={debt.remainingBalance} currency={currency} />
+                      <DualCurrencyAmount
+                        amount={debt.remainingBalance}
+                        originalCurrency={debt.originalCurrency}
+                        settlementCurrency={debt.settlementCurrency}
+                        exchangeRate={settlementRate}
+                      />
                     </p>
                     {debt.remainingBalance !== debt.originalAmount && (
                       <p className="text-xs text-muted-foreground line-through">

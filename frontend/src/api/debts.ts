@@ -39,8 +39,8 @@ export interface CreateDebtPayload {
   originalCurrency: string
   settlementCurrency: string | null
   dueDate: string | null
-  estimatedExchangeRate: null
-  manualExchangeRate: null
+  estimatedExchangeRate: number | null
+  manualExchangeRate: number | null
   creditorUserId: string | null
   creditorContactId: string | null
   debtorUserId: string | null
