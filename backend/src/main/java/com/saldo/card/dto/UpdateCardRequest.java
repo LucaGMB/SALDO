@@ -1,13 +1,16 @@
 package com.saldo.card.dto;
 
-import jakarta.validation.constraints.Size;
-
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record UpdateCardRequest(
-        @Size(max = 100)
         String name,
-
+        String lastFourDigits,
+        BigDecimal limitAmount,
+        String currency,
+        Integer closingDay,
+        Integer dueDay,
+        String color,
         LocalDate currentClosingDate,
         LocalDate currentDueDate
 ) {}
