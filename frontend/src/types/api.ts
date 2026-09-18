@@ -523,5 +523,163 @@ export interface MigrationRemoteRequest {
   password?: string
 }
 
+// Market Quotes
+export interface MarketQuoteDto {
+  symbol: string
+  name: string
+  source: string
+  price: number
+  bidPrice?: number | null
+  askPrice?: number | null
+  currency: string
+  variation24h?: number | null
+  updatedAt: string
+}
 
+// Investments & Sectors
+export interface InvestmentSectorDto {
+  id: string
+  name: string
+  description?: string | null
+  targetAllocationPct: number
+  actualAllocationPct: number
+  totalValueUsd: number
+  totalValueArs: number
+  color: string
+  holdingsCount: number
+}
 
+export interface CreateInvestmentSectorPayload {
+  name: string
+  description?: string
+  targetAllocationPct: number
+  color?: string
+}
+
+export interface UpdateInvestmentSectorPayload {
+  name: string
+  description?: string
+  targetAllocationPct: number
+  color?: string
+}
+
+export interface InvestmentThesisDto {
+  id: string
+  sectorId?: string | null
+  sectorName?: string | null
+  title: string
+  assetType: string
+  currency: string
+  expectedReturnRate?: number | null
+  returnRateType?: string | null
+  riskLevel: string
+  liquidityHorizon: string
+  currencyHedge?: string | null
+  thesisSummary: string
+  pros?: string | null
+  risksAndCons?: string | null
+  status: string
+  recommendedMinHorizonMonths?: number | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateInvestmentThesisPayload {
+  sectorId?: string | null
+  title: string
+  assetType: string
+  currency: string
+  expectedReturnRate?: number | null
+  returnRateType?: string
+  riskLevel: string
+  liquidityHorizon: string
+  currencyHedge?: string | null
+  thesisSummary: string
+  pros?: string | null
+  risksAndCons?: string | null
+  status?: string
+  recommendedMinHorizonMonths?: number | null
+}
+
+export interface UpdateInvestmentThesisPayload {
+  sectorId?: string | null
+  title: string
+  assetType: string
+  currency: string
+  expectedReturnRate?: number | null
+  returnRateType?: string
+  riskLevel: string
+  liquidityHorizon: string
+  currencyHedge?: string | null
+  thesisSummary: string
+  pros?: string | null
+  risksAndCons?: string | null
+  status?: string
+  recommendedMinHorizonMonths?: number | null
+}
+
+export interface PortfolioHoldingDto {
+  id: string
+  sectorId?: string | null
+  sectorName?: string | null
+  thesisId?: string | null
+  thesisTitle?: string | null
+  accountId?: string | null
+  accountName?: string | null
+  ticker: string
+  name: string
+  assetType: string
+  currency: string
+  quantity: number
+  averageBuyPrice: number
+  currentPrice: number
+  totalCost: number
+  currentValue: number
+  unrealizedPnlAmount: number
+  unrealizedPnlPct: number
+  notes?: string | null
+  lastPriceUpdatedAt?: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreatePortfolioHoldingPayload {
+  sectorId?: string | null
+  thesisId?: string | null
+  accountId?: string | null
+  ticker: string
+  name: string
+  assetType: string
+  currency: string
+  quantity: number
+  averageBuyPrice: number
+  currentPrice: number
+  notes?: string
+  deductFromAccountBalance?: boolean
+}
+
+export interface UpdatePortfolioHoldingPayload {
+  sectorId?: string | null
+  thesisId?: string | null
+  accountId?: string | null
+  ticker: string
+  name: string
+  assetType: string
+  currency: string
+  quantity: number
+  averageBuyPrice: number
+  currentPrice: number
+  notes?: string
+}
+
+export interface PortfolioSummaryDto {
+  totalValueUsd: number
+  totalValueArs: number
+  totalCostUsd: number
+  totalCostArs: number
+  unrealizedPnlUsd: number
+  unrealizedPnlArs: number
+  unrealizedPnlPct: number
+  sectors: InvestmentSectorDto[]
+  holdings: PortfolioHoldingDto[]
+}

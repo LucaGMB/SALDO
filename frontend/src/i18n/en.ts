@@ -79,6 +79,7 @@ const en = {
     dashboard: 'Dashboard',
     accounts: 'Accounts',
     movements: 'Transactions',
+    investments: 'Investments',
     debts: 'Debts',
     contacts: 'Contacts',
     invitations: 'Invitations',

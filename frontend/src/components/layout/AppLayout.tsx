@@ -14,6 +14,7 @@ import {
   ChevronLeft,
   Landmark,
   ArrowLeftRight,
+  TrendingUp,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -39,6 +40,7 @@ const NAV_ITEMS = [
   { to: '/app/dashboard', icon: LayoutDashboard, labelKey: 'nav.dashboard' },
   { to: '/app/accounts', icon: Landmark, labelKey: 'nav.accounts' },
   { to: '/app/movements', icon: ArrowLeftRight, labelKey: 'nav.movements' },
+  { to: '/app/investments', icon: TrendingUp, labelKey: 'nav.investments' },
   { to: '/app/debts', icon: CreditCard, labelKey: 'nav.debts' },
   { to: '/app/contacts', icon: Users, labelKey: 'nav.contacts' },
   { to: '/app/settings', icon: Settings, labelKey: 'nav.settings' },
