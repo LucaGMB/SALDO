@@ -36,6 +36,12 @@ public class CardService {
         Card card = Card.builder()
                 .user(user)
                 .name(req.name())
+                .lastFourDigits(req.lastFourDigits())
+                .limitAmount(req.limitAmount())
+                .currency(req.currency() != null ? req.currency().toUpperCase() : "ARS")
+                .closingDay(req.closingDay())
+                .dueDay(req.dueDay())
+                .color(req.color())
                 .currentClosingDate(req.currentClosingDate())
                 .currentDueDate(req.currentDueDate())
                 .build();
@@ -49,6 +55,12 @@ public class CardService {
                 .orElseThrow(() -> new ResourceNotFoundException("Tarjeta no encontrada"));
 
         if (req.name() != null && !req.name().isBlank()) card.setName(req.name());
+        if (req.lastFourDigits() != null) card.setLastFourDigits(req.lastFourDigits());
+        if (req.limitAmount() != null) card.setLimitAmount(req.limitAmount());
+        if (req.currency() != null) card.setCurrency(req.currency().toUpperCase());
+        if (req.closingDay() != null) card.setClosingDay(req.closingDay());
+        if (req.dueDay() != null) card.setDueDay(req.dueDay());
+        if (req.color() != null) card.setColor(req.color());
         card.setCurrentClosingDate(req.currentClosingDate());
         card.setCurrentDueDate(req.currentDueDate());
 
@@ -67,6 +79,12 @@ public class CardService {
         return new CardDto(
                 card.getId(),
                 card.getName(),
+                card.getLastFourDigits(),
+                card.getLimitAmount(),
+                card.getCurrency(),
+                card.getClosingDay(),
+                card.getDueDay(),
+                card.getColor(),
                 card.getCurrentClosingDate(),
                 card.getCurrentDueDate(),
                 card.getCreatedAt(),

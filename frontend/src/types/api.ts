@@ -69,6 +69,12 @@ export interface InstallmentSummaryDto {
 export interface CardDto {
   id: number
   name: string
+  lastFourDigits?: string | null
+  limitAmount?: number | null
+  currency?: string
+  closingDay?: number | null
+  dueDay?: number | null
+  color?: string | null
   currentClosingDate: string | null
   currentDueDate: string | null
   createdAt: string
@@ -253,4 +259,132 @@ export interface RegisterPayload {
   displayName: string
   preferredCurrency?: string
 }
+
+export type AccountType =
+  | 'CASH'
+  | 'BANK'
+  | 'DIGITAL_WALLET'
+  | 'BROKER'
+  | 'CRYPTO'
+  | 'OTHER'
+
+export interface AccountDto {
+  id: string
+  name: string
+  type: AccountType
+  currency: string
+  initialBalance: number
+  currentBalance: number
+  color?: string | null
+  icon?: string | null
+  includeInNetWorth: boolean
+  archived: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateAccountPayload {
+  name: string
+  type: AccountType
+  currency: string
+  initialBalance?: number
+  color?: string
+  icon?: string
+  includeInNetWorth?: boolean
+}
+
+export interface UpdateAccountPayload {
+  name?: string
+  type?: AccountType
+  currency?: string
+  initialBalance?: number
+  color?: string
+  icon?: string
+  includeInNetWorth?: boolean
+  archived?: boolean
+}
+
+export type CategoryType = 'EXPENSE' | 'INCOME'
+
+export interface CategoryDto {
+  id: string
+  name: string
+  type: CategoryType
+  icon?: string | null
+  color?: string | null
+  isSystemDefault: boolean
+}
+
+export interface CreateCategoryPayload {
+  name: string
+  type: CategoryType
+  icon?: string
+  color?: string
+}
+
+export type MovementType = 'EXPENSE' | 'INCOME' | 'TRANSFER'
+
+export interface MovementDto {
+  id: string
+  type: MovementType
+  amount: number
+  currency: string
+  accountId?: string | null
+  accountName?: string | null
+  destinationAccountId?: string | null
+  destinationAccountName?: string | null
+  categoryId?: string | null
+  categoryName?: string | null
+  categoryIcon?: string | null
+  categoryColor?: string | null
+  cardId?: number | null
+  cardName?: string | null
+  date: string
+  description: string
+  notes?: string | null
+  installmentCount?: number | null
+  installmentNumber?: number | null
+  exchangeRate?: number | null
+  debtId?: string | null
+  createdAt: string
+}
+
+export interface CreateMovementPayload {
+  type: MovementType
+  amount: number
+  currency: string
+  accountId?: string | null
+  destinationAccountId?: string | null
+  categoryId?: string | null
+  cardId?: number | null
+  date: string
+  description: string
+  notes?: string | null
+  installmentCount?: number | null
+  installmentNumber?: number | null
+  exchangeRate?: number | null
+  debtId?: string | null
+}
+
+export interface UpdateMovementPayload {
+  type?: MovementType
+  amount?: number
+  currency?: string
+  accountId?: string | null
+  destinationAccountId?: string | null
+  categoryId?: string | null
+  cardId?: number | null
+  date?: string
+  description?: string
+  notes?: string | null
+  exchangeRate?: number | null
+}
+
+export interface MovementStatsDto {
+  totalIncomeByCurrency: Record<string, number>
+  totalExpenseByCurrency: Record<string, number>
+  netCashFlowByCurrency: Record<string, number>
+  expensesByCategory: Record<string, number>
+}
+
 

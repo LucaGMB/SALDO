@@ -6,6 +6,7 @@ import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
@@ -28,6 +29,25 @@ public class Card {
 
     @Column(nullable = false, length = 100)
     private String name;
+
+    @Column(name = "last_four_digits", length = 4)
+    private String lastFourDigits;
+
+    @Column(name = "limit_amount", precision = 18, scale = 4)
+    private BigDecimal limitAmount;
+
+    @Column(length = 10)
+    @Builder.Default
+    private String currency = "ARS";
+
+    @Column(name = "closing_day")
+    private Integer closingDay;
+
+    @Column(name = "due_day")
+    private Integer dueDay;
+
+    @Column(length = 30)
+    private String color;
 
     @Column(name = "current_closing_date")
     private LocalDate currentClosingDate;

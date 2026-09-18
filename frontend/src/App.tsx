@@ -11,6 +11,8 @@ import LoginPage from '@/pages/LoginPage'
 import AuthCallbackPage from '@/pages/AuthCallbackPage'
 import InvitationPreviewPage from '@/pages/InvitationPreviewPage'
 import DashboardPage from '@/pages/DashboardPage'
+import AccountsPage from '@/pages/accounts/AccountsPage'
+import MovementsPage from '@/pages/movements/MovementsPage'
 import DebtsPage from '@/pages/DebtsPage'
 import DebtDetailPage from '@/pages/DebtDetailPage'
 import ContactsPage from '@/pages/ContactsPage'
@@ -61,6 +63,8 @@ export default function App() {
             <Route path="/app" element={<AppLayout />}>
               <Route index element={<Navigate to="/app/dashboard" replace />} />
               <Route path="dashboard" element={<DashboardPage />} />
+              <Route path="accounts" element={<AccountsPage />} />
+              <Route path="movements" element={<MovementsPage />} />
               <Route path="debts" element={<DebtsPage />} />
               <Route path="debts/:id" element={<DebtDetailPage />} />
               <Route path="contacts" element={<ContactsPage />} />
