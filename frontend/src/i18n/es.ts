@@ -79,6 +79,7 @@ const es = {
     dashboard: 'Panel',
     accounts: 'Cuentas',
     movements: 'Movimientos',
+    investments: 'Inversiones',
     debts: 'Deudas',
     contacts: 'Contactos',
     invitations: 'Invitaciones',
