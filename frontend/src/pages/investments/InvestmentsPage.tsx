@@ -26,20 +26,16 @@ import {
 import {
   Plus,
   TrendingUp,
-  TrendingDown,
   PieChart,
   Lightbulb,
   ArrowUpRight,
   ArrowDownRight,
   Trash2,
   Edit3,
-  DollarSign,
-  ShieldAlert,
   Clock,
   Layers,
   Sparkles,
   CheckCircle,
-  AlertTriangle,
 } from 'lucide-react'
 import { toast } from '@/hooks/useToast'
 import type { PortfolioHoldingDto } from '@/types/api'
@@ -70,13 +66,13 @@ export default function InvestmentsPage() {
   const [thesisRiskFilter, setThesisRiskFilter] = useState<string>('ALL')
   const [thesisCurrencyFilter, setThesisCurrencyFilter] = useState<string>('ALL')
 
-  const { data: summary, isLoading: isSummaryLoading } = useQuery({
+  const { data: summary } = useQuery({
     queryKey: ['portfolio-summary'],
     queryFn: getPortfolioSummary,
     refetchInterval: 1000 * 60 * 5,
   })
 
-  const { data: theses = [], isLoading: isThesesLoading } = useQuery({
+  const { data: theses = [] } = useQuery({
     queryKey: ['investment-theses'],
     queryFn: () => listTheses(),
   })

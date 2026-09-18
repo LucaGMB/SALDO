@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useTranslation } from 'react-i18next'
 import { toast } from '@/hooks/useToast'
 import { exportMigrationData, importMigrationData, importRemoteMigration } from '@/api/migration'
 import type { MigrationExportDto, MigrationSummaryDto } from '@/types/api'
@@ -16,10 +15,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Download, Upload, Globe, CheckCircle2, AlertCircle, FileJson, ArrowRight } from 'lucide-react'
+import { Download, Upload, Globe, CheckCircle2, FileJson, ArrowRight } from 'lucide-react'
 
 export function MigrationPage() {
-  const { t } = useTranslation()
   const queryClient = useQueryClient()
 
   // State for file import
@@ -327,3 +325,5 @@ export function MigrationPage() {
     </div>
   )
 }
+
+export default MigrationPage
