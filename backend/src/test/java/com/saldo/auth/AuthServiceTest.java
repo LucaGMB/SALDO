@@ -1,12 +1,17 @@
 package com.saldo.auth;
 
+import com.saldo.auth.dto.LoginRequest;
+import com.saldo.auth.dto.RegisterRequest;
 import com.saldo.auth.model.RefreshToken;
 import com.saldo.auth.repository.RefreshTokenRepository;
 import com.saldo.auth.service.AuthService;
 import com.saldo.auth.service.JwtService;
+import com.saldo.common.exception.BadRequestException;
 import com.saldo.common.exception.UnauthorizedException;
+import com.saldo.user.dto.UserDto;
 import com.saldo.user.model.User;
 import com.saldo.user.repository.UserRepository;
+import com.saldo.user.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,13 +20,11 @@ import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
-import org.springframework.security.oauth2.core.user.OAuth2User;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -36,6 +39,8 @@ class AuthServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private RefreshTokenRepository refreshTokenRepository;
     @Mock private JwtService jwtService;
+    @Mock private UserService userService;
+    @Mock private PasswordEncoder passwordEncoder;
 
     @InjectMocks
     private AuthService authService;
@@ -44,52 +49,94 @@ class AuthServiceTest {
     private ArgumentCaptor<RefreshToken> refreshTokenCaptor;
 
     private User user;
-    private OAuth2User oauth2User;
 
     @BeforeEach
     void setUp() {
         user = User.builder()
                 .id(UUID.randomUUID())
                 .email("test@example.com")
+                .password("$2a$10$hashedpassword")
                 .displayName("Test User")
-                .googleId("google-123")
+                .preferredCurrency("ARS")
+                .numberFormat("es-AR")
                 .build();
-
-        oauth2User = new DefaultOAuth2User(
-                java.util.List.of(() -> "ROLE_USER"),
-                Map.of("sub", "google-123", "email", "test@example.com", "name", "Test User", "picture", "https://pic.com"),
-                "email"
-        );
 
         ReflectionTestUtils.setField(authService, "refreshTokenExpirationDays", 30);
     }
 
     @Test
-    void upsertFromOAuth2_createsNewUser() {
-        when(userRepository.findByGoogleId("google-123")).thenReturn(Optional.empty());
+    void hasUsers_returnsTrueWhenCountGreaterThanZero() {
+        when(userRepository.count()).thenReturn(1L);
+        assertThat(authService.hasUsers()).isTrue();
+    }
+
+    @Test
+    void hasUsers_returnsFalseWhenEmpty() {
+        when(userRepository.count()).thenReturn(0L);
+        assertThat(authService.hasUsers()).isFalse();
+    }
+
+    @Test
+    void login_withValidCredentials_returnsAuthResult() {
+        when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("secret123", user.getPassword())).thenReturn(true);
+        when(jwtService.generate(user)).thenReturn("jwt-token");
+        when(userService.toDto(user)).thenReturn(new UserDto(user.getId(), user.getEmail(), user.getDisplayName(), null, "ARS", "es-AR", false, OffsetDateTime.now()));
+        when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        AuthService.AuthResult result = authService.login(new LoginRequest("test@example.com", "secret123"));
+
+        assertThat(result).isNotNull();
+        assertThat(result.authResponse().accessToken()).isEqualTo("jwt-token");
+        assertThat(result.authResponse().user()).isNotNull();
+        assertThat(result.refreshToken()).hasSize(64);
+    }
+
+    @Test
+    void login_withInvalidPassword_throwsUnauthorized() {
+        when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrongpass", user.getPassword())).thenReturn(false);
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("test@example.com", "wrongpass")))
+                .isInstanceOf(UnauthorizedException.class);
+    }
+
+    @Test
+    void login_withNonExistentEmail_throwsUnauthorized() {
+        when(userRepository.findByEmail("nobody@example.com")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("nobody@example.com", "secret123")))
+                .isInstanceOf(UnauthorizedException.class);
+    }
+
+    @Test
+    void register_withNewEmail_createsUser() {
+        RegisterRequest req = new RegisterRequest("new@example.com", "password123", "New User", "USD");
+        when(userRepository.existsByEmail("new@example.com")).thenReturn(false);
+        when(passwordEncoder.encode("password123")).thenReturn("encoded-pass");
         when(userRepository.save(any(User.class))).thenAnswer(inv -> {
             User u = inv.getArgument(0);
             u.setId(UUID.randomUUID());
             return u;
         });
+        when(jwtService.generate(any(User.class))).thenReturn("new-jwt-token");
+        when(userService.toDto(any(User.class))).thenReturn(new UserDto(UUID.randomUUID(), "new@example.com", "New User", null, "USD", "es-AR", false, OffsetDateTime.now()));
+        when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        User result = authService.upsertFromOAuth2(oauth2User);
+        AuthService.AuthResult result = authService.register(req);
 
-        assertThat(result.getEmail()).isEqualTo("test@example.com");
-        assertThat(result.getDisplayName()).isEqualTo("Test User");
+        assertThat(result).isNotNull();
+        assertThat(result.authResponse().accessToken()).isEqualTo("new-jwt-token");
         verify(userRepository).save(any(User.class));
     }
 
     @Test
-    void upsertFromOAuth2_updatesExistingUser() {
-        when(userRepository.findByGoogleId("google-123")).thenReturn(Optional.of(user));
-        when(userRepository.save(any(User.class))).thenReturn(user);
+    void register_withExistingEmail_throwsBadRequest() {
+        RegisterRequest req = new RegisterRequest("test@example.com", "password123", "User", "ARS");
+        when(userRepository.existsByEmail("test@example.com")).thenReturn(true);
 
-        User result = authService.upsertFromOAuth2(oauth2User);
-
-        assertThat(result.getDisplayName()).isEqualTo("Test User");
-        assertThat(result.getAvatarUrl()).isEqualTo("https://pic.com");
-        verify(userRepository).save(user);
+        assertThatThrownBy(() -> authService.register(req))
+                .isInstanceOf(BadRequestException.class);
     }
 
     @Test

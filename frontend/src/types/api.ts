@@ -232,3 +232,25 @@ export interface AttachmentDto {
   uploadedById: string
   createdAt: string
 }
+
+export interface AuthResponse {
+  accessToken: string
+  user?: UserDto
+}
+
+export interface AuthStatusResponse {
+  hasUsers: boolean
+}
+
+export interface LoginPayload {
+  email: string
+  password: string
+}
+
+export interface RegisterPayload {
+  email: string
+  password: string
+  displayName: string
+  preferredCurrency?: string
+}
+

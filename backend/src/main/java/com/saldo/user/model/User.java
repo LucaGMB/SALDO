@@ -27,8 +27,11 @@ public class User {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "google_id", unique = true, nullable = false)
+    @Column(name = "google_id", unique = true)
     private String googleId;
+
+    @Column(name = "password")
+    private String password;
 
     @Column(unique = true, nullable = false)
     private String email;
