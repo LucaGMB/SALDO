@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { recordPayment } from '@/api/payments'
 import { uploadPaymentAttachment } from '@/api/attachments'
+import { listAccounts } from '@/api/accounts'
 import { toast } from '@/hooks/useToast'
 import {
   Dialog,
@@ -43,6 +44,7 @@ function createSchema(t: (key: string) => string) {
     paidAt: z.string().min(1),
     description: z.string().optional(),
     exchangeRate: z.number().optional(),
+    accountId: z.string().optional(),
   })
 }
 
@@ -69,11 +71,18 @@ export function RecordPaymentDialog({
   const queryClient = useQueryClient()
   const [paymentFile, setPaymentFile] = useState<File | null>(null)
 
+  const { data: accounts = [] } = useQuery({
+    queryKey: ['accounts'],
+    queryFn: listAccounts,
+    enabled: open,
+  })
+
   const form = useForm<FormValues>({
     resolver: zodResolver(createSchema(t)),
     defaultValues: {
       currency: defaultCurrency,
       paidAt: new Date().toISOString().split('T')[0],
+      accountId: undefined,
     },
   })
 
@@ -85,6 +94,7 @@ export function RecordPaymentDialog({
         paidAt: values.paidAt,
         description: values.description ?? null,
         exchangeRate: values.exchangeRate ?? null,
+        accountId: values.accountId ? values.accountId : null,
       })
       if (paymentFile && showFileUpload) {
         await uploadPaymentAttachment(payment.id, paymentFile)
@@ -96,7 +106,9 @@ export function RecordPaymentDialog({
       void queryClient.invalidateQueries({ queryKey: ['payments', debtId] })
       void queryClient.invalidateQueries({ queryKey: ['debts', debtId] })
       void queryClient.invalidateQueries({ queryKey: ['debts'] })
-      form.reset({ currency: defaultCurrency, paidAt: new Date().toISOString().split('T')[0] })
+      void queryClient.invalidateQueries({ queryKey: ['accounts'] })
+      void queryClient.invalidateQueries({ queryKey: ['movements'] })
+      form.reset({ currency: defaultCurrency, paidAt: new Date().toISOString().split('T')[0], accountId: undefined })
       setPaymentFile(null)
       onOpenChange(false)
     },
@@ -211,6 +223,36 @@ export function RecordPaymentDialog({
                 )}
               />
             )}
+
+            <FormField
+              control={form.control}
+              name="accountId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Afectar Cuenta / Billetera ({t('common.optional')})</FormLabel>
+                  <Select
+                    value={field.value ?? 'none'}
+                    onValueChange={(val) => field.onChange(val === 'none' ? undefined : val)}
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Sin vincular (no modifica saldos)" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="none">Sin vincular (no modifica saldos)</SelectItem>
+                      {accounts.map((acc) => (
+                        <SelectItem key={acc.id} value={acc.id}>
+                          {acc.name} ({acc.currency})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
             {showFileUpload && (
               <div className="space-y-2">
                 <Label>{t('attachments.uploadReceipt')} ({t('common.optional')})</Label>

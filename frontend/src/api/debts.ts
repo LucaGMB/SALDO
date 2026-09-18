@@ -67,7 +67,9 @@ export interface CreateDebtPayload {
     firstClosingDate: string | null
     firstDueDate: string | null
     items: { number: number; amount: number; closingDate: string; dueDate: string }[] | null
+    cardId?: number | null
   } | null
+  accountId?: string | null
 }
 
 export interface UpdateDebtPayload {
@@ -106,6 +108,17 @@ export async function deleteDebt(id: string): Promise<void> {
   await api.delete(`/api/v1/debts/${id}`)
 }
 
-export async function bulkPayDebts(debtIds: string[]): Promise<void> {
-  await api.post('/api/v1/debts/bulk-payments', { debtIds })
+export async function bulkPayDebts(debtIds: string[], accountId?: string | null): Promise<void> {
+  await api.post('/api/v1/debts/bulk-payments', { debtIds, accountId })
 }
+
+export async function splitExpense(payload: import('@/types/api').SplitExpenseRequest): Promise<import('@/types/api').SplitExpenseResultDto> {
+  const { data } = await api.post<import('@/types/api').SplitExpenseResultDto>('/api/v1/debts/split', payload)
+  return data
+}
+
+export async function compensateDebts(payload: import('@/types/api').DebtCompensationRequest): Promise<import('@/types/api').DebtCompensationResultDto> {
+  const { data } = await api.post<import('@/types/api').DebtCompensationResultDto>('/api/v1/debts/compensate', payload)
+  return data
+}
+

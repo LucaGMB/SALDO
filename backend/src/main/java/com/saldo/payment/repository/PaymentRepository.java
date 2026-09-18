@@ -25,4 +25,6 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 
     @Query("SELECT COALESCE(SUM(p.amount), 0) FROM Payment p WHERE p.debt = :debt")
     BigDecimal getTotalPaidByDebt(@Param("debt") Debt debt);
+
+    List<Payment> findByDebtIn(List<Debt> debts);
 }

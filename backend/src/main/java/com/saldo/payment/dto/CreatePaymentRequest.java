@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.UUID;
 
 @Schema(description = "Request payload for recording a payment")
 public record CreatePaymentRequest(
@@ -31,5 +32,12 @@ public record CreatePaymentRequest(
 
         @Size(max = 500)
         @Schema(description = "Payment description")
-        String description
-) {}
+        String description,
+
+        @Schema(description = "Account linked to this payment (to debit or credit balance)")
+        UUID accountId
+) {
+    public CreatePaymentRequest(BigDecimal amount, String currency, BigDecimal exchangeRate, LocalDate paidAt, String description) {
+        this(amount, currency, exchangeRate, paidAt, description, null);
+    }
+}

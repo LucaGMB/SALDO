@@ -40,5 +40,7 @@ public record DebtDto(
         @Schema(description = "Creditor display name") String creditorName,
         @Schema(description = "Debtor display name") String debtorName,
         @Schema(description = "Associated card ID") Long cardId,
-        @Schema(description = "Associated card name") String cardName
+        @Schema(description = "Associated card name") String cardName,
+        @Schema(description = "Associated account ID") UUID accountId,
+        @Schema(description = "Associated account name") String accountName
 ) {}

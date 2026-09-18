@@ -277,6 +277,16 @@ const en = {
     role: 'Your role',
     activeTotal: 'Active',
     futureTotal: 'Future',
+    split: {
+      button: 'Split Expense',
+      title: 'Split Shared Expense',
+      subtitle: 'Record an expense paid by you or a friend and automatically split it into debts.',
+    },
+    compensate: {
+      button: 'Compensate',
+      title: 'Compensate Cross Debts',
+      subtitle: 'Settle or reduce mutual debts between you and a contact.',
+    },
   },
 
   installments: {
@@ -455,6 +465,11 @@ const en = {
     numberFormatDescription: 'Choose how amounts are displayed',
     numberFormatDot: '1,234.56 (decimal dot)',
     numberFormatComma: '1.234,56 (decimal comma)',
+    migration: {
+      nav: 'Migration & Backup',
+      title: 'Migration & Backup',
+      description: 'Export your data or import it from a backup file or from your previous cloud server.',
+    },
   },
 
   landing: {

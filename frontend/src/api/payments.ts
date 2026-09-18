@@ -24,6 +24,7 @@ export interface RecordPaymentPayload {
   paidAt: string
   description: string | null
   exchangeRate: number | null
+  accountId?: string | null
 }
 
 export async function recordPayment(
