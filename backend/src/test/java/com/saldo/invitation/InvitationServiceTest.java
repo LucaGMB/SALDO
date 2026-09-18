@@ -292,9 +292,9 @@ class InvitationServiceTest {
     @Test
     void listSentPaged_returnsPaged() {
         var pageable = PageRequest.of(0, 10);
-        var page = new PageImpl<>(List.of(invitation), pageable, 1);
 
-        when(invitationRepository.findByInvitedBy(currentUser, pageable)).thenReturn(page);
+        when(invitationRepository.findByInvitedByWithFetch(currentUser))
+                .thenReturn(List.of(invitation));
 
         var result = invitationService.listSentPaged(pageable);
 

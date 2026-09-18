@@ -1,14 +1,19 @@
 package com.saldo.auth.service;
 
+import com.saldo.auth.dto.AuthResponse;
+import com.saldo.auth.dto.LoginRequest;
+import com.saldo.auth.dto.RegisterRequest;
 import com.saldo.auth.model.RefreshToken;
 import com.saldo.auth.repository.RefreshTokenRepository;
+import com.saldo.common.exception.BadRequestException;
 import com.saldo.common.exception.UnauthorizedException;
 import com.saldo.user.model.User;
 import com.saldo.user.repository.UserRepository;
+import com.saldo.user.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.oauth2.core.user.OAuth2User;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,31 +33,60 @@ public class AuthService {
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final JwtService jwtService;
+    private final UserService userService;
+    private final PasswordEncoder passwordEncoder;
 
     @Value("${app.refresh-token.expiration-days}")
     private int refreshTokenExpirationDays;
 
-    @Transactional
-    public User upsertFromOAuth2(OAuth2User oauth2User) {
-        String googleId = oauth2User.getAttribute("sub");
-        String email    = oauth2User.getAttribute("email");
-        String name     = oauth2User.getAttribute("name");
-        String picture  = oauth2User.getAttribute("picture");
+    public record AuthResult(AuthResponse authResponse, String refreshToken) {}
 
-        return userRepository.findByGoogleId(googleId)
-                .map(existing -> {
-                    existing.setDisplayName(name);
-                    existing.setAvatarUrl(picture);
-                    return userRepository.save(existing);
-                })
-                .orElseGet(() -> userRepository.save(
-                        User.builder()
-                                .googleId(googleId)
-                                .email(email)
-                                .displayName(name)
-                                .avatarUrl(picture)
-                                .build()
-                ));
+    @Transactional(readOnly = true)
+    public boolean hasUsers() {
+        return userRepository.count() > 0;
+    }
+
+    @Transactional
+    public AuthResult login(LoginRequest req) {
+        String email = req.email().trim().toLowerCase();
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new UnauthorizedException("Credenciales inválidas"));
+
+        if (user.getPassword() == null || !passwordEncoder.matches(req.password(), user.getPassword())) {
+            throw new UnauthorizedException("Credenciales inválidas");
+        }
+
+        String accessToken = jwtService.generate(user);
+        String refreshToken = createRefreshToken(user);
+
+        return new AuthResult(new AuthResponse(accessToken, userService.toDto(user)), refreshToken);
+    }
+
+    @Transactional
+    public AuthResult register(RegisterRequest req) {
+        String email = req.email().trim().toLowerCase();
+        if (userRepository.existsByEmail(email)) {
+            throw new BadRequestException("El email ya está registrado");
+        }
+
+        String currency = (req.preferredCurrency() != null && !req.preferredCurrency().isBlank())
+                ? req.preferredCurrency().trim().toUpperCase()
+                : "ARS";
+
+        User user = User.builder()
+                .email(email)
+                .password(passwordEncoder.encode(req.password()))
+                .displayName(req.displayName().trim())
+                .preferredCurrency(currency)
+                .numberFormat("es-AR")
+                .installmentsExpandedDefault(false)
+                .build();
+
+        User saved = userRepository.save(user);
+        String accessToken = jwtService.generate(saved);
+        String refreshToken = createRefreshToken(saved);
+
+        return new AuthResult(new AuthResponse(accessToken, userService.toDto(saved)), refreshToken);
     }
 
     @Transactional
