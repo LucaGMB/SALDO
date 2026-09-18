@@ -73,7 +73,7 @@ export function RecordPaymentDialog({
 
   const { data: accounts = [] } = useQuery({
     queryKey: ['accounts'],
-    queryFn: listAccounts,
+    queryFn: () => listAccounts(),
     enabled: open,
   })
 

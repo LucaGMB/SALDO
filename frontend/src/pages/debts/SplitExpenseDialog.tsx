@@ -24,7 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Plus, Trash2, Users, CreditCard, Wallet, Split } from 'lucide-react'
+import { Trash2, Users, CreditCard, Wallet, Split } from 'lucide-react'
 
 interface SplitExpenseDialogProps {
   open: boolean
@@ -67,27 +67,28 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
   ])
 
   // Queries
-  const { data: contacts = [] } = useQuery({
+  const { data: contactsData } = useQuery({
     queryKey: ['contacts'],
-    queryFn: listContacts,
+    queryFn: () => listContacts({ size: 100 }),
     enabled: open,
   })
+  const contacts = contactsData?.content ?? []
 
   const { data: accounts = [] } = useQuery({
     queryKey: ['accounts'],
-    queryFn: listAccounts,
+    queryFn: () => listAccounts(),
     enabled: open,
   })
 
   const { data: cards = [] } = useQuery({
     queryKey: ['cards'],
-    queryFn: listCards,
+    queryFn: () => listCards(),
     enabled: open,
   })
 
   const { data: categories = [] } = useQuery({
     queryKey: ['categories'],
-    queryFn: listCategories,
+    queryFn: () => listCategories(),
     enabled: open,
   })
 

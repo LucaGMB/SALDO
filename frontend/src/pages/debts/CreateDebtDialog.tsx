@@ -156,12 +156,12 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
 
   const { data: cards = [] } = useQuery({
     queryKey: ['cards'],
-    queryFn: listCards,
+    queryFn: () => listCards(),
   })
 
   const { data: accounts = [] } = useQuery({
     queryKey: ['accounts'],
-    queryFn: listAccounts,
+    queryFn: () => listAccounts(),
     enabled: open,
   })
 

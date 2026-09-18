@@ -52,9 +52,9 @@ const formSchema = z.object({
   name: z.string().min(1, 'Requerido'),
   type: z.enum(['CASH', 'BANK', 'DIGITAL_WALLET', 'BROKER', 'CRYPTO', 'OTHER']),
   currency: z.string().min(1),
-  initialBalance: z.number().default(0),
+  initialBalance: z.number(),
   color: z.string().optional(),
-  includeInNetWorth: z.boolean().default(true),
+  includeInNetWorth: z.boolean(),
 })
 
 type FormValues = z.infer<typeof formSchema>

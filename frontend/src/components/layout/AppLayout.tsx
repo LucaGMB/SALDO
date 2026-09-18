@@ -6,7 +6,6 @@ import {
   LayoutDashboard,
   CreditCard,
   Users,
-  Mail,
   Settings,
   LogOut,
   Menu,
