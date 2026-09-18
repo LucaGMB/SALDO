@@ -18,5 +18,7 @@ public record PaymentDto(
         @Schema(description = "Payment description") String description,
         @Schema(description = "ID of the user who recorded this payment") UUID recordedById,
         @Schema(description = "Creation timestamp") OffsetDateTime createdAt,
-        @Schema(description = "Whether the payment has an attachment") boolean hasAttachment
+        @Schema(description = "Whether the payment has an attachment") boolean hasAttachment,
+        @Schema(description = "Associated account ID") UUID accountId,
+        @Schema(description = "Associated account name") String accountName
 ) {}

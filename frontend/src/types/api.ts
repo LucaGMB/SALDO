@@ -106,6 +106,8 @@ export interface DebtSummaryDto {
   debtorName: string | null
   cardId: number | null
   cardName: string | null
+  accountId?: string | null
+  accountName?: string | null
 }
 
 export interface DebtDto extends DebtSummaryDto {
@@ -191,6 +193,8 @@ export interface PaymentDto {
   recordedById: string
   createdAt: string
   hasAttachment: boolean
+  accountId?: string | null
+  accountName?: string | null
 }
 
 export interface InvitationDto {
@@ -386,5 +390,138 @@ export interface MovementStatsDto {
   netCashFlowByCurrency: Record<string, number>
   expensesByCategory: Record<string, number>
 }
+
+// Split Expenses
+export interface SplitParticipantRequest {
+  contactId?: string | null
+  isCurrentUser: boolean
+  amount: number
+  owesCurrentUser?: boolean
+}
+
+export interface SplitExpenseRequest {
+  title: string
+  totalAmount: number
+  currency: string
+  date?: string
+  paidByContactId?: string | null
+  accountId?: string | null
+  cardId?: number | null
+  categoryId?: string | null
+  installments?: number | null
+  firstDueDate?: string | null
+  participants: SplitParticipantRequest[]
+}
+
+export interface SplitExpenseResultDto {
+  movementId: string | null
+  createdDebtIds: string[]
+  summary: string
+}
+
+export interface DebtCompensationRequest {
+  debtId1: string
+  debtId2: string
+  amount: number
+}
+
+export interface DebtCompensationResultDto {
+  payment1Id: string
+  payment2Id: string
+  amountCompensated: number
+  message: string
+}
+
+// Migration
+export interface ExportContactDto {
+  id: string
+  firstName: string
+  lastName?: string | null
+  nickname?: string | null
+  email?: string | null
+  phone?: string | null
+  notes?: string | null
+}
+
+export interface ExportCardDto {
+  id: number
+  name: string
+  lastFourDigits?: string | null
+  limitAmount?: number | null
+  currency?: string
+  closingDay?: number | null
+  dueDay?: number | null
+  color?: string | null
+}
+
+export interface ExportAccountDto {
+  id: string
+  name: string
+  type: string
+  currency: string
+  initialBalance: number
+  currentBalance: number
+  color?: string | null
+  icon?: string | null
+  includeInNetWorth: boolean
+}
+
+export interface ExportDebtDto {
+  id: string
+  description?: string | null
+  originalAmount: number
+  originalCurrency: string
+  settlementCurrency?: string | null
+  closingDate?: string | null
+  dueDate?: string | null
+  status: string
+  installmentCount?: number | null
+  installmentNumber?: number | null
+  parentDebtId?: string | null
+  cardId?: number | null
+  creditorContactId?: string | null
+  debtorContactId?: string | null
+  isUserCreditor: boolean
+  isUserDebtor: boolean
+}
+
+export interface ExportPaymentDto {
+  id: string
+  debtId: string
+  amount: number
+  currency: string
+  exchangeRate?: number | null
+  paidAt: string
+  description?: string | null
+  accountId?: string | null
+}
+
+export interface MigrationExportDto {
+  version: string
+  exportedAt: string
+  userEmail: string
+  contacts: ExportContactDto[]
+  cards: ExportCardDto[]
+  accounts: ExportAccountDto[]
+  debts: ExportDebtDto[]
+  payments: ExportPaymentDto[]
+}
+
+export interface MigrationSummaryDto {
+  contactsImported: number
+  cardsImported: number
+  accountsImported: number
+  debtsImported: number
+  paymentsImported: number
+  message: string
+}
+
+export interface MigrationRemoteRequest {
+  remoteUrl: string
+  token?: string
+  email?: string
+  password?: string
+}
+
 
 

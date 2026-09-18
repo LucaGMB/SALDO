@@ -57,5 +57,19 @@ public record CreateDebtRequest(
         RecurringConfigDto recurringConfig,
 
         @Schema(description = "Installment configuration (optional)")
-        InstallmentConfigRequest installmentConfig
-) {}
+        InstallmentConfigRequest installmentConfig,
+
+        @Schema(description = "Account linked to this loan/debt (optional)")
+        UUID accountId
+) {
+    public CreateDebtRequest(String description, BigDecimal originalAmount, String originalCurrency,
+                             String settlementCurrency, BigDecimal estimatedExchangeRate, BigDecimal manualExchangeRate,
+                             LocalDate dueDate, UUID creditorUserId, UUID creditorContactId,
+                             UUID debtorUserId, UUID debtorContactId,
+                             InterestConfigDto interestConfig, RecurringConfigDto recurringConfig,
+                             InstallmentConfigRequest installmentConfig) {
+        this(description, originalAmount, originalCurrency, settlementCurrency, estimatedExchangeRate, manualExchangeRate,
+             dueDate, creditorUserId, creditorContactId, debtorUserId, debtorContactId,
+             interestConfig, recurringConfig, installmentConfig, null);
+    }
+}

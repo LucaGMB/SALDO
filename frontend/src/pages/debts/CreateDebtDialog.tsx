@@ -8,6 +8,7 @@ import { useAuthStore } from '@/store/authStore'
 import { createDebt, listDebts } from '@/api/debts'
 import { listContacts } from '@/api/contacts'
 import { listCards } from '@/api/cards'
+import { listAccounts } from '@/api/accounts'
 import { toast } from '@/hooks/useToast'
 import {
   Dialog,
@@ -68,6 +69,7 @@ function createSchema(t: (key: string) => string) {
       installmentsFirstClosing: z.string().optional(),
       installmentsFirstDue: z.string().optional(),
       cardId: z.number().optional(),
+      accountId: z.string().optional(),
     })
     .refine((d) => !(d.creditorType === 'contact' && !d.creditorContactId), {
       message: t('errors.selectContact'),
@@ -157,6 +159,12 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
     queryFn: listCards,
   })
 
+  const { data: accounts = [] } = useQuery({
+    queryKey: ['accounts'],
+    queryFn: listAccounts,
+    enabled: open,
+  })
+
   useEffect(() => {
     if (!installmentsEnabled) return
     const card = cards.find((c) => c.id === selectedCardId)
@@ -237,12 +245,16 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
               cardId: values.cardId ?? null,
             }
           : null,
+        accountId: values.accountId ? values.accountId : null,
       }
       return createDebt(payload)
     },
     onSuccess: () => {
       toast({ title: t('debts.createSuccess') })
       void queryClient.invalidateQueries({ queryKey: ['debts'] })
+      void queryClient.invalidateQueries({ queryKey: ['debtStats'] })
+      void queryClient.invalidateQueries({ queryKey: ['accounts'] })
+      void queryClient.invalidateQueries({ queryKey: ['movements'] })
       form.reset({
         originalCurrency: user?.preferredCurrency ?? 'ARS',
         creditorType: 'me',
@@ -251,6 +263,7 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
         recurringEnabled: false,
         installmentsEnabled: false,
         installmentsCount: 1,
+        accountId: undefined,
       })
       setInterestEnabled(false)
       setRecurringEnabled(false)
@@ -571,6 +584,45 @@ export function CreateDebtDialog({ open, onOpenChange }: CreateDebtDialogProps) 
                     />
                   )}
                 </div>
+              </CardContent>
+            </Card>
+
+            {/* Account linking (optional) */}
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm">Afectar Cuenta / Billetera ({t('common.optional')})</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <FormField
+                  control={form.control}
+                  name="accountId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <Select
+                        value={field.value ?? 'none'}
+                        onValueChange={(val) => field.onChange(val === 'none' ? undefined : val)}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Sin vincular a cuenta (no modifica saldos)" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="none">Sin vincular (no modifica saldos)</SelectItem>
+                          {accounts.map((acc) => (
+                            <SelectItem key={acc.id} value={acc.id}>
+                              {acc.name} ({acc.currency})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-[11px] text-muted-foreground mt-1">
+                        Si prestaste dinero de tu cuenta o te ingresó un préstamo, actualiza el saldo automáticamente.
+                      </p>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               </CardContent>
             </Card>
 

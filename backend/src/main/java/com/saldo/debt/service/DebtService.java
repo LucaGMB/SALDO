@@ -1,8 +1,12 @@
 package com.saldo.debt.service;
 
+import com.saldo.account.model.Account;
+import com.saldo.account.repository.AccountRepository;
 import com.saldo.audit.service.AuditService;
 import com.saldo.card.model.Card;
 import com.saldo.card.repository.CardRepository;
+import com.saldo.category.model.Category;
+import com.saldo.category.repository.CategoryRepository;
 import com.saldo.common.DebtUtils;
 import com.saldo.common.FormatUtils;
 import com.saldo.common.SecurityUtils;
@@ -19,6 +23,9 @@ import com.saldo.debt.repository.DebtRepository;
 import com.saldo.invitation.model.Invitation;
 import com.saldo.invitation.model.InvitationStatus;
 import com.saldo.invitation.repository.InvitationRepository;
+import com.saldo.movement.model.Movement;
+import com.saldo.movement.model.MovementType;
+import com.saldo.movement.repository.MovementRepository;
 import com.saldo.payment.model.Payment;
 import com.saldo.payment.repository.PaymentRepository;
 import com.saldo.payment.service.BalanceCalculator;
@@ -49,6 +56,9 @@ public class DebtService {
     private final ContactRepository contactRepository;
     private final InvitationRepository invitationRepository;
     private final CardRepository cardRepository;
+    private final AccountRepository accountRepository;
+    private final MovementRepository movementRepository;
+    private final CategoryRepository categoryRepository;
     private final AuditService auditService;
     private final InterestCalculator interestCalculator;
     private final BalanceCalculator balanceCalculator;
@@ -180,6 +190,12 @@ public class DebtService {
                     .orElseThrow(() -> new ResourceNotFoundException("Tarjeta no encontrada"));
         }
 
+        Account account = null;
+        if (req.accountId() != null) {
+            account = accountRepository.findByIdAndUser(req.accountId(), creator)
+                    .orElseThrow(() -> new ResourceNotFoundException("Cuenta no encontrada"));
+        }
+
         // A card debt behaves as a SINGLE independent debt: it carries the card and the
         // installment count as informational metadata, but it does NOT spawn child installments.
         boolean isCardDebt = isInstallmentParent && card != null;
@@ -203,6 +219,7 @@ public class DebtService {
                 .status(initialStatus)
                 .installmentCount(isInstallmentParent ? instCfg.totalInstallments() : null)
                 .card(card)
+                .account(account)
                 .archived(false)
                 .deleted(false);
 
@@ -214,6 +231,45 @@ public class DebtService {
 
         Debt saved = debtRepository.save(builder.build());
         auditService.log(creator, "DEBT", saved.getId(), "status", null, initialStatus.name(), "CREATE");
+
+        if (account != null) {
+            boolean isCreditor = creator.getId().equals(saved.getCreditorUser() != null ? saved.getCreditorUser().getId() : null);
+            boolean isDebtor = creator.getId().equals(saved.getDebtorUser() != null ? saved.getDebtorUser().getId() : null);
+
+            if (isCreditor || isDebtor) {
+                MovementType type = isCreditor ? MovementType.EXPENSE : MovementType.INCOME;
+                String catName = isCreditor ? "Préstamos y Deudas" : "Cobro de Deudas";
+                Category cat = categoryRepository.findSystemCategoryByName(catName).orElse(null);
+
+                String counterparty = isCreditor
+                        ? DebtUtils.resolveParticipantName(saved.getDebtorUser(), saved.getDebtorContact())
+                        : DebtUtils.resolveParticipantName(saved.getCreditorUser(), saved.getCreditorContact());
+                String desc = (isCreditor ? "Préstamo otorgado a: " : "Préstamo recibido de: ")
+                        + (counterparty != null && !counterparty.isBlank() ? counterparty : "")
+                        + (saved.getDescription() != null && !saved.getDescription().isBlank() ? " - " + saved.getDescription() : "");
+
+                if (isCreditor) {
+                    account.setCurrentBalance(account.getCurrentBalance().subtract(saved.getOriginalAmount()));
+                } else {
+                    account.setCurrentBalance(account.getCurrentBalance().add(saved.getOriginalAmount()));
+                }
+                accountRepository.save(account);
+
+                Movement m = Movement.builder()
+                        .user(creator)
+                        .type(type)
+                        .amount(saved.getOriginalAmount())
+                        .currency(saved.getOriginalCurrency())
+                        .account(account)
+                        .category(cat)
+                        .date(LocalDate.now())
+                        .description(desc)
+                        .debt(saved)
+                        .deleted(false)
+                        .build();
+                movementRepository.save(m);
+            }
+        }
 
         if (isInstallmentParent && !isCardDebt) {
             generateInstallments(saved, instCfg);
@@ -587,8 +643,19 @@ public class DebtService {
 
     @Transactional
     public void bulkPay(List<UUID> debtIds) {
+        bulkPay(debtIds, null);
+    }
+
+    @Transactional
+    public void bulkPay(List<UUID> debtIds, UUID accountId) {
         User user = securityUtils.getCurrentUser();
         LocalDate today = LocalDate.now();
+
+        Account account = null;
+        if (accountId != null) {
+            account = accountRepository.findByIdAndUser(accountId, user)
+                    .orElseThrow(() -> new ResourceNotFoundException("Cuenta no encontrada"));
+        }
 
         for (UUID debtId : debtIds) {
             Debt debt = debtRepository.findByIdForUserWithLock(debtId, user)
@@ -609,10 +676,46 @@ public class DebtService {
                     .amount(remaining)
                     .currency(currency)
                     .paidAt(today)
+                    .account(account)
                     .recordedBy(user)
                     .build();
             com.saldo.payment.model.Payment saved = paymentRepository.save(payment);
             auditService.log(user, "PAYMENT", saved.getId(), "amount", null, remaining.toPlainString(), "BULK_PAY");
+
+            if (account != null) {
+                boolean isCreditor = user.getId().equals(debt.getCreditorUser() != null ? debt.getCreditorUser().getId() : null);
+                MovementType movType = isCreditor ? MovementType.INCOME : MovementType.EXPENSE;
+                String catName = isCreditor ? "Cobro de Deudas" : "Préstamos y Deudas";
+                Category cat = categoryRepository.findSystemCategoryByName(catName).orElse(null);
+
+                String counterparty = isCreditor
+                        ? DebtUtils.resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact())
+                        : DebtUtils.resolveParticipantName(debt.getCreditorUser(), debt.getCreditorContact());
+                String desc = (isCreditor ? "Cobro de deuda: " : "Pago de deuda: ")
+                        + (debt.getDescription() != null ? debt.getDescription() : "")
+                        + (counterparty != null && !counterparty.isBlank() ? " (" + counterparty + ")" : "");
+
+                if (isCreditor) {
+                    account.setCurrentBalance(account.getCurrentBalance().add(remaining));
+                } else {
+                    account.setCurrentBalance(account.getCurrentBalance().subtract(remaining));
+                }
+                accountRepository.save(account);
+
+                Movement m = Movement.builder()
+                        .user(user)
+                        .type(movType)
+                        .amount(remaining)
+                        .currency(currency)
+                        .account(account)
+                        .category(cat)
+                        .date(today)
+                        .description(desc)
+                        .debt(debt)
+                        .deleted(false)
+                        .build();
+                movementRepository.save(m);
+            }
 
             debt.setStatus(DebtStatus.PAGADA);
             debtRepository.save(debt);
@@ -714,7 +817,9 @@ public class DebtService {
                 DebtUtils.resolveParticipantName(debt.getCreditorUser(), debt.getCreditorContact()),
                 DebtUtils.resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact()),
                 debt.getCard() != null ? debt.getCard().getId() : null,
-                debt.getCard() != null ? debt.getCard().getName() : null
+                debt.getCard() != null ? debt.getCard().getName() : null,
+                debt.getAccount() != null ? debt.getAccount().getId() : null,
+                debt.getAccount() != null ? debt.getAccount().getName() : null
         );
     }
 
@@ -768,7 +873,9 @@ public class DebtService {
                 DebtUtils.resolveParticipantName(debt.getCreditorUser(), debt.getCreditorContact()),
                 DebtUtils.resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact()),
                 debt.getCard() != null ? debt.getCard().getId() : null,
-                debt.getCard() != null ? debt.getCard().getName() : null
+                debt.getCard() != null ? debt.getCard().getName() : null,
+                debt.getAccount() != null ? debt.getAccount().getId() : null,
+                debt.getAccount() != null ? debt.getAccount().getName() : null
         );
     }
 

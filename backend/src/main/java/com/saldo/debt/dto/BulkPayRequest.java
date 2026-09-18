@@ -10,5 +10,12 @@ import java.util.UUID;
 public record BulkPayRequest(
         @NotEmpty
         @Schema(description = "List of debt IDs to mark as paid")
-        List<UUID> debtIds
-) {}
+        List<UUID> debtIds,
+
+        @Schema(description = "Optional account ID to debit payments from")
+        UUID accountId
+) {
+    public BulkPayRequest(List<UUID> debtIds) {
+        this(debtIds, null);
+    }
+}

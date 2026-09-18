@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Search, CreditCard, Repeat, ChevronDown, ChevronRight, ChevronsUpDown } from 'lucide-react'
+import { Plus, Search, CreditCard, Repeat, ChevronDown, ChevronRight, ChevronsUpDown, Split, ArrowLeftRight } from 'lucide-react'
 import { listDebts, listInstallments } from '@/api/debts'
 import { updateMe } from '@/api/users'
 import { useAuthStore } from '@/store/authStore'
@@ -24,6 +24,8 @@ import { CurrencyAmount } from '@/components/CurrencyAmount'
 import { ListSkeleton } from '@/components/LoadingSkeleton'
 import { EmptyState } from '@/components/EmptyState'
 import { CreateDebtDialog } from '@/pages/debts/CreateDebtDialog'
+import { SplitExpenseDialog } from '@/pages/debts/SplitExpenseDialog'
+import { CompensateDebtsDialog } from '@/pages/debts/CompensateDebtsDialog'
 import { format } from 'date-fns'
 import { parseLocalDate } from '@/lib/utils'
 
@@ -104,6 +106,8 @@ export default function DebtsPage() {
   const [sortValue, setSortValue] = useState('updatedAt,desc')
   const [page, setPage] = useState(0)
   const [createOpen, setCreateOpen] = useState(false)
+  const [splitOpen, setSplitOpen] = useState(false)
+  const [compensateOpen, setCompensateOpen] = useState(false)
   const [expandedParents, setExpandedParents] = useState<Set<string>>(new Set())
 
   const { data, isLoading, isError } = useQuery({
@@ -161,12 +165,22 @@ export default function DebtsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <h1 className="text-2xl font-bold text-foreground">{t('debts.title')}</h1>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className="h-4 w-4" />
-          {t('debts.newDebt')}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={() => setCompensateOpen(true)}>
+            <ArrowLeftRight className="h-4 w-4 mr-1.5" />
+            {t('debts.compensate.button', 'Compensar')}
+          </Button>
+          <Button variant="outline" onClick={() => setSplitOpen(true)}>
+            <Split className="h-4 w-4 mr-1.5" />
+            {t('debts.split.button', 'Dividir Gasto')}
+          </Button>
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus className="h-4 w-4 mr-1.5" />
+            {t('debts.newDebt')}
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -385,6 +399,8 @@ export default function DebtsPage() {
       )}
 
       <CreateDebtDialog open={createOpen} onOpenChange={setCreateOpen} />
+      <SplitExpenseDialog open={splitOpen} onOpenChange={setSplitOpen} />
+      <CompensateDebtsDialog open={compensateOpen} onOpenChange={setCompensateOpen} />
     </div>
   )
 }

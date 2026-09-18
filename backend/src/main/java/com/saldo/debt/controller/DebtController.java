@@ -118,7 +118,7 @@ public class DebtController {
     @ApiResponse(responseCode = "401", description = "Missing or expired JWT")
     @PostMapping("/bulk-payments")
     public ResponseEntity<Void> bulkPay(@Valid @RequestBody BulkPayRequest request) {
-        debtService.bulkPay(request.debtIds());
+        debtService.bulkPay(request.debtIds(), request.accountId());
         return ResponseEntity.noContent().build();
     }
 

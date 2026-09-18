@@ -1,5 +1,6 @@
 package com.saldo.payment.model;
 
+import com.saldo.account.model.Account;
 import com.saldo.debt.model.Debt;
 import com.saldo.user.model.User;
 import jakarta.persistence.*;
@@ -52,6 +53,10 @@ public class Payment {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "recorded_by")
     private User recordedBy;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "account_id")
+    private Account account;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

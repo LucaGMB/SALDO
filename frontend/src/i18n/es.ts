@@ -277,6 +277,16 @@ const es = {
     role: 'Tu rol',
     activeTotal: 'Activas',
     futureTotal: 'Proximas',
+    split: {
+      button: 'Dividir Gasto',
+      title: 'Dividir Gasto Compartido',
+      subtitle: 'Registrá un gasto pagado por vos o un amigo y dividilo automáticamente en deudas.',
+    },
+    compensate: {
+      button: 'Compensar',
+      title: 'Compensar Deudas Cruzadas',
+      subtitle: 'Liquidar o reducir saldos pendientes mutuos entre vos y un contacto.',
+    },
   },
 
   contacts: {
@@ -455,6 +465,11 @@ const es = {
     numberFormatDescription: 'Elegi como se muestran los montos',
     numberFormatDot: '1,234.56 (punto decimal)',
     numberFormatComma: '1.234,56 (coma decimal)',
+    migration: {
+      nav: 'Migración y Backup',
+      title: 'Migración y Copia de Seguridad',
+      description: 'Exportá tus datos o importalos desde una copia de respaldo o desde tu servidor anterior en la nube.',
+    },
   },
 
   landing: {

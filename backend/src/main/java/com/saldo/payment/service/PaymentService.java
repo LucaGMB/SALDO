@@ -1,7 +1,12 @@
 package com.saldo.payment.service;
 
+import com.saldo.account.model.Account;
+import com.saldo.account.repository.AccountRepository;
 import com.saldo.attachment.repository.AttachmentRepository;
 import com.saldo.audit.service.AuditService;
+import com.saldo.category.model.Category;
+import com.saldo.category.repository.CategoryRepository;
+import com.saldo.common.DebtUtils;
 import com.saldo.common.SecurityUtils;
 import com.saldo.common.dto.PageResponse;
 import com.saldo.common.exception.BadRequestException;
@@ -10,6 +15,9 @@ import com.saldo.currency.Currency;
 import com.saldo.debt.model.Debt;
 import com.saldo.debt.model.DebtStatus;
 import com.saldo.debt.repository.DebtRepository;
+import com.saldo.movement.model.Movement;
+import com.saldo.movement.model.MovementType;
+import com.saldo.movement.repository.MovementRepository;
 import com.saldo.payment.dto.CreatePaymentRequest;
 import com.saldo.payment.dto.PaymentDto;
 import com.saldo.payment.model.Payment;
@@ -33,6 +41,9 @@ public class PaymentService {
 
     private final PaymentRepository paymentRepository;
     private final DebtRepository debtRepository;
+    private final AccountRepository accountRepository;
+    private final MovementRepository movementRepository;
+    private final CategoryRepository categoryRepository;
     private final AttachmentRepository attachmentRepository;
     private final BalanceCalculator balanceCalculator;
     private final AuditService auditService;
@@ -71,6 +82,12 @@ public class PaymentService {
             throw new BadRequestException("Moneda inválida: " + req.currency());
         }
 
+        Account account = null;
+        if (req.accountId() != null) {
+            account = accountRepository.findByIdAndUser(req.accountId(), user)
+                    .orElseThrow(() -> new ResourceNotFoundException("Cuenta no encontrada"));
+        }
+
         Payment payment = Payment.builder()
                 .debt(debt)
                 .amount(req.amount())
@@ -78,12 +95,48 @@ public class PaymentService {
                 .exchangeRate(req.exchangeRate())
                 .paidAt(req.paidAt())
                 .description(req.description())
+                .account(account)
                 .recordedBy(user)
                 .build();
 
         Payment saved = paymentRepository.save(payment);
         auditService.log(user, "PAYMENT", saved.getId(), "amount",
                 null, req.amount().toPlainString(), "CREATE");
+
+        if (account != null) {
+            boolean isCreditor = user.getId().equals(debt.getCreditorUser() != null ? debt.getCreditorUser().getId() : null);
+            MovementType movType = isCreditor ? MovementType.INCOME : MovementType.EXPENSE;
+            String catName = isCreditor ? "Cobro de Deudas" : "Préstamos y Deudas";
+            Category cat = categoryRepository.findSystemCategoryByName(catName).orElse(null);
+
+            String counterparty = isCreditor
+                    ? DebtUtils.resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact())
+                    : DebtUtils.resolveParticipantName(debt.getCreditorUser(), debt.getCreditorContact());
+            String desc = (isCreditor ? "Cobro de deuda: " : "Pago de deuda: ")
+                    + (debt.getDescription() != null ? debt.getDescription() : "")
+                    + (counterparty != null && !counterparty.isBlank() ? " (" + counterparty + ")" : "");
+
+            if (isCreditor) {
+                account.setCurrentBalance(account.getCurrentBalance().add(req.amount()));
+            } else {
+                account.setCurrentBalance(account.getCurrentBalance().subtract(req.amount()));
+            }
+            accountRepository.save(account);
+
+            Movement movement = Movement.builder()
+                    .user(user)
+                    .type(movType)
+                    .amount(req.amount())
+                    .currency(req.currency().toUpperCase())
+                    .account(account)
+                    .category(cat)
+                    .date(req.paidAt())
+                    .description(desc)
+                    .debt(debt)
+                    .deleted(false)
+                    .build();
+            movementRepository.save(movement);
+        }
 
         updateDebtStatus(debt);
 
@@ -135,7 +188,9 @@ public class PaymentService {
                 p.getDescription(),
                 p.getRecordedBy() != null ? p.getRecordedBy().getId() : null,
                 p.getCreatedAt(),
-                attachmentRepository.existsByPaymentId(p.getId())
+                attachmentRepository.existsByPaymentId(p.getId()),
+                p.getAccount() != null ? p.getAccount().getId() : null,
+                p.getAccount() != null ? p.getAccount().getName() : null
         );
     }
 }
