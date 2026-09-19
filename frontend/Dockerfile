@@ -3,8 +3,8 @@
 FROM node:22-alpine AS build
 WORKDIR /app
 
-# Enable pnpm via corepack
-RUN corepack enable
+# Enable pnpm 11 via corepack
+RUN corepack enable && corepack prepare pnpm@11.1.2 --activate
 
 # Install dependencies first for layer caching
 COPY package.json pnpm-lock.yaml ./
