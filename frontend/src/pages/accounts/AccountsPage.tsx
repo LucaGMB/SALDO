@@ -1,8 +1,19 @@
 import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Plus, Landmark, Wallet, CreditCard, Banknote, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
-import { listAccounts, deleteAccount } from '@/api/accounts'
+import {
+  Plus,
+  Landmark,
+  Wallet,
+  CreditCard,
+  Banknote,
+  MoreHorizontal,
+  Pencil,
+  Trash2,
+  ShieldCheck,
+  Loader2,
+} from 'lucide-react'
+import { listAccounts, deleteAccount, reconcileAccount } from '@/api/accounts'
 import { listCards } from '@/api/cards'
 import type { AccountDto, AccountType } from '@/types/api'
 import { Button } from '@/components/ui/button'
@@ -56,6 +67,24 @@ export default function AccountsPage() {
     onSuccess: () => {
       toast({ title: t('common.delete') })
       void queryClient.invalidateQueries({ queryKey: ['accounts'] })
+    },
+    onError: () => {
+      toast({ title: t('errors.generic'), variant: 'destructive' })
+    },
+  })
+
+  const reconcileMutation = useMutation({
+    mutationFn: (id: string) => reconcileAccount(id, false),
+    onSuccess: (res) => {
+      if (res.inSync) {
+        toast({ title: t('accounts.reconcileInSync') })
+      } else {
+        toast({
+          title: t('accounts.reconcileDrift', { diff: res.difference }),
+          variant: 'destructive',
+        })
+        void queryClient.invalidateQueries({ queryKey: ['accounts'] })
+      }
     },
     onError: () => {
       toast({ title: t('errors.generic'), variant: 'destructive' })
@@ -187,6 +216,19 @@ export default function AccountsPage() {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        disabled={reconcileMutation.isPending && reconcileMutation.variables === acc.id}
+                        onClick={() => reconcileMutation.mutate(acc.id)}
+                      >
+                        {reconcileMutation.isPending && reconcileMutation.variables === acc.id ? (
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
+                          <ShieldCheck className="mr-2 h-4 w-4" />
+                        )}
+                        {reconcileMutation.isPending && reconcileMutation.variables === acc.id
+                          ? t('accounts.reconciling')
+                          : t('accounts.reconcile')}
+                      </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => handleEdit(acc)}>
                         <Pencil className="mr-2 h-4 w-4" />
                         {t('common.edit')}

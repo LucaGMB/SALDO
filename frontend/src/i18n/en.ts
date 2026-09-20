@@ -117,6 +117,11 @@ const en = {
     empty: 'No accounts registered yet.',
     emptySubtitle: 'Create your first account (cash, bank, wallet) to start tracking transactions.',
     deleteConfirm: 'Are you sure you want to delete this account?',
+    reconcile: 'Reconcile Balance',
+    reconciling: 'Checking ledger...',
+    reconcileInSync: 'Balance is verified and matches ledger',
+    reconcileDrift: 'Balance drift detected: difference of {{diff}}',
+    reconcileFixed: 'Balance was automatically synchronized',
   },
 
   movements: {

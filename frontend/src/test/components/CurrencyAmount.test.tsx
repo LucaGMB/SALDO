@@ -29,4 +29,15 @@ describe('CurrencyAmount', () => {
     const { container } = render(<CurrencyAmount amount={1234567.89} currency="USD" />)
     expect(container.textContent).toContain('1.234.567')
   })
+
+  it('falls back gracefully for an invalid currency code', () => {
+    const { container } = render(<CurrencyAmount amount={10} currency="US" />)
+    expect(container.textContent).toContain('US')
+    expect(container.textContent).toContain('10.00')
+  })
+
+  it('applies a custom className to the span', () => {
+    const { container } = render(<CurrencyAmount amount={1} currency="USD" className="font-bold" />)
+    expect(container.querySelector('span')?.className).toContain('font-bold')
+  })
 })

@@ -117,6 +117,11 @@ const es = {
     empty: 'No tenes cuentas registradas todavía.',
     emptySubtitle: 'Creá tu primera cuenta (efectivo, banco, Mercado Pago) para registrar tus movimientos.',
     deleteConfirm: '¿Estás seguro de que querés eliminar esta cuenta?',
+    reconcile: 'Reconciliar Saldo',
+    reconciling: 'Verificando libro contable...',
+    reconcileInSync: 'El saldo está verificado y coincide con los movimientos',
+    reconcileDrift: 'Diferencia detectada en saldo: {{diff}}',
+    reconcileFixed: 'El saldo fue sincronizado automáticamente',
   },
 
   movements: {

@@ -308,6 +308,16 @@ export interface UpdateAccountPayload {
   archived?: boolean
 }
 
+export interface AccountReconciliationDto {
+  accountId: string
+  accountName: string
+  currency: string
+  storedBalance: number
+  computedBalance: number
+  difference: number
+  inSync: boolean
+}
+
 export type CategoryType = 'EXPENSE' | 'INCOME'
 
 export interface CategoryDto {
