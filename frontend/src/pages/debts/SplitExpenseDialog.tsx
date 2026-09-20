@@ -63,7 +63,7 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
 
   // Participants
   const [participants, setParticipants] = useState<ParticipantRow[]>([
-    { contactId: null, name: 'Yo (Vos)', isCurrentUser: true, amount: 0, owesCurrentUser: false }
+    { contactId: null, name: t('debts.split.me'), isCurrentUser: true, amount: 0, owesCurrentUser: false }
   ])
 
   // Queries
@@ -157,10 +157,10 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
       // reset
       setTitle('')
       setTotalAmount(0)
-      setParticipants([{ contactId: null, name: 'Yo (Vos)', isCurrentUser: true, amount: 0, owesCurrentUser: false }])
+      setParticipants([{ contactId: null, name: t('debts.split.me'), isCurrentUser: true, amount: 0, owesCurrentUser: false }])
     },
     onError: (err: any) => {
-      const msg = err.response?.data?.message || err.message || 'Error al registrar gasto compartido'
+      const msg = err.response?.data?.message || err.message || t('debts.split.genericError')
       toast({
         title: t('common.error', 'Error'),
         description: msg,
@@ -172,23 +172,23 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!title.trim()) {
-      toast({ title: 'Error', description: 'Ingresa un título para el gasto', variant: 'destructive' })
+      toast({ title: t('debts.split.errorTitle'), description: t('debts.split.titleRequired'), variant: 'destructive' })
       return
     }
     if (totalAmount <= 0) {
-      toast({ title: 'Error', description: 'El monto total debe ser mayor a 0', variant: 'destructive' })
+      toast({ title: t('debts.split.errorTitle'), description: t('debts.split.amountRequired'), variant: 'destructive' })
       return
     }
     if (Math.abs(diff) > 0.05) {
       toast({
-        title: 'Error de división',
-        description: `La suma de participantes ($${sumParticipants}) no coincide con el total ($${totalAmount})`,
+        title: t('debts.split.splitErrorTitle'),
+        description: t('debts.split.splitMismatch', { sum: sumParticipants, total: totalAmount }),
         variant: 'destructive',
       })
       return
     }
     if (payerType === 'CONTACT' && !paidByContactId) {
-      toast({ title: 'Error', description: 'Selecciona quién pagó el gasto', variant: 'destructive' })
+      toast({ title: t('debts.split.errorTitle'), description: t('debts.split.payerRequired'), variant: 'destructive' })
       return
     }
 
@@ -221,9 +221,9 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
               <Split className="h-5 w-5" />
             </div>
             <div>
-              <DialogTitle className="text-xl">Dividir Gasto Compartido</DialogTitle>
+              <DialogTitle className="text-xl">{t('debts.split.title')}</DialogTitle>
               <p className="text-xs text-muted-foreground">
-                Crea automáticamente las deudas con tus amigos, gastos en cuotas y triangulaciones
+                {t('debts.split.description')}
               </p>
             </div>
           </div>
@@ -233,17 +233,17 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
           {/* Title & Amount */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="md:col-span-2 space-y-1.5">
-              <Label htmlFor="split-title">Concepto / Título</Label>
+              <Label htmlFor="split-title">{t('debts.split.concept')}</Label>
               <Input
                 id="split-title"
-                placeholder="Ej. Cena fin de año, Compra de libros, Salida..."
+                placeholder={t('debts.split.conceptPlaceholder')}
                 value={title}
                 onChange={e => setTitle(e.target.value)}
                 required
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="split-currency">Moneda</Label>
+              <Label htmlFor="split-currency">{t('debts.split.currency')}</Label>
               <Select value={currency} onValueChange={setCurrency}>
                 <SelectTrigger id="split-currency">
                   <SelectValue />
@@ -259,7 +259,7 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="split-total">Monto Total</Label>
+              <Label htmlFor="split-total">{t('debts.split.totalAmount')}</Label>
               <Input
                 id="split-total"
                 type="number"
@@ -272,7 +272,7 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="split-date">Fecha</Label>
+              <Label htmlFor="split-date">{t('debts.split.date')}</Label>
               <Input
                 id="split-date"
                 type="date"
@@ -285,7 +285,7 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
           {/* Payer selection */}
           <div className="p-3.5 rounded-lg border bg-muted/30 space-y-3">
             <Label className="text-sm font-semibold flex items-center gap-1.5">
-              <Wallet className="h-4 w-4 text-primary" /> ¿Quién pagó la cuenta?
+              <Wallet className="h-4 w-4 text-primary" /> {t('debts.split.whoPaid')}
             </Label>
             <div className="grid grid-cols-2 gap-2">
               <Button
@@ -297,7 +297,7 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
                   setPaidByContactId('')
                 }}
               >
-                Yo pagué
+                {t('debts.split.iPaid')}
               </Button>
               <Button
                 type="button"
@@ -305,16 +305,16 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
                 size="sm"
                 onClick={() => setPayerType('CONTACT')}
               >
-                Un amigo pagó
+                {t('debts.split.friendPaid')}
               </Button>
             </div>
 
             {payerType === 'CONTACT' && (
               <div className="space-y-1.5 pt-1">
-                <Label htmlFor="paid-by-contact">Seleccionar quién pagó:</Label>
+                <Label htmlFor="paid-by-contact">{t('debts.split.selectPayer')}</Label>
                 <Select value={paidByContactId} onValueChange={setPaidByContactId}>
                   <SelectTrigger id="paid-by-contact">
-                    <SelectValue placeholder="Elegir amigo / contacto..." />
+                    <SelectValue placeholder={t('debts.split.payerPlaceholder')} />
                   </SelectTrigger>
                   <SelectContent>
                     {contacts.map(c => (
@@ -329,7 +329,7 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
 
             {payerType === 'ME' && (
               <div className="space-y-2 pt-1 border-t">
-                <Label className="text-xs text-muted-foreground">Medio de pago utilizado:</Label>
+                <Label className="text-xs text-muted-foreground">{t('debts.split.paymentMethod')}</Label>
                 <div className="grid grid-cols-3 gap-2">
                   <Button
                     type="button"
@@ -337,7 +337,7 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
                     size="sm"
                     onClick={() => setPaymentMethodType('NONE')}
                   >
-                    No registrar mov.
+                    {t('debts.split.noMovement')}
                   </Button>
                   <Button
                     type="button"
@@ -345,7 +345,7 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
                     size="sm"
                     onClick={() => setPaymentMethodType('ACCOUNT')}
                   >
-                    Cuenta / Billetera
+                    {t('debts.split.accountWallet')}
                   </Button>
                   <Button
                     type="button"
@@ -353,7 +353,7 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
                     size="sm"
                     onClick={() => setPaymentMethodType('CARD')}
                   >
-                    Tarjeta Crédito
+                    {t('debts.split.creditCard')}
                   </Button>
                 </div>
 
@@ -361,7 +361,7 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
                   <div className="grid grid-cols-2 gap-2 pt-1">
                     <Select value={accountId} onValueChange={setAccountId}>
                       <SelectTrigger>
-                        <SelectValue placeholder="Elegir cuenta..." />
+                        <SelectValue placeholder={t('debts.split.chooseAccount')} />
                       </SelectTrigger>
                       <SelectContent>
                         {accounts.map(acc => (
@@ -374,7 +374,7 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
 
                     <Select value={categoryId} onValueChange={setCategoryId}>
                       <SelectTrigger>
-                        <SelectValue placeholder="Categoría (opcional)..." />
+                        <SelectValue placeholder={t('debts.split.categoryOptional')} />
                       </SelectTrigger>
                       <SelectContent>
                         {categories.filter(cat => cat.type === 'EXPENSE').map(cat => (
@@ -391,7 +391,7 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
                   <div className="grid grid-cols-2 gap-2 pt-1">
                     <Select value={cardId} onValueChange={setCardId}>
                       <SelectTrigger>
-                        <SelectValue placeholder="Elegir tarjeta..." />
+                        <SelectValue placeholder={t('debts.split.chooseCard')} />
                       </SelectTrigger>
                       <SelectContent>
                         {cards.map(c => (
@@ -404,7 +404,7 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
 
                     <Select value={categoryId} onValueChange={setCategoryId}>
                       <SelectTrigger>
-                        <SelectValue placeholder="Categoría (opcional)..." />
+                        <SelectValue placeholder={t('debts.split.categoryOptional')} />
                       </SelectTrigger>
                       <SelectContent>
                         {categories.filter(cat => cat.type === 'EXPENSE').map(cat => (
@@ -424,26 +424,26 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 rounded-lg border bg-muted/20">
             <div className="space-y-1.5">
               <Label htmlFor="split-installments" className="flex items-center gap-1.5 text-xs font-semibold">
-                <CreditCard className="h-3.5 w-3.5" /> Cantidad de Cuotas
+                <CreditCard className="h-3.5 w-3.5" /> {t('debts.split.installmentsCount')}
               </Label>
               <Select value={String(installments)} onValueChange={v => setInstallments(parseInt(v))}>
                 <SelectTrigger id="split-installments">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="1">1 pago (Al contado)</SelectItem>
-                  <SelectItem value="2">2 cuotas mensuales</SelectItem>
-                  <SelectItem value="3">3 cuotas mensuales</SelectItem>
-                  <SelectItem value="6">6 cuotas mensuales</SelectItem>
-                  <SelectItem value="12">12 cuotas mensuales</SelectItem>
-                  <SelectItem value="18">18 cuotas mensuales</SelectItem>
-                  <SelectItem value="24">24 cuotas mensuales</SelectItem>
+                  <SelectItem value="1">{t('debts.split.onePayment')}</SelectItem>
+                  <SelectItem value="2">{t('debts.split.installmentsN', { count: 2 })}</SelectItem>
+                  <SelectItem value="3">{t('debts.split.installmentsN', { count: 3 })}</SelectItem>
+                  <SelectItem value="6">{t('debts.split.installmentsN', { count: 6 })}</SelectItem>
+                  <SelectItem value="12">{t('debts.split.installmentsN', { count: 12 })}</SelectItem>
+                  <SelectItem value="18">{t('debts.split.installmentsN', { count: 18 })}</SelectItem>
+                  <SelectItem value="24">{t('debts.split.installmentsN', { count: 24 })}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="first-due-date" className="text-xs font-semibold">Primer Vencimiento</Label>
+              <Label htmlFor="first-due-date" className="text-xs font-semibold">{t('debts.split.firstDueDate')}</Label>
               <Input
                 id="first-due-date"
                 type="date"
@@ -457,7 +457,7 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
           <div className="space-y-2 border rounded-lg p-3">
             <div className="flex items-center justify-between">
               <Label className="text-sm font-semibold flex items-center gap-1.5">
-                <Users className="h-4 w-4 text-primary" /> Participantes y División
+                <Users className="h-4 w-4 text-primary" /> {t('debts.split.participants')}
               </Label>
               <Button
                 type="button"
@@ -466,7 +466,7 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
                 className="h-8 text-xs gap-1"
                 onClick={handleSplitEqually}
               >
-                <Split className="h-3.5 w-3.5" /> Dividir en partes iguales
+                <Split className="h-3.5 w-3.5" /> {t('debts.split.splitEqually')}
               </Button>
             </div>
 
@@ -475,7 +475,7 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
                 <div key={idx} className="flex items-center gap-2 p-2 rounded-md bg-muted/40 text-sm">
                   <div className="flex-1 font-medium">
                     {p.name}
-                    {p.isCurrentUser && <span className="ml-2 text-xs text-muted-foreground font-normal">(Tu parte)</span>}
+                    {p.isCurrentUser && <span className="ml-2 text-xs text-muted-foreground font-normal">{t('debts.split.yourShare')}</span>}
                   </div>
 
                   {payerType === 'CONTACT' && !p.isCurrentUser && p.contactId !== paidByContactId && (
@@ -491,7 +491,7 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
                         }}
                         className="rounded"
                       />
-                      <span>Me paga a mí (Triangulación)</span>
+                      <span>{t('debts.split.owesMe')}</span>
                     </label>
                   )}
 
@@ -530,7 +530,7 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
             <div className="pt-2 flex gap-2">
               <Select onValueChange={handleAddContact}>
                 <SelectTrigger className="h-9">
-                  <SelectValue placeholder="+ Agregar amigo a este gasto..." />
+                  <SelectValue placeholder={t('debts.split.addFriend')} />
                 </SelectTrigger>
                 <SelectContent>
                   {contacts
@@ -546,22 +546,22 @@ export function SplitExpenseDialog({ open, onOpenChange }: SplitExpenseDialogPro
 
             {/* Difference / Balance check */}
             <div className="pt-2 border-t flex justify-between items-center text-xs font-medium">
-              <span>Suma de partes: ${sumParticipants.toFixed(2)} / ${totalAmount.toFixed(2)}</span>
+              <span>{t('debts.split.sumParts', { sum: sumParticipants.toFixed(2), total: totalAmount.toFixed(2) })}</span>
               <span className={Math.abs(diff) <= 0.05 ? 'text-emerald-600 font-semibold' : 'text-destructive font-semibold'}>
-                {Math.abs(diff) <= 0.05 ? '✓ División exacta' : `Diferencia: $${diff.toFixed(2)}`}
+                {Math.abs(diff) <= 0.05 ? t('debts.split.exactSplit') : t('debts.split.difference', { diff: diff.toFixed(2) })}
               </span>
             </div>
           </div>
 
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancelar
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               disabled={mutation.isPending || totalAmount <= 0 || Math.abs(diff) > 0.05}
             >
-              {mutation.isPending ? 'Guardando...' : 'Crear Gasto Compartido'}
+              {mutation.isPending ? t('common.saving') : t('debts.split.createButton')}
             </Button>
           </DialogFooter>
         </form>

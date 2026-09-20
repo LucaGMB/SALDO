@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createThesis, listSectors } from '@/api/investments'
 import {
@@ -22,6 +23,12 @@ import {
 import { toast } from '@/hooks/useToast'
 import type { CreateInvestmentThesisPayload } from '@/types/api'
 
+const ASSET_TYPES = ['STOCK', 'BOND', 'CRYPTO', 'MONEY_MARKET', 'FIXED_TERM', 'REAL_ESTATE', 'OTHER'] as const
+const RETURN_RATE_TYPES = ['TNA', 'TEA', 'TIR_PROYECTADA', 'HISTORICAL_CAGR', 'DIVIDEND_YIELD'] as const
+const RISK_LEVELS = ['LOW', 'MEDIUM', 'HIGH', 'VERY_HIGH'] as const
+const LIQUIDITY_HORIZONS = ['IMMEDIATE', 'T_PLUS_1', 'DAYS_30', 'MONTHS_6', 'YEAR_1_PLUS'] as const
+const CURRENCY_HEDGES = ['USD_CCL_MEP', 'USD_OFFICIAL', 'CER_INFLATION', 'CRYPTO', 'NONE'] as const
+
 interface CreateThesisDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -29,6 +36,7 @@ interface CreateThesisDialogProps {
 }
 
 export function CreateThesisDialog({ open, onOpenChange, initialSectorId }: CreateThesisDialogProps) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
 
   const [title, setTitle] = useState('')
@@ -54,12 +62,19 @@ export function CreateThesisDialog({ open, onOpenChange, initialSectorId }: Crea
     mutationFn: createThesis,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['investment-theses'] })
-      toast({ title: 'Tesis agregada', description: 'La oportunidad de inversión fue registrada en tu matriz.' })
+      toast({
+        title: t('investments.thesis.createSuccess'),
+        description: t('investments.thesis.createSuccessDescription'),
+      })
       onOpenChange(false)
       resetForm()
     },
     onError: () => {
-      toast({ title: 'Error', description: 'No se pudo guardar la tesis de inversión.', variant: 'destructive' })
+      toast({
+        title: t('common.error'),
+        description: t('investments.thesis.createError'),
+        variant: 'destructive',
+      })
     },
   })
 
@@ -83,7 +98,11 @@ export function CreateThesisDialog({ open, onOpenChange, initialSectorId }: Crea
     e.preventDefault()
 
     if (!title.trim() || !thesisSummary.trim()) {
-      toast({ title: 'Campos requeridos', description: 'Completa el título y la justificación de la tesis.', variant: 'destructive' })
+      toast({
+        title: t('investments.thesis.requiredFields'),
+        description: t('investments.thesis.requiredFieldsDescription'),
+        variant: 'destructive',
+      })
       return
     }
 
@@ -111,14 +130,14 @@ export function CreateThesisDialog({ open, onOpenChange, initialSectorId }: Crea
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Nueva Tesis de Inversión ("¿Dónde y Por Qué?")</DialogTitle>
+          <DialogTitle>{t('investments.thesis.title')}</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-3.5 py-1">
           <div className="space-y-1">
-            <Label className="text-xs">Título de la Tesis u Oportunidad *</Label>
+            <Label className="text-xs">{t('investments.thesis.titleLabel')}</Label>
             <Input
-              placeholder="Ej: CEDEAR Google / Microsoft por liderazgo en Inteligencia Artificial"
+              placeholder={t('investments.thesis.titlePlaceholder')}
               value={title}
               onChange={e => setTitle(e.target.value)}
               required
@@ -127,13 +146,13 @@ export function CreateThesisDialog({ open, onOpenChange, initialSectorId }: Crea
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label className="text-xs">Sector Vinculado</Label>
+              <Label className="text-xs">{t('investments.thesis.sector')}</Label>
               <Select value={sectorId} onValueChange={setSectorId}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Seleccionar sector" />
+                  <SelectValue placeholder={t('investments.thesis.sectorPlaceholder')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">Sin sector asignado</SelectItem>
+                  <SelectItem value="none">{t('investments.thesis.noSector')}</SelectItem>
                   {sectors.map(s => (
                     <SelectItem key={s.id} value={s.id}>
                       {s.name}
@@ -144,19 +163,17 @@ export function CreateThesisDialog({ open, onOpenChange, initialSectorId }: Crea
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs">Tipo de Activo *</Label>
+              <Label className="text-xs">{t('investments.thesis.assetType')}</Label>
               <Select value={assetType} onValueChange={setAssetType}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="STOCK">Acción / CEDEAR / ETF</SelectItem>
-                  <SelectItem value="BOND">Bono / ON en USD</SelectItem>
-                  <SelectItem value="CRYPTO">Cripto / Stablecoin</SelectItem>
-                  <SelectItem value="MONEY_MARKET">Money Market / Billetera</SelectItem>
-                  <SelectItem value="FIXED_TERM">Plazo Fijo / Tasa Fija</SelectItem>
-                  <SelectItem value="REAL_ESTATE">Inmobiliario / REIT</SelectItem>
-                  <SelectItem value="OTHER">Otro</SelectItem>
+                  {ASSET_TYPES.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {t(`investments.assetTypes.${type}`)}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -164,21 +181,21 @@ export function CreateThesisDialog({ open, onOpenChange, initialSectorId }: Crea
 
           <div className="grid grid-cols-3 gap-3">
             <div className="space-y-1">
-              <Label className="text-xs">Moneda *</Label>
+              <Label className="text-xs">{t('investments.thesis.currency')}</Label>
               <Select value={currency} onValueChange={setCurrency}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="USD">USD (Dólares)</SelectItem>
-                  <SelectItem value="ARS">ARS (Pesos)</SelectItem>
-                  <SelectItem value="USDT">USDT (Tether)</SelectItem>
+                  <SelectItem value="USD">{t('investments.holding.currencyUsd')}</SelectItem>
+                  <SelectItem value="ARS">{t('investments.holding.currencyArs')}</SelectItem>
+                  <SelectItem value="USDT">{t('investments.holding.currencyUsdt')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs">Rendimiento Estimado (%)</Label>
+              <Label className="text-xs">{t('investments.thesis.expectedReturn')}</Label>
               <Input
                 type="number"
                 step="0.1"
@@ -189,17 +206,17 @@ export function CreateThesisDialog({ open, onOpenChange, initialSectorId }: Crea
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs">Tipo de Tasa</Label>
+              <Label className="text-xs">{t('investments.thesis.returnRateType')}</Label>
               <Select value={returnRateType} onValueChange={setReturnRateType}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="TNA">TNA (Nominal Anual)</SelectItem>
-                  <SelectItem value="TEA">TEA (Efectiva Anual)</SelectItem>
-                  <SelectItem value="TIR_PROYECTADA">TIR Proyectada</SelectItem>
-                  <SelectItem value="HISTORICAL_CAGR">CAGR Histórico</SelectItem>
-                  <SelectItem value="DIVIDEND_YIELD">Dividend Yield</SelectItem>
+                  {RETURN_RATE_TYPES.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {t(`investments.returnRateTypes.${type}`)}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -207,58 +224,59 @@ export function CreateThesisDialog({ open, onOpenChange, initialSectorId }: Crea
 
           <div className="grid grid-cols-3 gap-3">
             <div className="space-y-1">
-              <Label className="text-xs">Nivel de Riesgo *</Label>
+              <Label className="text-xs">{t('investments.thesis.riskLevel')}</Label>
               <Select value={riskLevel} onValueChange={setRiskLevel}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="LOW">Bajo (Capital seguro)</SelectItem>
-                  <SelectItem value="MEDIUM">Medio (Volatilidad moderada)</SelectItem>
-                  <SelectItem value="HIGH">Alto (Crecimiento agresivo)</SelectItem>
-                  <SelectItem value="VERY_HIGH">Muy Alto (Especulativo)</SelectItem>
+                  {RISK_LEVELS.map((level) => (
+                    <SelectItem key={level} value={level}>
+                      {t(`investments.riskLevels.${level}`)}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs">Horizonte de Liquidez *</Label>
+              <Label className="text-xs">{t('investments.thesis.liquidityHorizon')}</Label>
               <Select value={liquidityHorizon} onValueChange={setLiquidityHorizon}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="IMMEDIATE">Inmediato (24/7)</SelectItem>
-                  <SelectItem value="T_PLUS_1">T+1 (24 horas hábiles)</SelectItem>
-                  <SelectItem value="DAYS_30">Corto Plazo (~30 días)</SelectItem>
-                  <SelectItem value="MONTHS_6">Mediano Plazo (6 meses)</SelectItem>
-                  <SelectItem value="YEAR_1_PLUS">Largo Plazo (+1 año)</SelectItem>
+                  {LIQUIDITY_HORIZONS.map((horizon) => (
+                    <SelectItem key={horizon} value={horizon}>
+                      {t(`investments.liquidityHorizons.${horizon}`)}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs">Cobertura Cambiaria</Label>
+              <Label className="text-xs">{t('investments.thesis.currencyHedge')}</Label>
               <Select value={currencyHedge} onValueChange={setCurrencyHedge}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="USD_CCL_MEP">Dólar CCL / Libre</SelectItem>
-                  <SelectItem value="USD_OFFICIAL">Dólar Oficial (Hard Dollar)</SelectItem>
-                  <SelectItem value="CER_INFLATION">Inflación CER / UVA</SelectItem>
-                  <SelectItem value="CRYPTO">Cripto Nativo</SelectItem>
-                  <SelectItem value="NONE">Sin cobertura (Pesos directos)</SelectItem>
+                  {CURRENCY_HEDGES.map((hedge) => (
+                    <SelectItem key={hedge} value={hedge}>
+                      {t(`investments.currencyHedges.${hedge}`)}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
           </div>
 
           <div className="space-y-1">
-            <Label className="text-xs font-semibold">¿Por qué conviene invertir? (Justificación / Tesis) *</Label>
+            <Label className="text-xs font-semibold">{t('investments.thesis.summary')}</Label>
             <Textarea
               rows={3}
-              placeholder="Explica el contexto macro, fundamentos de la empresa, ventajas competitivas o catalizadores de rentabilidad..."
+              placeholder={t('investments.thesis.summaryPlaceholder')}
               value={thesisSummary}
               onChange={e => setThesisSummary(e.target.value)}
               required
@@ -267,19 +285,19 @@ export function CreateThesisDialog({ open, onOpenChange, initialSectorId }: Crea
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">Pros / Fortalezas (un punto por línea)</Label>
+              <Label className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">{t('investments.thesis.pros')}</Label>
               <Textarea
                 rows={2}
-                placeholder="• Cobertura ante devaluación&#10;• Pago semestral de cupones"
+                placeholder={t('investments.thesis.prosPlaceholder')}
                 value={pros}
                 onChange={e => setPros(e.target.value)}
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-amber-600 dark:text-amber-400 font-semibold">Riesgos / Contras a monitorear</Label>
+              <Label className="text-xs text-amber-600 dark:text-amber-400 font-semibold">{t('investments.thesis.risks')}</Label>
               <Textarea
                 rows={2}
-                placeholder="• Volatilidad a corto plazo&#10;• Sensible a tasas de la Fed"
+                placeholder={t('investments.thesis.risksPlaceholder')}
                 value={risksAndCons}
                 onChange={e => setRisksAndCons(e.target.value)}
               />
@@ -288,10 +306,10 @@ export function CreateThesisDialog({ open, onOpenChange, initialSectorId }: Crea
 
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancelar
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={createMutation.isPending}>
-              {createMutation.isPending ? 'Guardando...' : 'Guardar Tesis'}
+              {createMutation.isPending ? t('common.saving') : t('investments.thesis.saveButton')}
             </Button>
           </DialogFooter>
         </form>

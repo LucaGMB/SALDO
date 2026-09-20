@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import {
   getPortfolioSummary,
   listTheses,
@@ -41,6 +42,7 @@ import { toast } from '@/hooks/useToast'
 import type { PortfolioHoldingDto } from '@/types/api'
 
 export default function InvestmentsPage() {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
 
   // Tabs: 'holdings' | 'radar' | 'theses'
@@ -53,7 +55,7 @@ export default function InvestmentsPage() {
   const [priceDialogOpen, setPriceDialogOpen] = useState(false)
   const [selectedHolding, setSelectedHolding] = useState<PortfolioHoldingDto | null>(null)
 
-  // Pre-fill state when clicking "Invertir en esta tesis"
+  // Pre-fill state when clicking "Invest in this thesis"
   const [prefillSectorId, setPrefillSectorId] = useState<string | undefined>()
   const [prefillThesisId, setPrefillThesisId] = useState<string | undefined>()
   const [prefillCurrency, setPrefillCurrency] = useState<string | undefined>()
@@ -83,7 +85,10 @@ export default function InvestmentsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['portfolio-summary'] })
       queryClient.invalidateQueries({ queryKey: ['investment-sectors'] })
-      toast({ title: 'Posición eliminada', description: 'El activo se quitó de tu cartera.' })
+      toast({
+        title: t('investments.holding.deleteSuccess'),
+        description: t('investments.holding.deleteSuccessDescription'),
+      })
     },
   })
 
@@ -92,7 +97,7 @@ export default function InvestmentsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['portfolio-summary'] })
       queryClient.invalidateQueries({ queryKey: ['investment-sectors'] })
-      toast({ title: 'Sector eliminado' })
+      toast({ title: t('investments.sector.deleteSuccess') })
     },
   })
 
@@ -100,7 +105,7 @@ export default function InvestmentsPage() {
     mutationFn: deleteThesis,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['investment-theses'] })
-      toast({ title: 'Tesis eliminada' })
+      toast({ title: t('investments.thesis.deleteSuccess') })
     },
   })
 
@@ -112,19 +117,19 @@ export default function InvestmentsPage() {
     return h.sectorId === selectedSectorFilter
   })
 
-  const filteredTheses = theses.filter(t => {
-    if (thesisRiskFilter !== 'ALL' && t.riskLevel !== thesisRiskFilter) return false
-    if (thesisCurrencyFilter !== 'ALL' && t.currency !== thesisCurrencyFilter) return false
+  const filteredTheses = theses.filter(thesis => {
+    if (thesisRiskFilter !== 'ALL' && thesis.riskLevel !== thesisRiskFilter) return false
+    if (thesisCurrencyFilter !== 'ALL' && thesis.currency !== thesisCurrencyFilter) return false
     return true
   })
 
   const pnlIsPositive = (summary?.unrealizedPnlUsd ?? 0) >= 0
 
-  function handleInvestInThesis(t: typeof theses[0]) {
-    setPrefillSectorId(t.sectorId ?? undefined)
-    setPrefillThesisId(t.id)
-    setPrefillCurrency(t.currency)
-    setPrefillAssetType(t.assetType)
+  function handleInvestInThesis(thesis: typeof theses[0]) {
+    setPrefillSectorId(thesis.sectorId ?? undefined)
+    setPrefillThesisId(thesis.id)
+    setPrefillCurrency(thesis.currency)
+    setPrefillAssetType(thesis.assetType)
     setHoldingDialogOpen(true)
   }
 
@@ -142,25 +147,25 @@ export default function InvestmentsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <TrendingUp className="h-6 w-6 text-primary" /> Inversiones y Radar de Sectores
+            <TrendingUp className="h-6 w-6 text-primary" /> {t('investments.title')}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Control de cartera, asignación de activos por sector y matriz de tesis ("dónde y por qué invertir").
+            {t('investments.subtitle')}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => setSectorDialogOpen(true)} className="gap-1.5">
             <PieChart className="h-4 w-4" />
-            <span>Nuevo Sector</span>
+            <span>{t('investments.newSector')}</span>
           </Button>
           <Button variant="outline" size="sm" onClick={() => setThesisDialogOpen(true)} className="gap-1.5">
             <Lightbulb className="h-4 w-4 text-amber-500" />
-            <span>Nueva Tesis</span>
+            <span>{t('investments.newThesis')}</span>
           </Button>
           <Button size="sm" onClick={handleOpenNewHolding} className="gap-1.5">
             <Plus className="h-4 w-4" />
-            <span>Nueva Posición</span>
+            <span>{t('investments.newHolding')}</span>
           </Button>
         </div>
       </div>
@@ -173,7 +178,7 @@ export default function InvestmentsPage() {
         <Card className="bg-card/70 border-border shadow-sm">
           <CardHeader className="pb-2">
             <CardDescription className="text-xs font-medium uppercase tracking-wider">
-              Valor Total Cartera
+              {t('investments.totalValue')}
             </CardDescription>
             <CardTitle className="text-2xl font-bold">
               USD ${(summary?.totalValueUsd ?? 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -187,7 +192,7 @@ export default function InvestmentsPage() {
         <Card className="bg-card/70 border-border shadow-sm">
           <CardHeader className="pb-2">
             <CardDescription className="text-xs font-medium uppercase tracking-wider">
-              Costo Invertido
+              {t('investments.investedCost')}
             </CardDescription>
             <CardTitle className="text-2xl font-bold text-foreground">
               USD ${(summary?.totalCostUsd ?? 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -201,7 +206,7 @@ export default function InvestmentsPage() {
         <Card className="bg-card/70 border-border shadow-sm">
           <CardHeader className="pb-2">
             <CardDescription className="text-xs font-medium uppercase tracking-wider">
-              Rendimiento No Realizado
+              {t('investments.unrealizedPnl')}
             </CardDescription>
             <CardTitle className={`text-2xl font-bold flex items-center gap-1 ${
               pnlIsPositive ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
@@ -220,14 +225,14 @@ export default function InvestmentsPage() {
         <Card className="bg-card/70 border-border shadow-sm">
           <CardHeader className="pb-2">
             <CardDescription className="text-xs font-medium uppercase tracking-wider">
-              Diversificación
+              {t('investments.diversification')}
             </CardDescription>
             <CardTitle className="text-2xl font-bold">
-              {sectors.length} Sectores
+              {t('investments.sectorsCount', { count: sectors.length })}
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-0 text-xs text-muted-foreground">
-            {holdings.length} activos en cartera • {theses.length} oportunidades en radar
+            {t('investments.holdingsSummary', { holdings: holdings.length, theses: theses.length })}
           </CardContent>
         </Card>
       </div>
@@ -243,7 +248,7 @@ export default function InvestmentsPage() {
           }`}
         >
           <Layers className="h-4 w-4" />
-          <span>Mi Cartera ({holdings.length})</span>
+          <span>{t('investments.tabPortfolio', { count: holdings.length })}</span>
         </button>
 
         <button
@@ -255,7 +260,7 @@ export default function InvestmentsPage() {
           }`}
         >
           <PieChart className="h-4 w-4" />
-          <span>Radar de Asignación ({sectors.length})</span>
+          <span>{t('investments.tabRadar', { count: sectors.length })}</span>
         </button>
 
         <button
@@ -267,7 +272,7 @@ export default function InvestmentsPage() {
           }`}
         >
           <Sparkles className="h-4 w-4 text-amber-500" />
-          <span>¿Dónde y Por Qué Invertir? ({theses.length})</span>
+          <span>{t('investments.tabTheses', { count: theses.length })}</span>
         </button>
       </div>
 
@@ -276,13 +281,13 @@ export default function InvestmentsPage() {
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-muted-foreground">Filtrar por sector:</span>
+              <span className="text-xs font-medium text-muted-foreground">{t('investments.filterBySector')}</span>
               <Select value={selectedSectorFilter} onValueChange={setSelectedSectorFilter}>
                 <SelectTrigger className="w-56 h-8 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">Todos los sectores</SelectItem>
+                  <SelectItem value="ALL">{t('investments.allSectors')}</SelectItem>
                   {sectors.map(s => (
                     <SelectItem key={s.id} value={s.id}>
                       {s.name}
@@ -299,13 +304,13 @@ export default function InvestmentsPage() {
                 <div className="p-3 rounded-full bg-primary/10 text-primary">
                   <TrendingUp className="h-6 w-6" />
                 </div>
-                <h3 className="font-semibold text-lg">No hay posiciones registradas</h3>
+                <h3 className="font-semibold text-lg">{t('investments.noHoldings')}</h3>
                 <p className="text-sm text-muted-foreground max-w-md">
-                  Empieza a registrar tus acciones, bonos, criptomonedas o fondos para hacer seguimiento de rendimientos y balances.
+                  {t('investments.noHoldingsSubtitle')}
                 </p>
                 <Button onClick={handleOpenNewHolding} className="gap-2 mt-2">
                   <Plus className="h-4 w-4" />
-                  Agregar mi primera inversión
+                  {t('investments.addFirstHolding')}
                 </Button>
               </div>
             </Card>
@@ -321,7 +326,7 @@ export default function InvestmentsPage() {
                           <div className="flex items-center gap-2">
                             <span className="text-base font-bold text-foreground">{h.ticker}</span>
                             <Badge variant="secondary" className="text-[10px] uppercase font-semibold">
-                              {h.assetType}
+                              {t(`investments.assetTypes.${h.assetType}`, { defaultValue: h.assetType })}
                             </Badge>
                           </div>
                           <p className="text-xs text-muted-foreground truncate max-w-[220px]" title={h.name}>
@@ -333,7 +338,7 @@ export default function InvestmentsPage() {
                           size="icon"
                           className="h-7 w-7 text-muted-foreground hover:text-destructive shrink-0"
                           onClick={() => deleteHoldingMutation.mutate(h.id)}
-                          title="Eliminar posición"
+                          title={t('investments.deleteHolding')}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
@@ -351,15 +356,15 @@ export default function InvestmentsPage() {
                     <CardContent className="space-y-3 pt-1 text-sm">
                       <div className="grid grid-cols-2 gap-2 pt-2 border-t text-xs">
                         <div>
-                          <span className="text-muted-foreground block">Tenencia:</span>
-                          <span className="font-semibold">{h.quantity} un.</span>
+                          <span className="text-muted-foreground block">{t('investments.quantity')}</span>
+                          <span className="font-semibold">{t('investments.quantityUnit', { value: h.quantity })}</span>
                         </div>
                         <div>
-                          <span className="text-muted-foreground block">Precio Compra:</span>
+                          <span className="text-muted-foreground block">{t('investments.buyPrice')}</span>
                           <span className="font-semibold">{h.currency} ${h.averageBuyPrice.toLocaleString()}</span>
                         </div>
                         <div>
-                          <span className="text-muted-foreground block">Precio Actual:</span>
+                          <span className="text-muted-foreground block">{t('investments.currentPrice')}</span>
                           <div className="flex items-center gap-1.5">
                             <span className="font-semibold">{h.currency} ${h.currentPrice.toLocaleString()}</span>
                             <button
@@ -368,20 +373,20 @@ export default function InvestmentsPage() {
                                 setSelectedHolding(h)
                                 setPriceDialogOpen(true)
                               }}
-                              title="Editar cotización actual"
+                              title={t('investments.editPrice')}
                             >
                               <Edit3 className="h-3 w-3" />
                             </button>
                           </div>
                         </div>
                         <div>
-                          <span className="text-muted-foreground block">Valor de Mercado:</span>
+                          <span className="text-muted-foreground block">{t('investments.marketValue')}</span>
                           <span className="font-bold text-foreground">{h.currency} ${h.currentValue.toLocaleString()}</span>
                         </div>
                       </div>
 
                       <div className="p-2.5 rounded-lg bg-muted/40 flex items-center justify-between text-xs">
-                        <span className="text-muted-foreground font-medium">Ganancia / Pérdida:</span>
+                        <span className="text-muted-foreground font-medium">{t('investments.gainLoss')}</span>
                         <div className={`font-bold flex items-center gap-1 ${
                           isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
                         }`}>
@@ -392,7 +397,7 @@ export default function InvestmentsPage() {
 
                       {h.accountName && (
                         <div className="text-[11px] text-muted-foreground flex items-center gap-1">
-                          <span>Custodia:</span>
+                          <span>{t('investments.custody')}</span>
                           <span className="font-medium text-foreground">{h.accountName}</span>
                         </div>
                       )}
@@ -411,15 +416,15 @@ export default function InvestmentsPage() {
           <div className="p-4 rounded-xl border bg-muted/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <PieChart className="h-4 w-4 text-primary" /> Asignación Objetivo (% Target) vs Realidad (% Actual)
+                <PieChart className="h-4 w-4 text-primary" /> {t('investments.targetVsActual')}
               </h3>
               <p className="text-xs text-muted-foreground">
-                Te ayuda a mantener el balance correcto de tu patrimonio e indica qué sectores están sub-ponderados para orientar nuevas inversiones.
+                {t('investments.radarDescription')}
               </p>
             </div>
             <Button size="sm" variant="outline" onClick={() => setSectorDialogOpen(true)} className="gap-1.5 shrink-0">
               <Plus className="h-3.5 w-3.5" />
-              Nuevo Sector
+              {t('investments.newSector')}
             </Button>
           </div>
 
@@ -452,7 +457,7 @@ export default function InvestmentsPage() {
                         size="icon"
                         className="h-7 w-7 text-muted-foreground hover:text-destructive shrink-0"
                         onClick={() => deleteSectorMutation.mutate(s.id)}
-                        title="Eliminar sector"
+                        title={t('investments.deleteSector')}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
@@ -463,8 +468,8 @@ export default function InvestmentsPage() {
                     {/* Allocation Progress Bar */}
                     <div className="space-y-1.5">
                       <div className="flex justify-between items-center text-xs font-semibold">
-                        <span>Asignación Real: {s.actualAllocationPct.toFixed(1)}%</span>
-                        <span className="text-muted-foreground">Objetivo: {s.targetAllocationPct.toFixed(1)}%</span>
+                        <span>{t('investments.actualAllocation', { pct: s.actualAllocationPct.toFixed(1) })}</span>
+                        <span className="text-muted-foreground">{t('investments.target', { pct: s.targetAllocationPct.toFixed(1) })}</span>
                       </div>
                       <Progress
                         value={Math.min(s.actualAllocationPct, 100)}
@@ -474,7 +479,7 @@ export default function InvestmentsPage() {
 
                     <div className="flex items-center justify-between text-xs pt-1 border-t">
                       <div>
-                        <span className="text-muted-foreground block text-[11px]">Valor invertido:</span>
+                        <span className="text-muted-foreground block text-[11px]">{t('investments.investedValue')}</span>
                         <span className="font-bold text-foreground">
                           USD ${(s.totalValueUsd ?? 0).toLocaleString('es-AR', { minimumFractionDigits: 2 })}
                         </span>
@@ -483,15 +488,15 @@ export default function InvestmentsPage() {
                       <div>
                         {isUnderweight ? (
                           <Badge variant="outline" className="border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300 gap-1 text-[11px]">
-                            <ArrowDownRight className="h-3 w-3" /> Sub-ponderado ({diff.toFixed(1)}%) • Recomendado aportar
+                            <ArrowDownRight className="h-3 w-3" /> {t('investments.underweight', { pct: diff.toFixed(1) })}
                           </Badge>
                         ) : isOverweight ? (
                           <Badge variant="outline" className="border-blue-500/50 bg-blue-500/10 text-blue-700 dark:text-blue-300 gap-1 text-[11px]">
-                            <ArrowUpRight className="h-3 w-3" /> Sobre-ponderado (+{diff.toFixed(1)}%)
+                            <ArrowUpRight className="h-3 w-3" /> {t('investments.overweight', { pct: diff.toFixed(1) })}
                           </Badge>
                         ) : (
                           <Badge variant="outline" className="border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 gap-1 text-[11px]">
-                            <CheckCircle className="h-3 w-3" /> En balance objetivo
+                            <CheckCircle className="h-3 w-3" /> {t('investments.inBalance')}
                           </Badge>
                         )}
                       </div>
@@ -510,43 +515,43 @@ export default function InvestmentsPage() {
           <div className="p-4 rounded-xl border bg-muted/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <Lightbulb className="h-4 w-4 text-amber-500" /> Matriz Comparativa "¿Dónde y Por Qué Invertir?"
+                <Lightbulb className="h-4 w-4 text-amber-500" /> {t('investments.thesisMatrix')}
               </h3>
               <p className="text-xs text-muted-foreground">
-                Tesis fundamentales preparadas para evaluar alternativas según liquidez, tasa esperada, riesgo y cobertura ante devaluación.
+                {t('investments.thesisMatrixDescription')}
               </p>
             </div>
             <Button size="sm" onClick={() => setThesisDialogOpen(true)} className="gap-1.5 shrink-0">
               <Plus className="h-3.5 w-3.5" />
-              Nueva Tesis
+              {t('investments.newThesis')}
             </Button>
           </div>
 
           {/* Filters Bar */}
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-muted-foreground">Riesgo:</span>
+              <span className="text-muted-foreground">{t('investments.risk')}</span>
               <Select value={thesisRiskFilter} onValueChange={setThesisRiskFilter}>
                 <SelectTrigger className="w-36 h-8 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">Todos los riesgos</SelectItem>
-                  <SelectItem value="LOW">Bajo</SelectItem>
-                  <SelectItem value="MEDIUM">Medio</SelectItem>
-                  <SelectItem value="HIGH">Alto</SelectItem>
+                  <SelectItem value="ALL">{t('investments.allRisks')}</SelectItem>
+                  <SelectItem value="LOW">{t('investments.riskLow')}</SelectItem>
+                  <SelectItem value="MEDIUM">{t('investments.riskMedium')}</SelectItem>
+                  <SelectItem value="HIGH">{t('investments.riskHigh')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-muted-foreground">Moneda:</span>
+              <span className="text-muted-foreground">{t('investments.currencyLabel')}</span>
               <Select value={thesisCurrencyFilter} onValueChange={setThesisCurrencyFilter}>
                 <SelectTrigger className="w-32 h-8 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">Todas</SelectItem>
+                  <SelectItem value="ALL">{t('investments.allCurrencies')}</SelectItem>
                   <SelectItem value="USD">USD</SelectItem>
                   <SelectItem value="ARS">ARS</SelectItem>
                   <SelectItem value="USDT">USDT</SelectItem>
@@ -557,33 +562,33 @@ export default function InvestmentsPage() {
 
           {/* Theses Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredTheses.map((t) => (
-              <Card key={t.id} className="relative flex flex-col justify-between hover:shadow-md transition-shadow">
+            {filteredTheses.map((thesis) => (
+              <Card key={thesis.id} className="relative flex flex-col justify-between hover:shadow-md transition-shadow">
                 <CardHeader className="pb-2">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="flex flex-wrap items-center gap-1.5 mb-1">
                         <Badge variant="secondary" className="text-[10px] font-semibold">
-                          {t.assetType}
+                          {t(`investments.assetTypes.${thesis.assetType}`, { defaultValue: thesis.assetType })}
                         </Badge>
                         <Badge variant="outline" className="text-[10px]">
-                          {t.currency}
+                          {thesis.currency}
                         </Badge>
-                        {t.sectorName && (
+                        {thesis.sectorName && (
                           <Badge variant="outline" className="text-[10px] text-primary">
-                            {t.sectorName}
+                            {thesis.sectorName}
                           </Badge>
                         )}
                       </div>
-                      <CardTitle className="text-lg font-bold">{t.title}</CardTitle>
+                      <CardTitle className="text-lg font-bold">{thesis.title}</CardTitle>
                     </div>
 
                     <Button
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7 text-muted-foreground hover:text-destructive shrink-0"
-                      onClick={() => deleteThesisMutation.mutate(t.id)}
-                      title="Eliminar tesis"
+                      onClick={() => deleteThesisMutation.mutate(thesis.id)}
+                      title={t('investments.deleteThesis')}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -591,25 +596,31 @@ export default function InvestmentsPage() {
 
                   {/* Metrics Badges */}
                   <div className="flex flex-wrap items-center gap-2 pt-2 text-xs">
-                    {t.expectedReturnRate && (
+                    {thesis.expectedReturnRate && (
                       <div className="px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-bold">
-                        Rendimiento: {t.expectedReturnRate}% {t.returnRateType}
+                        {t('investments.expectedReturn', { rate: thesis.expectedReturnRate, type: thesis.returnRateType })}
                       </div>
                     )}
 
                     <div className={`px-2.5 py-1 rounded-md text-xs font-semibold ${
-                      t.riskLevel === 'LOW'
+                      thesis.riskLevel === 'LOW'
                         ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300'
-                        : t.riskLevel === 'MEDIUM'
+                        : thesis.riskLevel === 'MEDIUM'
                         ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
                         : 'bg-red-500/10 text-red-700 dark:text-red-300'
                     }`}>
-                      Riesgo {t.riskLevel === 'LOW' ? 'Bajo' : t.riskLevel === 'MEDIUM' ? 'Medio' : 'Alto'}
+                      {t('investments.riskBadge', {
+                        level: thesis.riskLevel === 'LOW'
+                          ? t('investments.riskLow')
+                          : thesis.riskLevel === 'MEDIUM'
+                          ? t('investments.riskMedium')
+                          : t('investments.riskHigh'),
+                      })}
                     </div>
 
-                    {t.currencyHedge && t.currencyHedge !== 'NONE' && (
+                    {thesis.currencyHedge && thesis.currencyHedge !== 'NONE' && (
                       <div className="px-2.5 py-1 rounded-md bg-purple-500/10 text-purple-700 dark:text-purple-300 text-xs font-medium">
-                        Cobertura: {t.currencyHedge.replace('_', ' ')}
+                        {t('investments.hedge', { value: t(`investments.currencyHedges.${thesis.currencyHedge}`, { defaultValue: thesis.currencyHedge }) })}
                       </div>
                     )}
                   </div>
@@ -619,38 +630,38 @@ export default function InvestmentsPage() {
                   <div className="space-y-2">
                     <div className="p-3 rounded-lg bg-muted/40 border">
                       <span className="font-semibold text-foreground block mb-1 text-xs">
-                        ¿Por qué conviene invertir?
+                        {t('investments.whyInvest')}
                       </span>
                       <p className="text-muted-foreground leading-relaxed whitespace-pre-line">
-                        {t.thesisSummary}
+                        {thesis.thesisSummary}
                       </p>
                     </div>
 
-                    {t.pros && (
+                    {thesis.pros && (
                       <div className="p-2.5 rounded-lg bg-emerald-500/5 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300">
-                        <span className="font-semibold block mb-0.5">Puntos a favor / Fortalezas:</span>
-                        <p className="whitespace-pre-line leading-relaxed">{t.pros}</p>
+                        <span className="font-semibold block mb-0.5">{t('investments.pros')}</span>
+                        <p className="whitespace-pre-line leading-relaxed">{thesis.pros}</p>
                       </div>
                     )}
 
-                    {t.risksAndCons && (
+                    {thesis.risksAndCons && (
                       <div className="p-2.5 rounded-lg bg-amber-500/5 border border-amber-500/20 text-amber-800 dark:text-amber-300">
-                        <span className="font-semibold block mb-0.5">Riesgos a monitorear:</span>
-                        <p className="whitespace-pre-line leading-relaxed">{t.risksAndCons}</p>
+                        <span className="font-semibold block mb-0.5">{t('investments.risksToMonitor')}</span>
+                        <p className="whitespace-pre-line leading-relaxed">{thesis.risksAndCons}</p>
                       </div>
                     )}
                   </div>
 
                   <div className="pt-3 border-t flex items-center justify-between gap-2">
                     <span className="text-[11px] text-muted-foreground flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5" /> Mínimo: {t.recommendedMinHorizonMonths} meses
+                      <Clock className="h-3.5 w-3.5" /> {t('investments.minHorizon', { months: thesis.recommendedMinHorizonMonths })}
                     </span>
                     <Button
                       size="sm"
                       className="gap-1.5 h-8 text-xs font-semibold"
-                      onClick={() => handleInvestInThesis(t)}
+                      onClick={() => handleInvestInThesis(thesis)}
                     >
-                      <Plus className="h-3.5 w-3.5" /> Invertir en esta tesis
+                      <Plus className="h-3.5 w-3.5" /> {t('investments.investInThesis')}
                     </Button>
                   </div>
                 </CardContent>

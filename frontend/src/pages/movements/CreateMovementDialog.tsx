@@ -36,36 +36,37 @@ import {
 } from '@/components/ui/select'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
-const formSchema = z
-  .object({
-    type: z.enum(['EXPENSE', 'INCOME', 'TRANSFER']),
-    amount: z.number().positive('El monto debe ser mayor a 0'),
-    currency: z.string().min(1),
-    accountId: z.string().optional(),
-    destinationAccountId: z.string().optional(),
-    categoryId: z.string().optional(),
-    cardId: z.number().optional(),
-    date: z.string().min(1, 'La fecha es requerida'),
-    description: z.string().min(1, 'La descripción es requerida'),
-    notes: z.string().optional(),
-    exchangeRate: z.number().positive().optional(),
-  })
-  .refine(
-    (d) => !(d.type === 'TRANSFER' && (!d.accountId || !d.destinationAccountId)),
-    {
-      message: 'Se requiere cuenta de origen y de destino para una transferencia',
-      path: ['destinationAccountId'],
-    }
-  )
-  .refine(
-    (d) => !(d.type === 'TRANSFER' && d.accountId === d.destinationAccountId),
-    {
-      message: 'Las cuentas deben ser diferentes',
-      path: ['destinationAccountId'],
-    }
-  )
+const createSchema = (t: (key: string) => string) =>
+  z
+    .object({
+      type: z.enum(['EXPENSE', 'INCOME', 'TRANSFER']),
+      amount: z.number().positive(t('movements.validation.amountPositive')),
+      currency: z.string().min(1),
+      accountId: z.string().optional(),
+      destinationAccountId: z.string().optional(),
+      categoryId: z.string().optional(),
+      cardId: z.number().optional(),
+      date: z.string().min(1, t('movements.validation.dateRequired')),
+      description: z.string().min(1, t('movements.validation.descriptionRequired')),
+      notes: z.string().optional(),
+      exchangeRate: z.number().positive().optional(),
+    })
+    .refine(
+      (d) => !(d.type === 'TRANSFER' && (!d.accountId || !d.destinationAccountId)),
+      {
+        message: t('movements.validation.transferAccountsRequired'),
+        path: ['destinationAccountId'],
+      }
+    )
+    .refine(
+      (d) => !(d.type === 'TRANSFER' && d.accountId === d.destinationAccountId),
+      {
+        message: t('movements.validation.accountsMustDiffer'),
+        path: ['destinationAccountId'],
+      }
+    )
 
-type FormValues = z.infer<typeof formSchema>
+type FormValues = z.infer<ReturnType<typeof createSchema>>
 
 interface Props {
   open: boolean
@@ -95,7 +96,7 @@ export function CreateMovementDialog({ open, onOpenChange }: Props) {
   })
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
+    resolver: zodResolver(createSchema(t)),
     defaultValues: {
       type: 'EXPENSE',
       amount: 0,
@@ -223,7 +224,7 @@ export function CreateMovementDialog({ open, onOpenChange }: Props) {
                 <FormItem>
                   <FormLabel>{t('movements.description')}</FormLabel>
                   <FormControl>
-                    <Input placeholder="Ej: Compra supermercado, Cena, etc." {...field} />
+                    <Input placeholder={t('movements.descriptionPlaceholder')} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -244,7 +245,7 @@ export function CreateMovementDialog({ open, onOpenChange }: Props) {
                   <Select value={field.value ?? ''} onValueChange={field.onChange}>
                     <FormControl>
                       <SelectTrigger>
-                        <SelectValue placeholder="Seleccionar cuenta" />
+                        <SelectValue placeholder={t('movements.accountPlaceholder')} />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
@@ -271,7 +272,7 @@ export function CreateMovementDialog({ open, onOpenChange }: Props) {
                     <Select value={field.value ?? ''} onValueChange={field.onChange}>
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder="Seleccionar cuenta de destino" />
+                          <SelectValue placeholder={t('movements.destinationAccountPlaceholder')} />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
@@ -301,7 +302,7 @@ export function CreateMovementDialog({ open, onOpenChange }: Props) {
                     <Select value={field.value ?? ''} onValueChange={field.onChange}>
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder="Seleccionar categoría" />
+                          <SelectValue placeholder={t('movements.categoryPlaceholder')} />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
@@ -332,11 +333,11 @@ export function CreateMovementDialog({ open, onOpenChange }: Props) {
                     >
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder="Ninguna / No aplica" />
+                          <SelectValue placeholder={t('movements.cardNonePlaceholder')} />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="none">Ninguna</SelectItem>
+                        <SelectItem value="none">{t('movements.cardNone')}</SelectItem>
                         {cards.map((card) => (
                           <SelectItem key={card.id} value={String(card.id)}>
                             {card.name}
@@ -371,7 +372,7 @@ export function CreateMovementDialog({ open, onOpenChange }: Props) {
                 <FormItem>
                   <FormLabel>{t('movements.notes')}</FormLabel>
                   <FormControl>
-                    <Input placeholder="Opcional" {...field} />
+                    <Input placeholder={t('movements.notesPlaceholder')} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

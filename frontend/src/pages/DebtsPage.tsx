@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -125,16 +125,19 @@ export default function DebtsPage() {
     refetchInterval: 1000 * 30,
   })
 
-  const debts = data?.content ?? []
+  const debts = useMemo(() => data?.content ?? [], [data])
   const allParentIds = useMemo(
     () => debts.filter((d) => (d.installmentCount ?? 0) > 0).map((d) => d.id),
     [debts]
   )
   const allExpanded = allParentIds.length > 0 && expandedParents.size === allParentIds.length
 
+  const didApplyExpandedDefault = useRef(false)
   useEffect(() => {
-    if (user?.installmentsExpandedDefault && allParentIds.length > 0 && expandedParents.size === 0) {
+    if (didApplyExpandedDefault.current) return
+    if (user?.installmentsExpandedDefault && allParentIds.length > 0) {
       setExpandedParents(new Set(allParentIds))
+      didApplyExpandedDefault.current = true
     }
   }, [user?.installmentsExpandedDefault, allParentIds])
 

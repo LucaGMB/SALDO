@@ -61,7 +61,7 @@ export function CompensateDebtsDialog({ open, onOpenChange }: CompensateDebtsDia
       setAmount(0)
     },
     onError: (err: any) => {
-      const msg = err.response?.data?.message || err.message || 'Error al compensar deudas'
+      const msg = err.response?.data?.message || err.message || t('debts.compensate.genericError')
       toast({
         title: t('common.error', 'Error'),
         description: msg,
@@ -73,15 +73,15 @@ export function CompensateDebtsDialog({ open, onOpenChange }: CompensateDebtsDia
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!debtId1 || !debtId2) {
-      toast({ title: 'Error', description: 'Selecciona las dos deudas a compensar', variant: 'destructive' })
+      toast({ title: t('debts.compensate.errorTitle'), description: t('debts.compensate.selectTwo'), variant: 'destructive' })
       return
     }
     if (debtId1 === debtId2) {
-      toast({ title: 'Error', description: 'Las deudas seleccionadas deben ser distintas', variant: 'destructive' })
+      toast({ title: t('debts.compensate.errorTitle'), description: t('debts.compensate.mustDiffer'), variant: 'destructive' })
       return
     }
     if (amount <= 0) {
-      toast({ title: 'Error', description: 'Ingresa un monto válido a compensar', variant: 'destructive' })
+      toast({ title: t('debts.compensate.errorTitle'), description: t('debts.compensate.invalidAmount'), variant: 'destructive' })
       return
     }
 
@@ -97,9 +97,9 @@ export function CompensateDebtsDialog({ open, onOpenChange }: CompensateDebtsDia
               <ArrowLeftRight className="h-5 w-5" />
             </div>
             <div>
-              <DialogTitle className="text-xl">Compensar Deudas Cruzadas</DialogTitle>
+              <DialogTitle className="text-xl">{t('debts.compensate.title')}</DialogTitle>
               <p className="text-xs text-muted-foreground">
-                Cruza dos deudas existentes saldando el monto acordado sin mover dinero externo.
+                {t('debts.compensate.description')}
               </p>
             </div>
           </div>
@@ -107,15 +107,15 @@ export function CompensateDebtsDialog({ open, onOpenChange }: CompensateDebtsDia
 
         <form onSubmit={handleSubmit} className="space-y-4 pt-2">
           <div className="space-y-1.5">
-            <Label htmlFor="debt1-select">Primera Deuda (a saldar parcialmente o total):</Label>
+            <Label htmlFor="debt1-select">{t('debts.compensate.firstDebt')}</Label>
             <Select value={debtId1} onValueChange={setDebtId1}>
               <SelectTrigger id="debt1-select">
-                <SelectValue placeholder="Seleccionar deuda..." />
+                <SelectValue placeholder={t('debts.compensate.selectDebtPlaceholder')} />
               </SelectTrigger>
               <SelectContent>
                 {debts.map(d => (
                   <SelectItem key={d.id} value={d.id}>
-                    {d.description || 'Sin descripción'} — ${d.originalAmount} {d.originalCurrency} ({d.creditorName} ➔ {d.debtorName})
+                    {d.description || t('debts.compensate.noDescription')} — ${d.originalAmount} {d.originalCurrency} ({d.creditorName} ➔ {d.debtorName})
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -123,15 +123,15 @@ export function CompensateDebtsDialog({ open, onOpenChange }: CompensateDebtsDia
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="debt2-select">Segunda Deuda (contraparte de la compensación):</Label>
+            <Label htmlFor="debt2-select">{t('debts.compensate.secondDebt')}</Label>
             <Select value={debtId2} onValueChange={setDebtId2}>
               <SelectTrigger id="debt2-select">
-                <SelectValue placeholder="Seleccionar deuda..." />
+                <SelectValue placeholder={t('debts.compensate.selectDebtPlaceholder')} />
               </SelectTrigger>
               <SelectContent>
                 {debts.filter(d => d.id !== debtId1).map(d => (
                   <SelectItem key={d.id} value={d.id}>
-                    {d.description || 'Sin descripción'} — ${d.originalAmount} {d.originalCurrency} ({d.creditorName} ➔ {d.debtorName})
+                    {d.description || t('debts.compensate.noDescription')} — ${d.originalAmount} {d.originalCurrency} ({d.creditorName} ➔ {d.debtorName})
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -139,7 +139,7 @@ export function CompensateDebtsDialog({ open, onOpenChange }: CompensateDebtsDia
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="comp-amount">Monto a Compensar</Label>
+            <Label htmlFor="comp-amount">{t('debts.compensate.amount')}</Label>
             <Input
               id="comp-amount"
               type="number"
@@ -155,23 +155,23 @@ export function CompensateDebtsDialog({ open, onOpenChange }: CompensateDebtsDia
           {selectedDebt1 && selectedDebt2 && (
             <div className="p-3 rounded-lg border bg-muted/30 text-xs space-y-1.5 text-muted-foreground">
               <div className="flex items-center gap-1.5 font-medium text-foreground">
-                <CheckCircle2 className="h-4 w-4 text-emerald-500" /> Resumen de compensación:
+                <CheckCircle2 className="h-4 w-4 text-emerald-500" /> {t('debts.compensate.summaryTitle')}
               </div>
               <p>
-                Se registrará un pago por <strong>${amount}</strong> en ambas deudas, reduciendo el saldo de ambas de manera recíproca.
+                {t('debts.compensate.summaryText', { amount })}
               </p>
             </div>
           )}
 
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancelar
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               disabled={mutation.isPending || !debtId1 || !debtId2 || amount <= 0}
             >
-              {mutation.isPending ? 'Compensando...' : 'Confirmar Compensación'}
+              {mutation.isPending ? t('debts.compensate.processing') : t('debts.compensate.confirmButton')}
             </Button>
           </DialogFooter>
         </form>

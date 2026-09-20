@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { updateHoldingPrice } from '@/api/investments'
 import {
@@ -21,6 +22,7 @@ interface UpdatePriceDialogProps {
 }
 
 export function UpdatePriceDialog({ holding, open, onOpenChange }: UpdatePriceDialogProps) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [price, setPrice] = useState<string>('')
 
@@ -30,11 +32,18 @@ export function UpdatePriceDialog({ holding, open, onOpenChange }: UpdatePriceDi
       queryClient.invalidateQueries({ queryKey: ['portfolio-summary'] })
       queryClient.invalidateQueries({ queryKey: ['portfolio-holdings'] })
       queryClient.invalidateQueries({ queryKey: ['investment-sectors'] })
-      toast({ title: 'Cotización actualizada', description: 'El valor actual de la posición ha sido recalculado.' })
+      toast({
+        title: t('investments.price.success'),
+        description: t('investments.price.successDescription'),
+      })
       onOpenChange(false)
     },
     onError: () => {
-      toast({ title: 'Error', description: 'No se pudo actualizar el precio.', variant: 'destructive' })
+      toast({
+        title: t('common.error'),
+        description: t('investments.price.error'),
+        variant: 'destructive',
+      })
     },
   })
 
@@ -43,7 +52,11 @@ export function UpdatePriceDialog({ holding, open, onOpenChange }: UpdatePriceDi
     if (!holding) return
     const numPrice = parseFloat(price)
     if (isNaN(numPrice) || numPrice <= 0) {
-      toast({ title: 'Precio inválido', description: 'Ingresa un número mayor a 0.', variant: 'destructive' })
+      toast({
+        title: t('investments.price.invalidPrice'),
+        description: t('investments.price.invalidPriceDescription'),
+        variant: 'destructive',
+      })
       return
     }
 
@@ -54,19 +67,19 @@ export function UpdatePriceDialog({ holding, open, onOpenChange }: UpdatePriceDi
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>Actualizar Cotización de {holding?.ticker}</DialogTitle>
+          <DialogTitle>{t('investments.price.title', { ticker: holding?.ticker })}</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-3 py-2">
           <div className="text-xs text-muted-foreground">
-            <span>Precio promedio de compra: </span>
+            <span>{t('investments.price.averageBuyPrice')}</span>
             <span className="font-semibold text-foreground">
               {holding?.currency} ${holding?.averageBuyPrice.toLocaleString()}
             </span>
           </div>
 
           <div className="space-y-1">
-            <Label className="text-xs">Nuevo Precio Unitario Actual ({holding?.currency}) *</Label>
+            <Label className="text-xs">{t('investments.price.newPrice', { currency: holding?.currency })}</Label>
             <Input
               type="number"
               step="any"
@@ -81,10 +94,10 @@ export function UpdatePriceDialog({ holding, open, onOpenChange }: UpdatePriceDi
 
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancelar
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={updateMutation.isPending}>
-              {updateMutation.isPending ? 'Guardando...' : 'Actualizar Precio'}
+              {updateMutation.isPending ? t('common.saving') : t('investments.price.updateButton')}
             </Button>
           </DialogFooter>
         </form>

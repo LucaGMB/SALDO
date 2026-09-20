@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -187,9 +187,12 @@ export default function ContactDetailPage() {
     }
   }
 
+  const didApplyExpandedDefault = useRef(false)
   useEffect(() => {
-    if (user?.installmentsExpandedDefault && allParentIds.length > 0 && expandedParents.size === 0) {
+    if (didApplyExpandedDefault.current) return
+    if (user?.installmentsExpandedDefault && allParentIds.length > 0) {
       setExpandedParents(new Set(allParentIds))
+      didApplyExpandedDefault.current = true
     }
   }, [user?.installmentsExpandedDefault, allParentIds])
 

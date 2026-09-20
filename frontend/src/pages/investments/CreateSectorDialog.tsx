@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createSector } from '@/api/investments'
 import {
@@ -30,6 +31,7 @@ const PRESET_COLORS = [
 ]
 
 export function CreateSectorDialog({ open, onOpenChange }: CreateSectorDialogProps) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
 
   const [name, setName] = useState('')
@@ -42,14 +44,21 @@ export function CreateSectorDialog({ open, onOpenChange }: CreateSectorDialogPro
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['investment-sectors'] })
       queryClient.invalidateQueries({ queryKey: ['portfolio-summary'] })
-      toast({ title: 'Sector creado', description: 'El nuevo sector ha sido configurado en tu radar.' })
+      toast({
+        title: t('investments.sector.createSuccess'),
+        description: t('investments.sector.createSuccessDescription'),
+      })
       onOpenChange(false)
       setName('')
       setDescription('')
       setTargetAllocationPct('20')
     },
     onError: () => {
-      toast({ title: 'Error', description: 'No se pudo crear el sector.', variant: 'destructive' })
+      toast({
+        title: t('common.error'),
+        description: t('investments.sector.createError'),
+        variant: 'destructive',
+      })
     },
   })
 
@@ -57,7 +66,11 @@ export function CreateSectorDialog({ open, onOpenChange }: CreateSectorDialogPro
     e.preventDefault()
     const target = parseFloat(targetAllocationPct)
     if (!name.trim() || isNaN(target) || target < 0 || target > 100) {
-      toast({ title: 'Formulario inválido', description: 'Ingresa un nombre y un porcentaje entre 0 y 100.', variant: 'destructive' })
+      toast({
+        title: t('investments.sector.invalidForm'),
+        description: t('investments.sector.invalidFormDescription'),
+        variant: 'destructive',
+      })
       return
     }
 
@@ -73,14 +86,14 @@ export function CreateSectorDialog({ open, onOpenChange }: CreateSectorDialogPro
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Nuevo Sector de Inversión</DialogTitle>
+          <DialogTitle>{t('investments.sector.title')}</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
           <div className="space-y-1">
-            <Label className="text-xs">Nombre del Sector *</Label>
+            <Label className="text-xs">{t('investments.sector.name')}</Label>
             <Input
-              placeholder="Ej: Metales Preciosos / Oro"
+              placeholder={t('investments.sector.namePlaceholder')}
               value={name}
               onChange={e => setName(e.target.value)}
               required
@@ -88,16 +101,16 @@ export function CreateSectorDialog({ open, onOpenChange }: CreateSectorDialogPro
           </div>
 
           <div className="space-y-1">
-            <Label className="text-xs">Descripción / Propósito</Label>
+            <Label className="text-xs">{t('investments.sector.description')}</Label>
             <Input
-              placeholder="Ej: Cobertura contra crisis geopolítica y devaluación..."
+              placeholder={t('investments.sector.descriptionPlaceholder')}
               value={description}
               onChange={e => setDescription(e.target.value)}
             />
           </div>
 
           <div className="space-y-1">
-            <Label className="text-xs">Porcentaje Objetivo (% Target en Cartera) *</Label>
+            <Label className="text-xs">{t('investments.sector.target')}</Label>
             <div className="flex items-center gap-2">
               <Input
                 type="number"
@@ -113,7 +126,7 @@ export function CreateSectorDialog({ open, onOpenChange }: CreateSectorDialogPro
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs">Color Identificador</Label>
+            <Label className="text-xs">{t('investments.sector.color')}</Label>
             <div className="flex items-center gap-2">
               {PRESET_COLORS.map(c => (
                 <button
@@ -124,7 +137,7 @@ export function CreateSectorDialog({ open, onOpenChange }: CreateSectorDialogPro
                     color === c ? 'scale-110 border-foreground shadow-sm' : 'border-transparent'
                   }`}
                   style={{ backgroundColor: c }}
-                  aria-label={`Color ${c}`}
+                  aria-label={t('investments.sector.colorLabel', { color: c })}
                 />
               ))}
             </div>
@@ -132,10 +145,10 @@ export function CreateSectorDialog({ open, onOpenChange }: CreateSectorDialogPro
 
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancelar
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={createMutation.isPending}>
-              {createMutation.isPending ? 'Guardando...' : 'Crear Sector'}
+              {createMutation.isPending ? t('common.saving') : t('investments.sector.createButton')}
             </Button>
           </DialogFooter>
         </form>

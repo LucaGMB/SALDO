@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@/hooks/useToast'
 import { exportMigrationData, importMigrationData, importRemoteMigration } from '@/api/migration'
@@ -18,6 +19,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Download, Upload, Globe, CheckCircle2, FileJson, ArrowRight } from 'lucide-react'
 
 export function MigrationPage() {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
 
   // State for file import
@@ -46,14 +48,14 @@ export function MigrationPage() {
       URL.revokeObjectURL(url)
 
       toast({
-        title: 'Copia descargada',
-        description: 'Se ha generado el archivo JSON con todos tus datos.',
+        title: t('settings.migration.exportSuccessTitle'),
+        description: t('settings.migration.exportSuccessDescription'),
       })
     },
     onError: (err: any) => {
       toast({
-        title: 'Error al exportar',
-        description: err.message || 'No se pudo generar la exportación.',
+        title: t('settings.migration.exportErrorTitle'),
+        description: err.message || t('settings.migration.exportErrorDescription'),
         variant: 'destructive',
       })
     },
@@ -65,15 +67,15 @@ export function MigrationPage() {
     onSuccess: (summary) => {
       setImportSummary(summary)
       toast({
-        title: 'Importación completada',
+        title: t('settings.migration.importSuccessTitle'),
         description: summary.message,
       })
       queryClient.invalidateQueries()
     },
     onError: (err: any) => {
       toast({
-        title: 'Error al importar',
-        description: err.response?.data?.message || err.message || 'No se pudieron importar los datos.',
+        title: t('settings.migration.importErrorTitle'),
+        description: err.response?.data?.message || err.message || t('settings.migration.importErrorDescription'),
         variant: 'destructive',
       })
     },
@@ -90,15 +92,15 @@ export function MigrationPage() {
     onSuccess: (summary) => {
       setImportSummary(summary)
       toast({
-        title: 'Migración remota exitosa',
+        title: t('settings.migration.remoteSuccessTitle'),
         description: summary.message,
       })
       queryClient.invalidateQueries()
     },
     onError: (err: any) => {
       toast({
-        title: 'Error en migración remota',
-        description: err.response?.data?.message || err.message || 'Fallo de conexión o autenticación remota.',
+        title: t('settings.migration.remoteErrorTitle'),
+        description: err.response?.data?.message || err.message || t('settings.migration.remoteErrorDescription'),
         variant: 'destructive',
       })
     },
@@ -115,10 +117,10 @@ export function MigrationPage() {
         setJsonText(text)
         const parsed = JSON.parse(text)
         importMutation.mutate(parsed)
-      } catch (err: any) {
+      } catch {
         toast({
-          title: 'Archivo inválido',
-          description: 'El archivo seleccionado no es un JSON válido.',
+          title: t('settings.migration.invalidFileTitle'),
+          description: t('settings.migration.invalidFileDescription'),
           variant: 'destructive',
         })
       }
@@ -130,10 +132,10 @@ export function MigrationPage() {
     try {
       const parsed = JSON.parse(jsonText)
       importMutation.mutate(parsed)
-    } catch (err: any) {
+    } catch {
       toast({
-        title: 'JSON inválido',
-        description: 'Verifica el contenido pegado en el cuadro de texto.',
+        title: t('settings.migration.invalidJsonTitle'),
+        description: t('settings.migration.invalidJsonDescription'),
         variant: 'destructive',
       })
     }
@@ -142,9 +144,9 @@ export function MigrationPage() {
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Migración y Copias de Seguridad</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t('settings.migration.title')}</h1>
         <p className="text-sm text-muted-foreground">
-          Exporta tus deudas y contactos, o migra directamente desde una instancia anterior hacia este SALDO v2 local.
+          {t('settings.migration.subtitle')}
         </p>
       </div>
 
@@ -152,7 +154,7 @@ export function MigrationPage() {
         <Card className="border-emerald-500/50 bg-emerald-500/5">
           <CardHeader className="pb-3">
             <CardTitle className="text-base text-emerald-700 dark:text-emerald-400 flex items-center gap-2">
-              <CheckCircle2 className="h-5 w-5" /> Resultado de la Migración
+              <CheckCircle2 className="h-5 w-5" /> {t('settings.migration.resultTitle')}
             </CardTitle>
             <CardDescription>{importSummary.message}</CardDescription>
           </CardHeader>
@@ -160,19 +162,19 @@ export function MigrationPage() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
               <div className="p-3 bg-background rounded-lg border">
                 <div className="text-2xl font-bold text-primary">{importSummary.contactsImported}</div>
-                <div className="text-xs text-muted-foreground">Contactos</div>
+                <div className="text-xs text-muted-foreground">{t('settings.migration.contacts')}</div>
               </div>
               <div className="p-3 bg-background rounded-lg border">
                 <div className="text-2xl font-bold text-primary">{importSummary.cardsImported}</div>
-                <div className="text-xs text-muted-foreground">Tarjetas</div>
+                <div className="text-xs text-muted-foreground">{t('settings.migration.cards')}</div>
               </div>
               <div className="p-3 bg-background rounded-lg border">
                 <div className="text-2xl font-bold text-primary">{importSummary.debtsImported}</div>
-                <div className="text-xs text-muted-foreground">Deudas y Cuotas</div>
+                <div className="text-xs text-muted-foreground">{t('settings.migration.debts')}</div>
               </div>
               <div className="p-3 bg-background rounded-lg border">
                 <div className="text-2xl font-bold text-primary">{importSummary.paymentsImported}</div>
-                <div className="text-xs text-muted-foreground">Pagos Históricos</div>
+                <div className="text-xs text-muted-foreground">{t('settings.migration.payments')}</div>
               </div>
             </div>
           </CardContent>
@@ -186,14 +188,14 @@ export function MigrationPage() {
             <div className="p-2 w-fit rounded-lg bg-primary/10 text-primary mb-2">
               <Download className="h-5 w-5" />
             </div>
-            <CardTitle className="text-lg">Exportar Copia de Seguridad</CardTitle>
+            <CardTitle className="text-lg">{t('settings.migration.exportTitle')}</CardTitle>
             <CardDescription>
-              Descarga un archivo JSON completo con todos tus contactos, cuentas, tarjetas, deudas y pagos.
+              {t('settings.migration.exportDescription')}
             </CardDescription>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground space-y-2">
             <p>
-              El archivo descargado se puede guardar como copia de respaldo o importar en cualquier otra instancia de SALDO.
+              {t('settings.migration.exportNote')}
             </p>
           </CardContent>
           <CardFooter>
@@ -203,7 +205,7 @@ export function MigrationPage() {
               disabled={exportMutation.isPending}
             >
               <Download className="h-4 w-4" />
-              {exportMutation.isPending ? 'Generando archivo...' : 'Descargar JSON de Datos'}
+              {exportMutation.isPending ? t('settings.migration.exporting') : t('settings.migration.exportButton')}
             </Button>
           </CardFooter>
         </Card>
@@ -214,14 +216,14 @@ export function MigrationPage() {
             <div className="p-2 w-fit rounded-lg bg-primary/10 text-primary mb-2">
               <Globe className="h-5 w-5" />
             </div>
-            <CardTitle className="text-lg">Migración Directa desde la Nube</CardTitle>
+            <CardTitle className="text-lg">{t('settings.migration.remoteTitle')}</CardTitle>
             <CardDescription>
-              Conéctate a tu instancia remota de SALDO para importar automáticamente contactos, tarjetas, deudas, cuotas y pagos.
+              {t('settings.migration.remoteDescription')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="space-y-1">
-              <Label className="text-xs">URL del Servidor Remoto</Label>
+              <Label className="text-xs">{t('settings.migration.remoteUrlLabel')}</Label>
               <Input
                 value={remoteUrl}
                 onChange={e => setRemoteUrl(e.target.value)}
@@ -229,26 +231,26 @@ export function MigrationPage() {
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Token JWT de tu sesión en la nube (o ingresa email/clave)</Label>
+              <Label className="text-xs">{t('settings.migration.remoteTokenLabel')}</Label>
               <Input
                 type="password"
                 value={remoteToken}
                 onChange={e => setRemoteToken(e.target.value)}
-                placeholder="Pega tu token JWT si lo tienes..."
+                placeholder={t('settings.migration.remoteTokenPlaceholder')}
               />
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <Label className="text-xs">Email</Label>
+                <Label className="text-xs">{t('settings.migration.email')}</Label>
                 <Input
                   type="email"
                   value={remoteEmail}
                   onChange={e => setRemoteEmail(e.target.value)}
-                  placeholder="usuario@ejemplo.com"
+                  placeholder={t('settings.migration.emailPlaceholder')}
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Contraseña</Label>
+                <Label className="text-xs">{t('settings.migration.password')}</Label>
                 <Input
                   type="password"
                   value={remotePassword}
@@ -265,7 +267,7 @@ export function MigrationPage() {
               disabled={remoteMutation.isPending || (!remoteToken && (!remoteEmail || !remotePassword))}
             >
               <ArrowRight className="h-4 w-4" />
-              {remoteMutation.isPending ? 'Sincronizando desde la nube...' : 'Iniciar Migración Remota'}
+              {remoteMutation.isPending ? t('settings.migration.remoteSyncing') : t('settings.migration.remoteButton')}
             </Button>
           </CardFooter>
         </Card>
@@ -277,9 +279,9 @@ export function MigrationPage() {
           <div className="p-2 w-fit rounded-lg bg-primary/10 text-primary mb-2">
             <FileJson className="h-5 w-5" />
           </div>
-          <CardTitle className="text-lg">Importar desde Archivo o JSON</CardTitle>
+          <CardTitle className="text-lg">{t('settings.migration.importTitle')}</CardTitle>
           <CardDescription>
-            Sube un archivo de respaldo o pega directamente el contenido JSON para restaurar tus deudas.
+            {t('settings.migration.importDescription')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -289,8 +291,8 @@ export function MigrationPage() {
               className="cursor-pointer border-2 border-dashed rounded-lg p-4 flex-1 flex flex-col items-center justify-center gap-1 hover:border-primary/50 transition-colors"
             >
               <Upload className="h-6 w-6 text-muted-foreground" />
-              <span className="text-sm font-medium">Hacer click para seleccionar archivo JSON</span>
-              <span className="text-xs text-muted-foreground">Formatos soportados: SALDO v1 y v2</span>
+              <span className="text-sm font-medium">{t('settings.migration.importFileLabel')}</span>
+              <span className="text-xs text-muted-foreground">{t('settings.migration.importFileFormats')}</span>
               <input
                 id="json-file-input"
                 type="file"
@@ -302,7 +304,7 @@ export function MigrationPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs">O pega el contenido JSON directamente:</Label>
+            <Label className="text-xs">{t('settings.migration.importPasteLabel')}</Label>
             <Textarea
               rows={4}
               placeholder='{ "contacts": [...], "debts": [...] }'
@@ -318,7 +320,7 @@ export function MigrationPage() {
             onClick={handleManualImport}
             disabled={importMutation.isPending || !jsonText.trim()}
           >
-            {importMutation.isPending ? 'Procesando...' : 'Importar JSON'}
+            {importMutation.isPending ? t('settings.migration.importing') : t('settings.migration.importButton')}
           </Button>
         </CardFooter>
       </Card>

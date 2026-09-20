@@ -171,7 +171,7 @@ export default function MovementsPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL">Todos los tipos</SelectItem>
+              <SelectItem value="ALL">{t('movements.allTypes')}</SelectItem>
               <SelectItem value="EXPENSE">{t('movements.expense')}</SelectItem>
               <SelectItem value="INCOME">{t('movements.income')}</SelectItem>
               <SelectItem value="TRANSFER">{t('movements.transfer')}</SelectItem>
@@ -183,7 +183,7 @@ export default function MovementsPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL">Todas las cuentas</SelectItem>
+              <SelectItem value="ALL">{t('movements.allAccounts')}</SelectItem>
               {accounts.map((acc) => (
                 <SelectItem key={acc.id} value={acc.id}>
                   {acc.name}
@@ -197,7 +197,7 @@ export default function MovementsPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL">Todas las categorías</SelectItem>
+              <SelectItem value="ALL">{t('movements.allCategories')}</SelectItem>
               {categories.map((cat) => (
                 <SelectItem key={cat.id} value={cat.id}>
                   {cat.name}
@@ -279,7 +279,7 @@ export default function MovementsPage() {
                           <span>
                             {isTransfer
                               ? `${m.accountName ?? ''} ➔ ${m.destinationAccountName ?? ''}`
-                              : (m.accountName ?? 'Sin cuenta')}
+                              : (m.accountName ?? t('movements.noAccount'))}
                           </span>
                           {m.notes && (
                             <>

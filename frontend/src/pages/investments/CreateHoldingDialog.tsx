@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createHolding, listSectors, listTheses } from '@/api/investments'
 import { listAccounts } from '@/api/accounts'
@@ -22,6 +23,8 @@ import {
 import { toast } from '@/hooks/useToast'
 import type { CreatePortfolioHoldingPayload } from '@/types/api'
 
+const ASSET_TYPES = ['STOCK', 'BOND', 'CRYPTO', 'MONEY_MARKET', 'FIXED_TERM', 'OTHER'] as const
+
 interface CreateHoldingDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -43,6 +46,7 @@ export function CreateHoldingDialog({
   initialCurrency,
   initialAssetType,
 }: CreateHoldingDialogProps) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
 
   const [ticker, setTicker] = useState('')
@@ -92,12 +96,19 @@ export function CreateHoldingDialog({
       queryClient.invalidateQueries({ queryKey: ['investment-sectors'] })
       queryClient.invalidateQueries({ queryKey: ['accounts'] })
       queryClient.invalidateQueries({ queryKey: ['movements'] })
-      toast({ title: 'Posición creada', description: 'El activo se agregó a tu portafolio exitosamente.' })
+      toast({
+        title: t('investments.holding.createSuccess'),
+        description: t('investments.holding.createSuccessDescription'),
+      })
       onOpenChange(false)
       resetForm()
     },
     onError: () => {
-      toast({ title: 'Error', description: 'No se pudo registrar la posición.', variant: 'destructive' })
+      toast({
+        title: t('common.error'),
+        description: t('investments.holding.createError'),
+        variant: 'destructive',
+      })
     },
   })
 
@@ -124,7 +135,11 @@ export function CreateHoldingDialog({
     const curPrice = currentPrice ? parseFloat(currentPrice) : buyPrice
 
     if (!ticker.trim() || !name.trim() || isNaN(qty) || qty <= 0 || isNaN(buyPrice) || buyPrice <= 0) {
-      toast({ title: 'Formulario incompleto', description: 'Verifica los montos y datos ingresados.', variant: 'destructive' })
+      toast({
+        title: t('investments.holding.incompleteForm'),
+        description: t('investments.holding.incompleteFormDescription'),
+        variant: 'destructive',
+      })
       return
     }
 
@@ -150,42 +165,41 @@ export function CreateHoldingDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Nueva Posición de Inversión</DialogTitle>
+          <DialogTitle>{t('investments.holding.title')}</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-3.5 py-1">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label className="text-xs">Ticker / Símbolo *</Label>
+              <Label className="text-xs">{t('investments.holding.ticker')}</Label>
               <Input
-                placeholder="Ej: SPY, AAPL, BTC, AL30"
+                placeholder={t('investments.holding.tickerPlaceholder')}
                 value={ticker}
                 onChange={e => setTicker(e.target.value.toUpperCase())}
                 required
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Tipo de Activo *</Label>
+              <Label className="text-xs">{t('investments.holding.assetType')}</Label>
               <Select value={assetType} onValueChange={setAssetType}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="STOCK">Acción / CEDEAR / ETF</SelectItem>
-                  <SelectItem value="BOND">Bono / ON</SelectItem>
-                  <SelectItem value="CRYPTO">Criptomoneda / Stablecoin</SelectItem>
-                  <SelectItem value="MONEY_MARKET">Fondo Común Money Market</SelectItem>
-                  <SelectItem value="FIXED_TERM">Plazo Fijo</SelectItem>
-                  <SelectItem value="OTHER">Otro activo</SelectItem>
+                  {ASSET_TYPES.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {t(`investments.assetTypes.${type}`)}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
           </div>
 
           <div className="space-y-1">
-            <Label className="text-xs">Nombre descriptivo *</Label>
+            <Label className="text-xs">{t('investments.holding.name')}</Label>
             <Input
-              placeholder="Ej: CEDEAR SPDR S&P 500 ETF"
+              placeholder={t('investments.holding.namePlaceholder')}
               value={name}
               onChange={e => setName(e.target.value)}
               required
@@ -194,13 +208,13 @@ export function CreateHoldingDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label className="text-xs">Sector / Radar</Label>
+              <Label className="text-xs">{t('investments.holding.sector')}</Label>
               <Select value={sectorId} onValueChange={setSectorId}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Seleccionar sector" />
+                  <SelectValue placeholder={t('investments.holding.sectorPlaceholder')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">Sin sector asignado</SelectItem>
+                  <SelectItem value="none">{t('investments.holding.noSector')}</SelectItem>
                   {sectors.map(s => (
                     <SelectItem key={s.id} value={s.id}>
                       {s.name} ({s.targetAllocationPct}%)
@@ -211,15 +225,15 @@ export function CreateHoldingDialog({
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs">Moneda *</Label>
+              <Label className="text-xs">{t('investments.holding.currency')}</Label>
               <Select value={currency} onValueChange={setCurrency}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="USD">USD (Dólares)</SelectItem>
-                  <SelectItem value="ARS">ARS (Pesos)</SelectItem>
-                  <SelectItem value="USDT">USDT (Tether)</SelectItem>
+                  <SelectItem value="USD">{t('investments.holding.currencyUsd')}</SelectItem>
+                  <SelectItem value="ARS">{t('investments.holding.currencyArs')}</SelectItem>
+                  <SelectItem value="USDT">{t('investments.holding.currencyUsdt')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -227,7 +241,7 @@ export function CreateHoldingDialog({
 
           <div className="grid grid-cols-3 gap-3">
             <div className="space-y-1">
-              <Label className="text-xs">Cantidad *</Label>
+              <Label className="text-xs">{t('investments.holding.quantity')}</Label>
               <Input
                 type="number"
                 step="any"
@@ -239,7 +253,7 @@ export function CreateHoldingDialog({
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Precio Compra *</Label>
+              <Label className="text-xs">{t('investments.holding.buyPrice')}</Label>
               <Input
                 type="number"
                 step="any"
@@ -254,7 +268,7 @@ export function CreateHoldingDialog({
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Precio Actual</Label>
+              <Label className="text-xs">{t('investments.holding.currentPrice')}</Label>
               <Input
                 type="number"
                 step="any"
@@ -268,13 +282,13 @@ export function CreateHoldingDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label className="text-xs">Cuenta / Custodia</Label>
+              <Label className="text-xs">{t('investments.holding.account')}</Label>
               <Select value={accountId} onValueChange={setAccountId}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Seleccionar cuenta" />
+                  <SelectValue placeholder={t('common.selectAccount')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">Sin cuenta asignada</SelectItem>
+                  <SelectItem value="none">{t('investments.holding.noAccount')}</SelectItem>
                   {accounts.map(a => (
                     <SelectItem key={a.id} value={a.id}>
                       {a.name} ({a.currency} ${a.currentBalance})
@@ -285,16 +299,16 @@ export function CreateHoldingDialog({
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs">Tesis vinculada (opcional)</Label>
+              <Label className="text-xs">{t('investments.holding.thesis')}</Label>
               <Select value={thesisId} onValueChange={setThesisId}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Seleccionar tesis" />
+                  <SelectValue placeholder={t('investments.holding.thesisPlaceholder')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">Sin tesis asociada</SelectItem>
-                  {theses.map(t => (
-                    <SelectItem key={t.id} value={t.id}>
-                      {t.title}
+                  <SelectItem value="none">{t('investments.holding.noThesis')}</SelectItem>
+                  {theses.map(thesis => (
+                    <SelectItem key={thesis.id} value={thesis.id}>
+                      {thesis.title}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -311,15 +325,20 @@ export function CreateHoldingDialog({
                   onChange={e => setDeductFromAccount(e.target.checked)}
                   className="rounded"
                 />
-                <span>Descontar costo de compra ({currency} ${(parseFloat(quantity || '0') * parseFloat(averageBuyPrice || '0')).toFixed(2)}) del saldo de la cuenta</span>
+                <span>
+                  {t('investments.holding.deductFromAccount', {
+                    currency,
+                    amount: (parseFloat(quantity || '0') * parseFloat(averageBuyPrice || '0')).toFixed(2),
+                  })}
+                </span>
               </label>
             </div>
           )}
 
           <div className="space-y-1">
-            <Label className="text-xs">Notas / Estrategia</Label>
+            <Label className="text-xs">{t('investments.holding.notes')}</Label>
             <Input
-              placeholder="Ej: Compra mensual periódica para jubilación..."
+              placeholder={t('investments.holding.notesPlaceholder')}
               value={notes}
               onChange={e => setNotes(e.target.value)}
             />
@@ -327,10 +346,10 @@ export function CreateHoldingDialog({
 
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancelar
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={createMutation.isPending}>
-              {createMutation.isPending ? 'Guardando...' : 'Agregar Posición'}
+              {createMutation.isPending ? t('common.saving') : t('investments.holding.addButton')}
             </Button>
           </DialogFooter>
         </form>
