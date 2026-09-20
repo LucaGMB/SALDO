@@ -21,8 +21,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -224,5 +226,63 @@ class MovementServiceTest {
         assertThat(stats.totalExpenseByCurrency().get("ARS")).isEqualByComparingTo("40000.00");
         assertThat(stats.netCashFlowByCurrency().get("ARS")).isEqualByComparingTo("60000.00");
         assertThat(stats.expensesByCategory().get("Alimentación")).isEqualByComparingTo("40000.00");
+    }
+
+    @Test
+    void exportMovementsCsv_emptyList_returnsHeaderOnly() {
+        when(securityUtils.getCurrentUser()).thenReturn(user);
+        when(movementRepository.findFiltered(any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        byte[] csv = movementService.exportMovementsCsv(null, null, null, null, null);
+        String content = new String(csv, StandardCharsets.UTF_8);
+
+        assertThat(content).startsWith("\ufeff");
+        assertThat(content).isEqualTo("\ufeffDate,Type,Description,Amount,Currency,Account,Category,Notes\n");
+    }
+
+    @Test
+    void exportMovementsCsv_formatsRows() {
+        when(securityUtils.getCurrentUser()).thenReturn(user);
+        Movement m = Movement.builder()
+                .type(MovementType.EXPENSE)
+                .amount(new BigDecimal("1250.50"))
+                .currency("ARS")
+                .account(account)
+                .category(category)
+                .date(LocalDate.of(2026, 9, 15))
+                .description("Supermercado")
+                .notes("semanal")
+                .build();
+        when(movementRepository.findFiltered(any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(new PageImpl<>(List.of(m)));
+
+        String content = new String(
+                movementService.exportMovementsCsv(null, null, null, null, null),
+                StandardCharsets.UTF_8);
+
+        assertThat(content).contains("2026-09-15,EXPENSE,Supermercado,1250.50,ARS,Banco Galicia,Alimentación,semanal\n");
+    }
+
+    @Test
+    void exportMovementsCsv_escapesCommasAndQuotes() {
+        when(securityUtils.getCurrentUser()).thenReturn(user);
+        Movement m = Movement.builder()
+                .type(MovementType.EXPENSE)
+                .amount(new BigDecimal("10.00"))
+                .currency("ARS")
+                .account(account)
+                .date(LocalDate.of(2026, 9, 15))
+                .description("Cena, con \"amigos\"")
+                .notes(null)
+                .build();
+        when(movementRepository.findFiltered(any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(new PageImpl<>(List.of(m)));
+
+        String content = new String(
+                movementService.exportMovementsCsv(null, null, null, null, null),
+                StandardCharsets.UTF_8);
+
+        assertThat(content).contains("\"Cena, con \"\"amigos\"\"\"");
     }
 }

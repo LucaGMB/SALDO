@@ -23,6 +23,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.*;
 
@@ -48,6 +50,51 @@ public class MovementService {
         User user = securityUtils.getCurrentUser();
         var page = movementRepository.findFiltered(user, type, accountId, categoryId, startDate, endDate, pageable);
         return PageResponse.from(page.map(this::toDto));
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] exportMovementsCsv(
+            MovementType type,
+            UUID accountId,
+            UUID categoryId,
+            LocalDate startDate,
+            LocalDate endDate) {
+        User user = securityUtils.getCurrentUser();
+        List<Movement> movements = movementRepository
+                .findFiltered(user, type, accountId, categoryId, startDate, endDate, Pageable.unpaged())
+                .getContent();
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("Date,Type,Description,Amount,Currency,Account,Category,Notes\n");
+        for (Movement m : movements) {
+            String accountName = m.getAccount() != null
+                    ? m.getAccount().getName()
+                    : (m.getDestinationAccount() != null ? m.getDestinationAccount().getName() : "");
+            String amount = m.getAmount() != null
+                    ? m.getAmount().setScale(2, RoundingMode.HALF_UP).toPlainString()
+                    : "";
+            sb.append(csvField(m.getDate() != null ? m.getDate().toString() : "")).append(',')
+                    .append(csvField(m.getType() != null ? m.getType().name() : "")).append(',')
+                    .append(csvField(m.getDescription())).append(',')
+                    .append(csvField(amount)).append(',')
+                    .append(csvField(m.getCurrency())).append(',')
+                    .append(csvField(accountName)).append(',')
+                    .append(csvField(m.getCategory() != null ? m.getCategory().getName() : "")).append(',')
+                    .append(csvField(m.getNotes())).append('\n');
+        }
+        return ("\ufeff" + sb).getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static String csvField(String value) {
+        if (value == null) {
+            return "";
+        }
+        boolean needsQuoting = value.indexOf(',') >= 0 || value.indexOf('"') >= 0
+                || value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0;
+        if (!needsQuoting) {
+            return value;
+        }
+        return '"' + value.replace("\"", "\"\"") + '"';
     }
 
     @Transactional(readOnly = true)
