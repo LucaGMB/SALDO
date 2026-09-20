@@ -47,6 +47,8 @@ const NAV_ITEMS = [
   { to: '/app/settings', icon: Settings, labelKey: 'nav.settings' },
 ] as const
 
+const MOBILE_NAV_ITEMS = NAV_ITEMS.slice(0, 5)
+
 export function AppLayout() {
   const { t, i18n } = useTranslation()
   const { user, clearAuth } = useAuthStore()
@@ -241,10 +243,33 @@ export function AppLayout() {
         </header>
 
         {/* Page content */}
-        <main className="flex-1 overflow-y-auto p-4 lg:p-6">
+        <main className="flex-1 overflow-y-auto p-4 pb-16 md:pb-6 lg:p-6">
           <Outlet />
         </main>
       </div>
+
+      <nav
+        aria-label="Mobile navigation"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-card/95 backdrop-blur border-t border-border flex items-center justify-around px-2 py-1.5"
+      >
+        {MOBILE_NAV_ITEMS.map(({ to, icon: Icon, labelKey }) => (
+          <NavLink
+            key={to}
+            to={to}
+            className={({ isActive }) =>
+              cn(
+                'flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-md px-1 py-1 text-[10px] font-medium transition-colors',
+                isActive
+                  ? 'bg-primary/10 text-primary'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+              )
+            }
+          >
+            <Icon className="h-5 w-5" />
+            <span className="truncate">{t(labelKey)}</span>
+          </NavLink>
+        ))}
+      </nav>
     </div>
     <CommandPalette open={commandPaletteOpen} onOpenChange={setCommandPaletteOpen} />
     </TooltipProvider>
