@@ -309,6 +309,53 @@ class DebtServiceTest {
     }
 
     @Test
+    void bulkArchive_archivesParentAndInstallments() {
+        debt.setInstallmentCount(2);
+        Debt firstInstallment = Debt.builder()
+                .id(UUID.randomUUID())
+                .parentDebt(debt)
+                .archived(false)
+                .build();
+        Debt secondInstallment = Debt.builder()
+                .id(UUID.randomUUID())
+                .parentDebt(debt)
+                .archived(false)
+                .build();
+
+        when(debtRepository.findByIdForUser(debt.getId(), currentUser)).thenReturn(Optional.of(debt));
+        when(debtRepository.findByParentDebt(debt)).thenReturn(List.of(firstInstallment, secondInstallment));
+
+        debtService.bulkArchive(List.of(debt.getId()), true);
+
+        assertThat(debt.isArchived()).isTrue();
+        assertThat(firstInstallment.isArchived()).isTrue();
+        assertThat(secondInstallment.isArchived()).isTrue();
+        verify(debtRepository).saveAll(List.of(firstInstallment, secondInstallment));
+        verify(debtRepository).save(debt);
+    }
+
+    @Test
+    void bulkArchive_unarchivesParentAndInstallments() {
+        debt.setInstallmentCount(2);
+        debt.setArchived(true);
+        Debt installment = Debt.builder()
+                .id(UUID.randomUUID())
+                .parentDebt(debt)
+                .archived(true)
+                .build();
+
+        when(debtRepository.findByIdForUser(debt.getId(), currentUser)).thenReturn(Optional.of(debt));
+        when(debtRepository.findByParentDebt(debt)).thenReturn(List.of(installment));
+
+        debtService.bulkArchive(List.of(debt.getId()), false);
+
+        assertThat(debt.isArchived()).isFalse();
+        assertThat(installment.isArchived()).isFalse();
+        verify(debtRepository).saveAll(List.of(installment));
+        verify(debtRepository).save(debt);
+    }
+
+    @Test
     void create_withCard_createsSingleDebtNoChildren() {
         Card card = Card.builder().id(1L).user(currentUser).name("Visa").build();
         var instCfg = new InstallmentConfigRequest(

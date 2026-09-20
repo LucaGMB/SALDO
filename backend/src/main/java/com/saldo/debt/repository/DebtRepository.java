@@ -120,6 +120,8 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
             """)
     Optional<Debt> findByIdForUserWithLock(@Param("id") UUID id, @Param("user") User user);
 
+    List<Debt> findByParentDebt(Debt parentDebt);
+
     List<Debt> findByParentDebtOrderByInstallmentNumberAsc(Debt parentDebt);
 
     List<Debt> findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(Debt parentDebt);

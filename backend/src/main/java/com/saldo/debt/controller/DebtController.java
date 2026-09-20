@@ -122,6 +122,13 @@ public class DebtController {
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "Bulk archive or unarchive debts")
+    @PostMapping("/bulk-archive")
+    public ResponseEntity<Void> bulkArchive(@Valid @RequestBody BulkArchiveRequest request) {
+        debtService.bulkArchive(request.debtIds(), request.archive());
+        return ResponseEntity.noContent().build();
+    }
+
     @Operation(summary = "Delete debt",
             description = "Soft-deletes a debt (archives it).")
     @ApiResponse(responseCode = "204", description = "Debt deleted")

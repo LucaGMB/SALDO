@@ -723,6 +723,24 @@ public class DebtService {
         }
     }
 
+    @Transactional
+    public void bulkArchive(List<UUID> debtIds, boolean archive) {
+        User user = securityUtils.getCurrentUser();
+        for (UUID id : debtIds) {
+            Debt debt = debtRepository.findByIdForUser(id, user).orElse(null);
+            if (debt != null) {
+                debt.setArchived(archive);
+                if (debt.getParentDebt() == null && debt.getInstallmentCount() != null
+                        && debt.getInstallmentCount() > 0 && debt.getCard() == null) {
+                    List<Debt> installments = debtRepository.findByParentDebt(debt);
+                    installments.forEach(installment -> installment.setArchived(archive));
+                    debtRepository.saveAll(installments);
+                }
+                debtRepository.save(debt);
+            }
+        }
+    }
+
     private void validateCurrency(String code) {
         if (!Currency.isValid(code)) {
             throw new BadRequestException("Moneda inválida: " + code);
