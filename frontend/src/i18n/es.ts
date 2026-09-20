@@ -162,6 +162,10 @@ const es = {
     empty: 'No hay movimientos registrados.',
     emptySubtitle: 'Registrá tus gastos e ingresos diarios para tener visibilidad de tu dinero.',
     deleteConfirm: '¿Estás seguro de eliminar este movimiento? El saldo de la cuenta será restaurado.',
+    exportCsv: 'Exportar CSV',
+    exporting: 'Exportando...',
+    exportSuccess: 'Movimientos exportados correctamente',
+    exportError: 'Error al exportar movimientos',
   },
 
   dashboard: {

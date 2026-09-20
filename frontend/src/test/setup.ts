@@ -10,6 +10,11 @@ i18n.use(initReactI18next).init({
   resources: {
     es: {
       translation: {
+        common: {
+          cancel: 'Cancelar',
+          confirm: 'Confirmar',
+          deleting: 'Eliminando...',
+        },
         debts: {
           statusLabels: {
             BORRADOR: 'Borrador',

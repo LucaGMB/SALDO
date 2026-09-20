@@ -162,6 +162,10 @@ const en = {
     empty: 'No transactions found.',
     emptySubtitle: 'Record your daily income and expenses to keep your finances in check.',
     deleteConfirm: 'Are you sure you want to delete this transaction? The account balance will be restored.',
+    exportCsv: 'Export CSV',
+    exporting: 'Exporting...',
+    exportSuccess: 'Movements exported successfully',
+    exportError: 'Failed to export movements',
   },
 
   dashboard: {

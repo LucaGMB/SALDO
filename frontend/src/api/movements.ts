@@ -25,6 +25,19 @@ export async function listMovements(params?: ListMovementsParams): Promise<PageR
   return data
 }
 
+export interface ExportMovementsParams {
+  type?: MovementType
+  accountId?: string
+  categoryId?: string
+  startDate?: string
+  endDate?: string
+}
+
+export async function exportMovementsCsv(params?: ExportMovementsParams): Promise<Blob> {
+  const { data } = await api.get<Blob>('/api/v1/movements/export', { params, responseType: 'blob' })
+  return data
+}
+
 export async function getMovementStats(startDate?: string, endDate?: string): Promise<MovementStatsDto> {
   const { data } = await api.get<MovementStatsDto>('/api/v1/movements/stats', {
     params: { startDate, endDate },

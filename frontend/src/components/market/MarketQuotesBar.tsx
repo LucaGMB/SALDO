@@ -57,6 +57,18 @@ export function MarketQuotesBar() {
             >
               <span className="font-medium text-muted-foreground">{q.name}:</span>
               <span className="font-bold text-foreground">{formattedPrice}</span>
+              {q.variation24h != null && (
+                <span
+                  className={`font-semibold ${
+                    q.variation24h >= 0
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-rose-600 dark:text-rose-400'
+                  }`}
+                >
+                  {q.variation24h >= 0 ? '+' : ''}
+                  {q.variation24h.toFixed(2)}%
+                </span>
+              )}
             </div>
           )
         })}

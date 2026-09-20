@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Plus, ArrowDownRight, ArrowUpRight, ArrowLeftRight, Trash2, Filter } from 'lucide-react'
-import { listMovements, getMovementStats, deleteMovement } from '@/api/movements'
+import { Plus, ArrowDownRight, ArrowUpRight, ArrowLeftRight, Trash2, Filter, Download } from 'lucide-react'
+import { listMovements, getMovementStats, deleteMovement, exportMovementsCsv } from '@/api/movements'
 import { listAccounts } from '@/api/accounts'
 import { listCategories } from '@/api/categories'
 import type { MovementType } from '@/types/api'
@@ -27,6 +27,7 @@ export default function MovementsPage() {
   const queryClient = useQueryClient()
 
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [isExporting, setIsExporting] = useState(false)
   const [selectedType, setSelectedType] = useState<string>('ALL')
   const [selectedAccount, setSelectedAccount] = useState<string>('ALL')
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL')
@@ -75,6 +76,30 @@ export default function MovementsPage() {
     }
   }
 
+  async function handleExport() {
+    setIsExporting(true)
+    try {
+      const blob = await exportMovementsCsv({
+        type: selectedType === 'ALL' ? undefined : (selectedType as MovementType),
+        accountId: selectedAccount === 'ALL' ? undefined : selectedAccount,
+        categoryId: selectedCategory === 'ALL' ? undefined : selectedCategory,
+      })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'movements.csv'
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+      toast({ title: t('movements.exportSuccess') })
+    } catch {
+      toast({ title: t('movements.exportError'), variant: 'destructive' })
+    } finally {
+      setIsExporting(false)
+    }
+  }
+
   const movements = movementsData?.content ?? []
 
   return (
@@ -84,10 +109,16 @@ export default function MovementsPage() {
           <h1 className="text-2xl font-bold tracking-tight text-foreground">{t('movements.title')}</h1>
           <p className="text-sm text-muted-foreground">{t('movements.subtitle')}</p>
         </div>
-        <Button onClick={() => setDialogOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" />
-          {t('movements.newMovement')}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={handleExport} disabled={isExporting}>
+            <Download className="mr-2 h-4 w-4" />
+            {isExporting ? t('movements.exporting') : t('movements.exportCsv')}
+          </Button>
+          <Button onClick={() => setDialogOpen(true)}>
+            <Plus className="mr-2 h-4 w-4" />
+            {t('movements.newMovement')}
+          </Button>
+        </div>
       </div>
 
       {/* Cashflow Summary Cards */}
