@@ -42,4 +42,7 @@ public interface MovementRepository extends JpaRepository<Movement, UUID> {
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate
     );
+
+    @Query("SELECT m FROM Movement m WHERE m.user = :user AND m.deleted = false AND (m.account.id = :accountId OR m.destinationAccount.id = :accountId)")
+    List<Movement> findAllActiveByAccount(@Param("user") User user, @Param("accountId") UUID accountId);
 }

@@ -1,6 +1,7 @@
 package com.saldo.account;
 
 import com.saldo.account.dto.AccountDto;
+import com.saldo.account.dto.AccountReconciliationDto;
 import com.saldo.account.dto.CreateAccountRequest;
 import com.saldo.account.dto.UpdateAccountRequest;
 import com.saldo.account.model.Account;
@@ -8,6 +9,9 @@ import com.saldo.account.model.AccountType;
 import com.saldo.account.repository.AccountRepository;
 import com.saldo.account.service.AccountService;
 import com.saldo.common.SecurityUtils;
+import com.saldo.movement.model.Movement;
+import com.saldo.movement.model.MovementType;
+import com.saldo.movement.repository.MovementRepository;
 import com.saldo.user.model.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +21,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,6 +34,7 @@ import static org.mockito.Mockito.*;
 class AccountServiceTest {
 
     @Mock private AccountRepository accountRepository;
+    @Mock private MovementRepository movementRepository;
     @Mock private SecurityUtils securityUtils;
 
     @InjectMocks
@@ -107,6 +113,69 @@ class AccountServiceTest {
         accountService.delete(account.getId());
 
         assertThat(account.isDeleted()).isTrue();
+        verify(accountRepository).save(account);
+    }
+
+    private Movement movement(MovementType type, String amount, BigDecimal exchangeRate) {
+        return Movement.builder()
+                .user(user)
+                .type(type)
+                .amount(new BigDecimal(amount))
+                .currency("ARS")
+                .account(account)
+                .exchangeRate(exchangeRate)
+                .date(LocalDate.now())
+                .description("test")
+                .deleted(false)
+                .build();
+    }
+
+    @Test
+    void reconcile_inSync_reportsNoDifference() {
+        when(securityUtils.getCurrentUser()).thenReturn(user);
+        when(accountRepository.findByIdAndUser(account.getId(), user)).thenReturn(Optional.of(account));
+        when(movementRepository.findAllActiveByAccount(user, account.getId()))
+                .thenReturn(List.of(movement(MovementType.INCOME, "500.00", null)));
+        account.setCurrentBalance(new BigDecimal("10500.00"));
+
+        AccountReconciliationDto result = accountService.reconcile(account.getId(), false);
+
+        assertThat(result.computedBalance()).isEqualByComparingTo("10500.00");
+        assertThat(result.storedBalance()).isEqualByComparingTo("10500.00");
+        assertThat(result.difference()).isEqualByComparingTo("0");
+        assertThat(result.inSync()).isTrue();
+        verify(accountRepository, never()).save(any(Account.class));
+    }
+
+    @Test
+    void reconcile_drift_reportsDifferenceWithoutSaving() {
+        when(securityUtils.getCurrentUser()).thenReturn(user);
+        when(accountRepository.findByIdAndUser(account.getId(), user)).thenReturn(Optional.of(account));
+        when(movementRepository.findAllActiveByAccount(user, account.getId()))
+                .thenReturn(List.of(movement(MovementType.INCOME, "500.00", null)));
+
+        AccountReconciliationDto result = accountService.reconcile(account.getId(), false);
+
+        assertThat(result.computedBalance()).isEqualByComparingTo("10500.00");
+        assertThat(result.difference()).isEqualByComparingTo("-500.00");
+        assertThat(result.inSync()).isFalse();
+        verify(accountRepository, never()).save(any(Account.class));
+    }
+
+    @Test
+    void reconcile_autoFix_updatesStoredBalance() {
+        when(securityUtils.getCurrentUser()).thenReturn(user);
+        when(accountRepository.findByIdAndUser(account.getId(), user)).thenReturn(Optional.of(account));
+        when(movementRepository.findAllActiveByAccount(user, account.getId()))
+                .thenReturn(List.of(movement(MovementType.INCOME, "500.00", null)));
+        when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        AccountReconciliationDto result = accountService.reconcile(account.getId(), true);
+
+        assertThat(result.storedBalance()).isEqualByComparingTo("10000.00");
+        assertThat(result.computedBalance()).isEqualByComparingTo("10500.00");
+        assertThat(result.inSync()).isFalse();
+        assertThat(account.getCurrentBalance()).isEqualByComparingTo("10500.00");
         verify(accountRepository).save(account);
     }
 }

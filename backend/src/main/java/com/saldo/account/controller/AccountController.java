@@ -1,6 +1,7 @@
 package com.saldo.account.controller;
 
 import com.saldo.account.dto.AccountDto;
+import com.saldo.account.dto.AccountReconciliationDto;
 import com.saldo.account.dto.CreateAccountRequest;
 import com.saldo.account.dto.UpdateAccountRequest;
 import com.saldo.account.service.AccountService;
@@ -52,5 +53,14 @@ public class AccountController {
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         accountService.delete(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Reconcile account balance with movement ledger")
+    @PostMapping("/{id}/reconcile")
+    public ResponseEntity<AccountReconciliationDto> reconcile(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "false") boolean autoFix
+    ) {
+        return ResponseEntity.ok(accountService.reconcile(id, autoFix));
     }
 }
