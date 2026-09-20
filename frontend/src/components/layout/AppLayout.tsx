@@ -14,6 +14,7 @@ import {
   Landmark,
   ArrowLeftRight,
   TrendingUp,
+  Search,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -34,6 +35,7 @@ import {
 } from '@/components/ui/tooltip'
 import { logout } from '@/api/auth'
 import { cn } from '@/lib/utils'
+import { CommandPalette } from '@/components/CommandPalette'
 
 const NAV_ITEMS = [
   { to: '/app/dashboard', icon: LayoutDashboard, labelKey: 'nav.dashboard' },
@@ -51,6 +53,7 @@ export function AppLayout() {
   const navigate = useNavigate()
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
 
   async function handleLogout() {
     try {
@@ -174,6 +177,17 @@ export function AppLayout() {
           <div className="flex-1" />
 
           <div className="flex items-center gap-1">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCommandPaletteOpen(true)}
+              className="hidden gap-2 text-muted-foreground sm:flex"
+              aria-label={t('commandPalette.trigger')}
+            >
+              <Search className="h-4 w-4" />
+              <span>{t('commandPalette.trigger')}</span>
+              <kbd className="pointer-events-none rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px]">⌘K</kbd>
+            </Button>
             {/* Language switcher */}
             <Button
               variant="ghost"
@@ -232,6 +246,7 @@ export function AppLayout() {
         </main>
       </div>
     </div>
+    <CommandPalette open={commandPaletteOpen} onOpenChange={setCommandPaletteOpen} />
     </TooltipProvider>
   )
 }

@@ -38,8 +38,10 @@ import { CurrencyAmount } from '@/components/CurrencyAmount'
 import { StatsSkeleton } from '@/components/LoadingSkeleton'
 import { format } from 'date-fns'
 import { parseLocalDate } from '@/lib/utils'
+import { useTranslation } from 'react-i18next'
 
 export default function DashboardPage() {
+  const { t } = useTranslation()
   const { user } = useAuthStore()
 
   // Quick Action Dialogs state
@@ -216,10 +218,10 @@ export default function DashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {user?.displayName ? `Hola, ${user.displayName}` : 'Panel Consolidado'}
+            {user?.displayName ? t('dashboard.welcome', { name: user.displayName }) : t('dashboard.title')}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Resumen patrimonial en tiempo real, liquidez, inversiones y flujo de fondos.
+            {t('dashboard.subtitle')}
           </p>
         </div>
 
@@ -231,7 +233,7 @@ export default function DashboardPage() {
             className="gap-1.5 bg-primary text-primary-foreground shadow-sm"
           >
             <Plus className="h-4 w-4" />
-            <span>Movimiento</span>
+            <span>{t('dashboard.quickActionMovement')}</span>
           </Button>
           <Button
             size="sm"
@@ -240,7 +242,7 @@ export default function DashboardPage() {
             className="gap-1.5"
           >
             <Split className="h-4 w-4" />
-            <span>Dividir Gasto</span>
+            <span>{t('dashboard.quickActionSplit')}</span>
           </Button>
           <Button
             size="sm"
@@ -249,7 +251,7 @@ export default function DashboardPage() {
             className="gap-1.5"
           >
             <TrendingUp className="h-4 w-4 text-primary" />
-            <span>Inversión</span>
+            <span>{t('dashboard.quickActionInvestment')}</span>
           </Button>
         </div>
       </div>
@@ -263,11 +265,11 @@ export default function DashboardPage() {
           <div className="flex items-center gap-2.5">
             <Inbox className="h-5 w-5 text-primary" />
             <span className="font-medium text-foreground">
-              Tenés {pendingInvitationsCount} invitacion(es) de deuda pendiente(s) de revisión
+              {t('dashboard.pendingInvitations', { count: pendingInvitationsCount })}
             </span>
           </div>
           <Button size="sm" variant="outline" asChild className="h-8 text-xs">
-            <Link to="/app/invitations">Ver invitaciones</Link>
+            <Link to="/app/invitations">{t('dashboard.viewInvitations')}</Link>
           </Button>
         </div>
       )}
@@ -282,10 +284,10 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Badge variant="outline" className="text-xs uppercase font-semibold tracking-wider text-primary border-primary/30">
-                Patrimonio Neto Consolidado
+                {t('dashboard.netWorthTitle')}
               </Badge>
               <span className="text-xs text-muted-foreground hidden sm:inline">
-                (Liquidez + Inversiones + Me deben - Debo)
+                {t('dashboard.netWorthFormula')}
               </span>
             </div>
 
@@ -317,7 +319,7 @@ export default function DashboardPage() {
                   USD ${netWorthData.totalNetWorthUsd.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
                 <div className="text-xs sm:text-sm text-muted-foreground font-medium">
-                  ≈ ${netWorthData.totalNetWorthArs.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} ARS (Cotización MEP: ${mepRate})
+                  ≈ ${netWorthData.totalNetWorthArs.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} ARS ({t('dashboard.mepRate')}: ${mepRate})
                 </div>
               </div>
             ) : (
@@ -382,7 +384,7 @@ export default function DashboardPage() {
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <div>
               <CardTitle className="text-base font-bold flex items-center gap-2">
-                <ArrowLeftRight className="h-4 w-4 text-primary" /> Flujo de Fondos (Este Mes)
+                <ArrowLeftRight className="h-4 w-4 text-primary" /> {t('dashboard.cashFlowTitle')}
               </CardTitle>
               <CardDescription className="text-xs">
                 Ingresos vs Gastos registrados en cuentas y billeteras
@@ -558,7 +560,7 @@ export default function DashboardPage() {
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <div>
               <CardTitle className="text-base font-bold flex items-center gap-2">
-                <CalendarClock className="h-4 w-4 text-primary" /> Próximos Vencimientos y Atención
+                <CalendarClock className="h-4 w-4 text-primary" /> {t('dashboard.upcomingInstallmentsTitle')} / {t('dashboard.overdueDebtsTitle')}
               </CardTitle>
               <CardDescription className="text-xs">
                 Cuotas de tarjetas y deudas con amigos en los próximos días
