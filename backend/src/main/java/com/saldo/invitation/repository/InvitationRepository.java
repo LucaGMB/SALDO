@@ -56,5 +56,14 @@ public interface InvitationRepository extends JpaRepository<Invitation, UUID> {
 
     Page<Invitation> findByInvitedUser(User user, Pageable pageable);
 
+    @Query("""
+            SELECT COUNT(i) FROM Invitation i
+            WHERE i.status = :status
+              AND (i.invitedEmail = :email OR i.invitedUser.id = :userId)
+            """)
+    long countByStatusAndInvitedEmailOrInvitedUser(@Param("status") InvitationStatus status,
+                                                    @Param("email") String email,
+                                                    @Param("userId") UUID userId);
+
     void deleteByContact(Contact contact);
 }
