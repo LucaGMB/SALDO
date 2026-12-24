@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saldo, propuesta B: La cuenta</title>
+<style>
+:root { --pizarra: #12362f; --hundida: #0c2822; --tiza: #f0f5e9; --suave: #a9c5b7; --linea: #2f5a4e; --libre: #ffd34f; --mal: #ffab98 }
+* { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
+body { background: var(--pizarra); color: var(--tiza); font: 1.125rem/1.35 "Nimbus Sans Narrow", "Liberation Sans Narrow", "Arial Narrow", sans-serif; font-variant-numeric: tabular-nums; padding-bottom: 6rem; color-scheme: dark }
+button, input, select { font: inherit; color: inherit }
+button { cursor: pointer; background: none; border: 0 }
+:focus-visible { outline: 3px solid var(--libre); outline-offset: 2px }
+h1, h2 { line-height: 1.1; font-weight: 700 }
+ul { list-style: none; padding: 0 }
+.suave, small { color: var(--suave) }
+small { font-size: 1rem; display: block }
+main { max-width: 74rem; margin: auto; padding: 1.25rem }
+header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1.5rem }
+.marca { font-size: 1.625rem; font-weight: 700 }
+
+.renglon, summary { display: grid; grid-template-columns: 1fr auto; gap: 1rem; align-items: center; padding: .7rem 0; border-bottom: 1px solid var(--linea) }
+summary { cursor: pointer; list-style: none; min-height: 3.5rem }
+summary::-webkit-details-marker { display: none }
+summary > span { display: flex; align-items: center }
+summary > span::after { content: ""; flex: none; width: .45rem; height: .45rem; margin: 0 0 .2rem .6rem; border: solid var(--suave); border-width: 0 2px 2px 0; rotate: 45deg; transition: rotate .15s }
+[open] > summary > span::after { rotate: 225deg; margin-bottom: 0 }
+summary b { font-size: 1.75rem; white-space: nowrap }
+.renglon b { white-space: nowrap }
+details ul { background: var(--hundida); margin: 0 -1.25rem; padding: .25rem 1.25rem }
+details li:last-child { border: 0 }
+.cuenta summary { font-size: 1.25rem }
+.cuenta summary b { font-size: 2.125rem }
+.total { display: grid; gap: .6rem; padding-top: .9rem; border-top: 4px solid var(--tiza); margin-top: -1px; text-align: right }
+.total h1 { font-size: 1.375rem }
+.total strong { font-size: clamp(5.5rem, 28vw, 9.5rem); line-height: .95; letter-spacing: -.03em; color: var(--libre) }
+.despues { margin-top: .75rem; padding: .75rem 0; display: grid; grid-template-columns: 1fr auto; gap: 1rem; align-items: center }
+.despues b { font-size: 1.75rem }
+.resto { margin-top: 2rem }
+.resto h2 { font-size: 1.375rem; padding-bottom: .5rem; border-bottom: 4px solid var(--linea) }
+.avance { color: var(--tiza) }
+.entra { color: var(--libre) }
+
+nav { position: fixed; inset: auto 0 0; z-index: 2; display: flex; background: var(--hundida); padding: .5rem .5rem max(.5rem, env(safe-area-inset-bottom)) }
+nav button { flex: 1; min-height: 3rem; color: var(--suave); font-size: 1.0625rem }
+nav [aria-current] { color: var(--tiza); font-weight: 700 }
+nav .cargar span { display: none }
+nav .cargar { flex: 1.3; background: var(--libre); color: var(--hundida); font-weight: 700; border-radius: .25rem }
+
+dialog { border: 0; color: inherit; background: var(--pizarra); width: 100%; height: 100dvh; max-width: none; max-height: none; padding: 0; margin: 0 }
+dialog::backdrop { background: rgb(4 18 15 / .8) }
+form { min-height: 100%; padding: 1.25rem; display: flex; flex-direction: column; gap: 1.25rem }
+.alto { display: flex; justify-content: space-between; align-items: center }
+.alto button { min-height: 2.75rem; color: var(--suave) }
+.frase { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .6rem; font-size: 1.875rem; font-weight: 700 }
+.frase input, .frase select { height: 3rem; padding: 0 .25rem; border: 0; border-bottom: 3px solid var(--libre); background: var(--hundida); color: var(--libre); font-weight: 700; max-width: 100%; field-sizing: content }
+.frase option { font-size: 1.125rem; background: var(--hundida); color: var(--tiza) }
+.frase input::placeholder { color: #7f9f91; opacity: 1 }
+.frase [name=monto] { min-width: 4.5rem } .frase [name=desc] { min-width: 7rem }
+.frase fieldset { border: 0; padding: 0; min-width: 0 }
+.frase .persona { position: relative; display: inline-block; margin-right: .5rem }
+.persona input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
+.persona span { display: inline-grid; place-items: center; height: 3rem; line-height: 1; padding: 0 .9rem; border: 2px solid var(--suave); color: var(--suave) }
+.persona input:checked + span { background: var(--libre); border-color: var(--libre); color: var(--hundida) }
+.persona input:focus-visible + span { outline: 3px solid var(--tiza); outline-offset: 2px }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.ejemplos button { min-height: 2.75rem; padding: 0; margin-right: 1.25rem; text-decoration: underline; text-underline-offset: 3px }
+.pie { position: sticky; bottom: 0; margin: auto -1.25rem -1.25rem; padding: 1rem 1.25rem 1.25rem; background: var(--hundida) }
+.cambio { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem }
+.cambio b { font-size: 2.5rem; line-height: 1.2; color: var(--libre) } .cambio b.falta { color: var(--mal) }
+.guardar { width: 100%; min-height: 3.5rem; margin-top: .5rem; background: var(--libre); color: var(--hundida); font-weight: 700; font-size: 1.375rem; border-radius: .25rem }
+[data-aviso] { position: fixed; z-index: 3; bottom: 6rem; left: 50%; translate: -50%; width: max-content; max-width: 90vw; padding: .75rem 1.25rem; background: var(--tiza); color: var(--hundida); font-weight: 700; opacity: 0; pointer-events: none }
+dialog [data-aviso] { bottom: auto; top: 1rem }
+[data-aviso][data-visible] { opacity: 1 }
+
+@media (min-width: 60rem) {
+  body { padding: 0 }
+  main { padding: 6.5rem 3rem 3rem; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 0 5rem; align-items: start }
+  header { display: contents }
+  .marca { position: fixed; top: 0; left: max(3rem, calc(50% - 34rem)); z-index: 3; line-height: 4.5rem }
+  #hoy { grid-column: 1 / -1; margin-bottom: 1rem }
+  nav { inset: 0 0 auto; height: 4.5rem; align-items: center; justify-content: flex-end; gap: 1rem; padding: 0 max(3rem, calc(50% - 34rem)) }
+  nav button, nav .cargar { flex: none; padding: 0 1rem }
+  nav .cargar span { display: inline }
+  nav .cargar { order: 9; padding: 0 1.5rem }
+  details ul { margin: 0; padding-inline: 1rem }
+  .cuenta { position: sticky; top: 6.5rem }
+  .total strong { font-size: clamp(6rem, 11vw, 9.5rem) }
+  .resto { margin: 0 }
+  dialog { width: 46rem; height: min(46rem, 94dvh); margin: auto }
+  form { padding: 2rem 2.5rem }
+  .frase { font-size: 2.25rem }
+  .pie { margin: auto -2.5rem -2rem; padding: 1.25rem 2.5rem 2rem }
+  [data-aviso] { bottom: 2rem }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+</style>
+</head>
+<body>
+<main>
+  <header><span class="marca">Saldo</span><span class="suave" id="hoy"></span></header>
+  <section class="cuenta" id="cuenta"></section>
+  <section class="resto" id="resto"></section>
+</main>
+<nav aria-label="Secciones">
+  <button aria-current="page">Inicio</button>
+  <button data-pendiente>Movimientos</button>
+  <button class="cargar" data-cargar aria-label="Cargar gasto">Cargar<span> gasto</span></button>
+  <button data-pendiente>Cuentas</button>
+  <button data-pendiente>Deudas</button>
+</nav>
+<div data-aviso role="status"></div>
+
+<dialog aria-labelledby="t-cargar">
+  <form novalidate>
+    <div class="alto"><h2 id="t-cargar">Cargar gasto</h2><button type="button" data-cerrar>Cancelar</button></div>
+    <div class="frase">
+      <label>Fueron $ <input name="monto" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+      <label>en <input name="desc" autocomplete="off" placeholder="pan, cena…"></label>
+      <label>y va en <select name="categoria"><option>Comida<option>Salidas<option>Casa<option>Transporte<option>Compras<option>Otros</select></label>
+      <label><span class="sr">Fue solo mío o compartido</span><select name="compartido"><option value="no">Fue solo mío<option value="si">Lo compartí</select></label>
+      <fieldset data-si="compartido"><legend class="sr">Con quién</legend>con
+        <label class="persona"><input type="checkbox" name="gente" value="Ana"><span>Ana</span></label><label class="persona"><input type="checkbox" name="gente" value="Beto"><span>Beto</span></label><label class="persona"><input type="checkbox" name="gente" value="Caro"><span>Caro</span></label></fieldset>
+      <label data-si="compartido">y <span class="sr">quién pagó</span><select name="pago"><option value="yo">pagué yo<option value="Ana">pagó Ana<option value="Beto">pagó Beto<option value="Caro">pagó Caro</select></label>
+      <label data-si="yo-pago">con <span class="sr">qué medio</span><select name="medio"><option>Mercado Pago<option>Tarjeta<option>Banco<option>Efectivo</select></label>
+      <label data-si="tarjeta">en <span class="sr">cuántas cuotas</span><select name="cuotas"><option value="1">1 pago<option value="3">3 cuotas<option value="6">6 cuotas<option value="12">12 cuotas</select></label>
+    </div>
+    <div class="ejemplos suave">Ejemplos para probar el diseño<br>
+      <button type="button" data-ejemplo="cena">Cena entre tres</button><button type="button" data-ejemplo="televisor">Televisor en 12</button><button type="button" data-ejemplo="ana">Pagó Ana</button></div>
+    <div class="pie"><div id="efecto" aria-live="polite"></div><button class="guardar">Guardar gasto</button></div>
+  </form>
+</dialog>
+
+<script src="comun.js"></script>
+<script>
+const $ = (id) => document.getElementById(id)
+const renglon = (nombre, detalle, monto, clase = '') =>
+  `<li class="renglon"><span>${esc(nombre)}${detalle ? `<small>${detalle}</small>` : ''}</span><b class="${clase}">${monto}</b></li>`
+const grupo = (id, titulo, monto, renglones) =>
+  `<details id="${id}"><summary><span>${titulo}</span><b>${monto}</b></summary><ul>${renglones.join('')}</ul></details>`
+
+function dibujar() {
+  const c = cuentaLibre(), e = estado
+  const abiertos = [...document.querySelectorAll('details[open]')].map((d) => d.id)
+  const reparto = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([n, m]) => renglon(n, '', pesos(m)))
+  const gasto = Object.values(e.categorias).reduce((a, b) => a + b)
+  const cuota = (q) => Math.floor((q.total * 100) / q.cantidad) / 100
+  $('hoy').textContent = HOY
+  $('cuenta').innerHTML =
+    grupo('hay', 'Tenés en tus cuentas', pesos(c.hay), e.cuentas.map((x) => renglon(x.nombre, '', pesos(x.saldo)))) +
+    grupo('vence', 'Vence antes de cobrar', pesos(-c.vence), e.vencimientos.map((v) => renglon(v.nombre, v.fecha, pesos(v.monto)))) +
+    grupo('ahorro', `Ahorro, ${e.ahorroPorcentaje}% de lo que entró`, pesos(-c.ahorro), e.ingresos.map((i) => renglon(i.nombre, `Entraron ${pesos(i.monto)}`, pesos((i.monto * e.ahorroPorcentaje) / 100)))) +
+    `<div class="total"><h1>Libre hasta el ${COBRO}</h1><strong>${pesos(c.libre)}</strong></div>
+     <div class="despues"><span>Ya comprometido del próximo sueldo<small>Vence el 10 de junio</small></span><b>${pesos(e.proximoSueldo)}</b></div>`
+  $('resto').innerHTML = '<h2>Todo lo demás</h2>' +
+    grupo('gasto', 'Gastaste este mes', pesos(gasto), reparto(e.categorias)) +
+    grupo('medios', 'Lo que más usaste para pagar', esc(Object.entries(e.medios).sort((a, b) => b[1] - a[1])[0][0]), reparto(e.medios)) +
+    grupo('cuotas', 'Cuotas por mes', pesos(e.cuotas.reduce((t, q) => t + cuota(q), 0)), e.cuotas.map((q) => renglon(q.nombre, `Compra de ${pesos(q.total)}<br><span class="avance">Pagaste ${q.pagadas} de ${q.cantidad}, faltan ${q.cantidad - q.pagadas}</span>`, pesos(cuota(q))))) +
+    grupo('medeben', 'Te deben', pesos(sumar(e.meDeben)), e.meDeben.map((d) => renglon(d.nombre, esc(d.detalle), pesos(d.monto)))) +
+    grupo('debo', 'Debés', pesos(sumar(e.debo)), e.debo.map((d) => renglon(d.nombre, `${esc(d.detalle)}. Ya está restado de tu libre`, pesos(d.monto)))) +
+    grupo('movs', 'Último movimiento', esc(e.movimientos[0].nombre), e.movimientos.slice(0, 5).map((m) => renglon(m.nombre, esc(m.detalle), m.monto > 0 ? '+' + pesos(m.monto) : pesos(m.monto), m.monto > 0 ? 'entra' : '')))
+  abiertos.forEach((id) => { $(id).open = true })
+}
+
+conectar({
+  dibujar,
+  mostrarEfecto({ antes, despues, frases }) {
+    $('efecto').innerHTML = (frases.length ? frases.map((f) => `<p>${esc(f)}</p>`).join('') : '<p class="suave">Completá la frase y te muestro cómo queda tu libre.</p>') +
+      `<div class="cambio"><span>${antes === despues ? 'Tu libre sigue en' : `Tu libre pasa de ${pesos(antes)} a`}</span><b class="${despues < 0 ? 'falta' : ''}">${pesos(despues)}</b></div>`
+  },
+})
+</script>
+</body>
+</html>
