@@ -131,6 +131,18 @@ class AuthServiceTest {
     }
 
     @Test
+    void register_isClosedOnceTheOwnerExists() {
+        when(userRepository.count()).thenReturn(1L);
+
+        assertThatThrownBy(() -> authService.register(new RegisterRequest("other@example.com", "password123", "Other", "ARS")))
+                .hasMessageContaining("cerrado");
+        verify(userRepository, never()).save(any());
+
+        ReflectionTestUtils.setField(authService, "allowRegistration", true);
+        assertThat(authService.isRegistrationOpen()).isTrue();
+    }
+
+    @Test
     void register_withExistingEmail_throwsBadRequest() {
         RegisterRequest req = new RegisterRequest("test@example.com", "password123", "User", "ARS");
         when(userRepository.existsByEmail("test@example.com")).thenReturn(true);

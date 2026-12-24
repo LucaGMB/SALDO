@@ -5,6 +5,7 @@ import com.saldo.auth.dto.LoginRequest;
 import com.saldo.auth.dto.RegisterRequest;
 import com.saldo.auth.model.RefreshToken;
 import com.saldo.auth.repository.RefreshTokenRepository;
+import com.saldo.common.exception.ApiException;
 import com.saldo.common.exception.BadRequestException;
 import com.saldo.common.exception.UnauthorizedException;
 import com.saldo.user.model.User;
@@ -13,6 +14,7 @@ import com.saldo.user.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +41,9 @@ public class AuthService {
     @Value("${app.refresh-token.expiration-days}")
     private int refreshTokenExpirationDays;
 
+    @Value("${app.allow-registration:false}")
+    private boolean allowRegistration;
+
     public record AuthResult(AuthResponse authResponse, String refreshToken) {}
 
     @Transactional(readOnly = true)
@@ -62,8 +67,17 @@ public class AuthService {
         return new AuthResult(new AuthResponse(accessToken, userService.toDto(user)), refreshToken);
     }
 
+    /** The first account is always allowed: it is how the owner sets Saldo up. */
+    @Transactional(readOnly = true)
+    public boolean isRegistrationOpen() {
+        return allowRegistration || !hasUsers();
+    }
+
     @Transactional
     public AuthResult register(RegisterRequest req) {
+        if (!isRegistrationOpen()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "El registro de cuentas nuevas está cerrado");
+        }
         String email = req.email().trim().toLowerCase();
         if (userRepository.existsByEmail(email)) {
             throw new BadRequestException("El email ya está registrado");

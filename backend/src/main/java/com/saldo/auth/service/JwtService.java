@@ -18,6 +18,9 @@ import java.util.Date;
 @Service
 public class JwtService {
 
+    private static final String PUBLISHED_SECRET =
+            "dGVzdC1zZWNyZXQta2V5LWZvci1zYWxkby1wbGF0Zm9ybS1qd3QtMjU2Yml0cw==";
+
     @Value("${app.jwt.secret}")
     private String secret;
 
@@ -25,14 +28,12 @@ public class JwtService {
     private long expirationMs;
 
     @PostConstruct
-    void logKeyInfo() {
-        try {
-            SecretKey key = signingKey();
-            log.info("JWT signing key loaded: algorithm={}, keyLength={}bits", 
-                key.getAlgorithm(), key.getEncoded().length * 8);
-        } catch (Exception e) {
-            log.error("JWT signing key INVALID: {}", e.getMessage());
+    void rejectUnsafeSecret() {
+        // The old default is published in the repository history: whoever has it can sign in as anyone.
+        if (secret == null || secret.isBlank() || PUBLISHED_SECRET.equals(secret)) {
+            throw new IllegalStateException("Set JWT_SECRET to a private value. Generate one with: openssl rand -base64 64");
         }
+        signingKey();
     }
 
     public String generate(User user) {

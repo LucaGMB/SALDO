@@ -30,7 +30,8 @@ public class RateLimitingFilter extends OncePerRequestFilter {
                                     FilterChain chain) throws ServletException, IOException {
         String uri = request.getRequestURI();
 
-        if (!uri.startsWith("/api/auth/")) {
+        // Refresh stays out: it needs a random token, and every open tab uses it.
+        if (!uri.equals("/api/v1/auth/login") && !uri.equals("/api/v1/auth/register")) {
             chain.doFilter(request, response);
             return;
         }
@@ -40,8 +41,8 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         if (isRateLimited(ip)) {
             log.warn("Rate limit exceeded for IP={}, uri={}", ip, uri);
             response.setStatus(429);
-            response.getWriter().write("{\"error\":\"Demasiadas solicitudes. Intenta de nuevo en un minuto.\"}");
-            response.setContentType("application/json");
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write("{\"message\":\"Demasiados intentos. Probá de nuevo en un minuto.\"}");
             return;
         }
 
@@ -49,10 +50,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     }
 
     private String resolveIp(HttpServletRequest request) {
-        String xf = request.getHeader("X-Forwarded-For");
-        if (xf != null && !xf.isBlank()) {
-            return xf.split(",")[0].trim();
-        }
+        // Not X-Forwarded-For: its first value is written by the client. nginx overwrites this one.
         String realIp = request.getHeader("X-Real-IP");
         if (realIp != null && !realIp.isBlank()) {
             return realIp;

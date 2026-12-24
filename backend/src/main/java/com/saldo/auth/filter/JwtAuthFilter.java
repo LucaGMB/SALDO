@@ -34,13 +34,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String header = request.getHeader("Authorization");
 
         if (header == null || !header.startsWith("Bearer ")) {
-            log.info("JwtAuthFilter: no Bearer token for {} (header={})", uri, header != null ? "present" : "null");
             chain.doFilter(request, response);
             return;
         }
 
         String token = header.substring(7);
-        log.info("JwtAuthFilter: validating token for {} (len={})", uri, token.length());
 
         if (!jwtService.isValid(token)) {
             chain.doFilter(request, response);
@@ -49,13 +47,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
         try {
             String userId = jwtService.extractUserId(token);
-            log.info("JwtAuthFilter: extracted userId='{}' for {}", userId, uri);
 
             if (userId != null) {
                 var userOpt = userRepository.findById(UUID.fromString(userId));
                 if (userOpt.isPresent()) {
                     var user = userOpt.get();
-                    log.info("JwtAuthFilter: authenticated user {} ({})", user.getId(), user.getEmail());
                     UsernamePasswordAuthenticationToken auth =
                             new UsernamePasswordAuthenticationToken(user, null, List.of());
                     auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
@@ -68,7 +64,6 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             log.error("JwtAuthFilter: EXCEPTION for {}: {}: {}", uri, e.getClass().getSimpleName(), e.getMessage(), e);
         }
 
-        log.info("JwtAuthFilter: continuing chain for {}", uri);
         chain.doFilter(request, response);
     }
 }

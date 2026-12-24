@@ -37,7 +37,7 @@ public class AuthController {
             description = "Returns whether the system has at least one registered user")
     @GetMapping("/status")
     public ResponseEntity<AuthStatusResponse> status() {
-        return ResponseEntity.ok(new AuthStatusResponse(authService.hasUsers()));
+        return ResponseEntity.ok(new AuthStatusResponse(authService.hasUsers(), authService.isRegistrationOpen()));
     }
 
     @Operation(summary = "Login with email/password",

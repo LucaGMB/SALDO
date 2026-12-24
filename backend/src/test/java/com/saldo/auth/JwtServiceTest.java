@@ -11,6 +11,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
 @ExtendWith(MockitoExtension.class)
@@ -81,7 +82,11 @@ class JwtServiceTest {
     }
 
     @Test
-    void logKeyInfo_doesNotThrow() {
-        assertDoesNotThrow(() -> jwtService.generate(user));
+    void refusesToStartWithoutAPrivateSecret() {
+        assertDoesNotThrow(() -> ReflectionTestUtils.invokeMethod(jwtService, "rejectUnsafeSecret"));
+        for (String unsafe : new String[]{"", "dGVzdC1zZWNyZXQta2V5LWZvci1zYWxkby1wbGF0Zm9ybS1qd3QtMjU2Yml0cw==", "c2hvcnQ="}) {
+            ReflectionTestUtils.setField(jwtService, "secret", unsafe);
+            assertThatThrownBy(() -> ReflectionTestUtils.invokeMethod(jwtService, "rejectUnsafeSecret")).isInstanceOf(RuntimeException.class);
+        }
     }
 }
