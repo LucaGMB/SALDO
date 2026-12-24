@@ -257,7 +257,7 @@ public class ContactService {
                                            Map<String, BigDecimal> futureOwedToMe,
                                            Map<String, BigDecimal> futureIOwe) {
         String currency = d.getOriginalCurrency();
-        BigDecimal amount = d.getOriginalAmount();
+        BigDecimal amount = balanceCalculator.calculate(d, paymentRepository.findByDebtOrderByPaidAtAsc(d));
         boolean isFuture = d.getStatus() == DebtStatus.FUTURA;
         boolean contactIsCreditor = contact.equals(d.getCreditorContact());
         boolean contactIsDebtor = contact.equals(d.getDebtorContact());

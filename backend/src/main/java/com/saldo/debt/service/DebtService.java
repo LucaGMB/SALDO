@@ -703,9 +703,7 @@ public class DebtService {
                 String counterparty = isCreditor
                         ? DebtUtils.resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact())
                         : DebtUtils.resolveParticipantName(debt.getCreditorUser(), debt.getCreditorContact());
-                String desc = (isCreditor ? "Cobro de deuda: " : "Pago de deuda: ")
-                        + (debt.getDescription() != null ? debt.getDescription() : "")
-                        + (counterparty != null && !counterparty.isBlank() ? " (" + counterparty + ")" : "");
+                String desc = DebtUtils.describeRepayment(isCreditor, counterparty, debt.getDescription());
 
                 if (isCreditor) {
                     account.setCurrentBalance(account.getCurrentBalance().add(remaining));

@@ -11,6 +11,7 @@ import com.saldo.common.exception.BadRequestException;
 import com.saldo.common.exception.ResourceNotFoundException;
 import com.saldo.contact.model.Contact;
 import com.saldo.contact.repository.ContactRepository;
+import com.saldo.contact.service.ContactService;
 import com.saldo.debt.dto.CreateDebtRequest;
 import com.saldo.debt.dto.InstallmentConfigRequest;
 import com.saldo.debt.service.DebtService;
@@ -76,6 +77,7 @@ class PersonalFinanceIntegrationTest {
     @Autowired RecurringExpenseService recurring;
     @Autowired PaymentService payments;
     @Autowired DebtService debts;
+    @Autowired ContactService contactService;
     @Autowired DebtCompensationService compensation;
     @Autowired PlanningService planning;
     @Autowired SavingsService savings;
@@ -125,6 +127,8 @@ class PersonalFinanceIntegrationTest {
         assertThat(s.savings().total()).as("a repayment sets nothing aside").isEqualByComparingTo("0");
         assertThat(movements.getStats(SALARY_DAY, TODAY).totalIncomeByCurrency()).isEmpty();
         assertThat(debts.getStats().activeOwedToMe().get("ARS")).isEqualByComparingTo("16000");
+        assertThat(contactService.getContactBalances()).filteredOn(b -> b.contactName().equals("Ana"))
+                .singleElement().satisfies(b -> assertThat(b.activeOwedToMe()).isEqualByComparingTo("6000"));
     }
 
     @Test
