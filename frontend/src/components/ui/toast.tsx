@@ -30,7 +30,7 @@ function _dispatch(next: ToastData[]) {
 export function toast(options: Omit<ToastData, 'id'>): string {
   const id = Math.random().toString(36).slice(2, 9)
   _dispatch([..._toasts, { ...options, id }])
-  const duration = options.duration ?? 5000
+  const duration = options.duration ?? 3000
   if (duration > 0) {
     setTimeout(() => dismiss(id), duration)
   }
@@ -128,7 +128,7 @@ const ToastClose = React.forwardRef<
   <ToastPrimitive.Close
     ref={ref}
     className={cn(
-      'absolute right-2 top-2 rounded-md p-1 text-foreground/50 opacity-0 transition-opacity hover:text-foreground focus:opacity-100 focus:outline-none focus:ring-2 group-hover:opacity-100 group-[.destructive]:text-red-300 group-[.destructive]:hover:text-red-50 group-[.destructive]:focus:ring-red-400 group-[.destructive]:focus:ring-offset-red-600',
+      'absolute right-2 top-2 rounded-md p-1 text-foreground/50 opacity-0 transition-opacity hover:text-foreground focus:opacity-100 focus:outline-none focus:ring-2 group-hover:opacity-100 group-[.destructive]:text-red-600 group-[.destructive]:hover:text-red-600 group-[.destructive]:focus:ring-red-400 group-[.destructive]:focus:ring-offset-red-600',
       className
     )}
     toast-close=""

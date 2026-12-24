@@ -1,8 +1,10 @@
 import { Outlet, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { useAuthStore } from '@/store/authStore'
 
 export function PublicLayout() {
   const { t } = useTranslation()
+  const signedIn = useAuthStore((s) => s.isAuthenticated)
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -16,13 +18,13 @@ export function PublicLayout() {
               to="/docs"
               className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
             >
-              {t('docs.title')}
+              {t('nav.help')}
             </Link>
             <Link
-              to="/login"
+              to={signedIn ? '/app/dashboard' : '/login'}
               className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
             >
-              {t('auth.login')}
+              {signedIn ? t('nav.dashboard') : t('auth.login')}
             </Link>
           </nav>
         </div>

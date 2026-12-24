@@ -1,267 +1,118 @@
-import { useState, useMemo } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useTranslation } from 'react-i18next'
-import {
-  Plus,
-  Landmark,
-  Wallet,
-  CreditCard,
-  Banknote,
-  MoreHorizontal,
-  Pencil,
-  Trash2,
-  ShieldCheck,
-  Loader2,
-} from 'lucide-react'
-import { listAccounts, deleteAccount, reconcileAccount } from '@/api/accounts'
-import { listCards } from '@/api/cards'
-import type { AccountDto, AccountType } from '@/types/api'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { deleteAccount, listAccounts, reconcileAccount, updateAccount } from '@/api/accounts'
+import { getSummary } from '@/api/finance'
+import { getPortfolioSummary } from '@/api/investments'
+import type { AccountDto } from '@/types/api'
+import { AmountField } from '@/components/finance/Fields'
+import { Line, Loading } from '@/components/finance/Lines'
+import { Sheet } from '@/components/finance/Sheet'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { CurrencyAmount } from '@/components/CurrencyAmount'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { CreateAccountDialog } from './CreateAccountDialog'
 import { toast } from '@/hooks/useToast'
-import { Link } from 'react-router-dom'
-
-function getAccountTypeIcon(type: AccountType) {
-  switch (type) {
-    case 'CASH':
-      return Banknote
-    case 'BANK':
-      return Landmark
-    case 'DIGITAL_WALLET':
-      return Wallet
-    case 'BROKER':
-    case 'CRYPTO':
-      return Landmark
-    default:
-      return Wallet
-  }
-}
+import { useSave } from '@/hooks/useSave'
+import { useEntry } from '@/store/entryStore'
+import { amountText, mainCurrency, money, parseAmount } from '@/lib/format'
+import { ACCOUNT_TYPES, CreateAccountDialog } from './CreateAccountDialog'
 
 export default function AccountsPage() {
-  const { t } = useTranslation()
-  const queryClient = useQueryClient()
+  const openEntry = useEntry((s) => s.open)
+  const { data: accounts, isError, refetch } = useQuery({ queryKey: ['accounts', 'archived'], queryFn: () => listAccounts(true) })
+  const { data: summary } = useQuery({ queryKey: ['planning', 'summary'], queryFn: getSummary })
+  const { data: portfolio } = useQuery({ queryKey: ['portfolio-summary'], queryFn: getPortfolioSummary })
+  const [selected, setSelected] = useState<AccountDto | null>(null)
+  const [editing, setEditing] = useState<AccountDto | null>(null)
+  const [creating, setCreating] = useState(false)
 
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [editingAccount, setEditingAccount] = useState<AccountDto | null>(null)
+  if (!accounts) return <Loading failed={isError} retry={() => void refetch()} />
+  const active = accounts.filter((a) => !a.archived)
+  const archived = accounts.filter((a) => a.archived)
 
-  const { data: accounts = [], isLoading } = useQuery({
-    queryKey: ['accounts'],
-    queryFn: () => listAccounts(false),
-  })
+  const worth: Record<string, number> = {}
+  const add = (currency: string, amount: number) => { worth[currency] = Math.round(((worth[currency] ?? 0) + amount) * 100) / 100 }
+  active.filter((a) => a.includeInNetWorth).forEach((a) => add(a.currency, a.currentBalance))
+  summary?.owedToMe.forEach((d) => add(d.currency, d.pending))
+  summary?.iOwe.forEach((d) => add(d.currency, -d.pending))
+  if (portfolio?.totalValueUsd) add('USD', portfolio.totalValueUsd)
 
-  const { data: cards = [] } = useQuery({
-    queryKey: ['cards'],
-    queryFn: listCards,
-  })
-
-  const deleteMutation = useMutation({
-    mutationFn: deleteAccount,
-    onSuccess: () => {
-      toast({ title: t('common.delete') })
-      void queryClient.invalidateQueries({ queryKey: ['accounts'] })
-    },
-    onError: () => {
-      toast({ title: t('errors.generic'), variant: 'destructive' })
-    },
-  })
-
-  const reconcileMutation = useMutation({
-    mutationFn: (id: string) => reconcileAccount(id, false),
-    onSuccess: (res) => {
-      if (res.inSync) {
-        toast({ title: t('accounts.reconcileInSync') })
-      } else {
-        toast({
-          title: t('accounts.reconcileDrift', { diff: res.difference }),
-          variant: 'destructive',
-        })
-        void queryClient.invalidateQueries({ queryKey: ['accounts'] })
-      }
-    },
-    onError: () => {
-      toast({ title: t('errors.generic'), variant: 'destructive' })
-    },
-  })
-
-  const totalsByCurrency = useMemo(() => {
-    const totals: Record<string, number> = {}
-    for (const acc of accounts) {
-      if (!acc.includeInNetWorth) continue
-      totals[acc.currency] = (totals[acc.currency] ?? 0) + acc.currentBalance
-    }
-    return totals
-  }, [accounts])
-
-  function handleEdit(acc: AccountDto) {
-    setEditingAccount(acc)
-    setDialogOpen(true)
-  }
-
-  function handleDelete(id: string) {
-    if (window.confirm(t('accounts.deleteConfirm'))) {
-      deleteMutation.mutate(id)
-    }
-  }
+  const list = (title: string, items: AccountDto[]) => items.length > 0 && (
+    <>
+      <h2>{title}</h2>
+      <ul>
+        {items.map((a) => (
+          <Line key={a.id} name={a.name} detail={ACCOUNT_TYPES[a.type]} amount={money(a.currentBalance, a.currency)} tone={a.currentBalance < 0 ? 'bad' : undefined} onClick={() => setSelected(a)} />
+        ))}
+      </ul>
+    </>
+  )
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t('accounts.title')}</h1>
-          <p className="text-sm text-muted-foreground">{t('accounts.subtitle')}</p>
+    <div className="page">
+      <header>
+        <h1>Cuentas</h1>
+        <div className="flex flex-wrap gap-2">
+          {active.length > 1 && <Button variant="outline" className="h-11 text-base" onClick={() => openEntry({ kind: 'transfer' })}>Pasar entre cuentas</Button>}
+          <Button className="h-11 text-base font-bold" onClick={() => setCreating(true)}>Agregar cuenta</Button>
         </div>
-        <div className="flex gap-2">
-          <Button asChild variant="outline">
-            <Link to="/app/settings/cards">
-              <CreditCard className="mr-2 h-4 w-4" />
-              {t('settings.cardsTitle')} ({cards.length})
-            </Link>
-          </Button>
-          <Button
-            onClick={() => {
-              setEditingAccount(null)
-              setDialogOpen(true)
-            }}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            {t('accounts.newAccount')}
-          </Button>
-        </div>
-      </div>
-
-      {/* Totals Banner */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {Object.entries(totalsByCurrency).length === 0 ? (
-          <Card className="col-span-2">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">{t('accounts.totalBalance')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold">
-                <CurrencyAmount amount={0} currency="ARS" />
-              </p>
-            </CardContent>
-          </Card>
-        ) : (
-          Object.entries(totalsByCurrency).map(([currency, total]) => (
-            <Card key={currency}>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-muted-foreground">
-                  {t('accounts.totalBalance')} ({currency})
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-bold text-foreground">
-                  <CurrencyAmount amount={total} currency={currency} />
-                </p>
-              </CardContent>
-            </Card>
-          ))
-        )}
-      </div>
-
-      {/* Account Cards Grid */}
-      {accounts.length === 0 && !isLoading ? (
-        <Card className="text-center p-8">
-          <CardContent className="space-y-3">
-            <Wallet className="h-12 w-12 mx-auto text-muted-foreground/60" />
-            <h3 className="text-lg font-semibold">{t('accounts.empty')}</h3>
-            <p className="text-sm text-muted-foreground max-w-sm mx-auto">{t('accounts.emptySubtitle')}</p>
-            <Button
-              onClick={() => {
-                setEditingAccount(null)
-                setDialogOpen(true)
-              }}
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              {t('accounts.newAccount')}
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {accounts.map((acc) => {
-            const Icon = getAccountTypeIcon(acc.type)
-            return (
-              <Card key={acc.id} className="relative overflow-hidden border">
-                <div
-                  className="absolute top-0 left-0 right-0 h-1.5"
-                  style={{ backgroundColor: acc.color || '#3B82F6' }}
-                />
-                <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-                  <div className="flex items-center gap-2">
-                    <div
-                      className="p-2 rounded-lg text-white"
-                      style={{ backgroundColor: acc.color || '#3B82F6' }}
-                    >
-                      <Icon className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <CardTitle className="text-base font-semibold">{acc.name}</CardTitle>
-                      <p className="text-xs text-muted-foreground">{t(`accounts.types.${acc.type}`)}</p>
-                    </div>
-                  </div>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-8 w-8">
-                        <MoreHorizontal className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        disabled={reconcileMutation.isPending && reconcileMutation.variables === acc.id}
-                        onClick={() => reconcileMutation.mutate(acc.id)}
-                      >
-                        {reconcileMutation.isPending && reconcileMutation.variables === acc.id ? (
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        ) : (
-                          <ShieldCheck className="mr-2 h-4 w-4" />
-                        )}
-                        {reconcileMutation.isPending && reconcileMutation.variables === acc.id
-                          ? t('accounts.reconciling')
-                          : t('accounts.reconcile')}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => handleEdit(acc)}>
-                        <Pencil className="mr-2 h-4 w-4" />
-                        {t('common.edit')}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="text-destructive focus:text-destructive"
-                        onClick={() => handleDelete(acc.id)}
-                      >
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        {t('common.delete')}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </CardHeader>
-                <CardContent>
-                  <div className="mt-2">
-                    <p className="text-xs text-muted-foreground">{t('accounts.currentBalance')}</p>
-                    <p className="text-2xl font-bold tracking-tight">
-                      <CurrencyAmount amount={acc.currentBalance} currency={acc.currency} />
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-            )
-          })}
-        </div>
+      </header>
+      {active.length === 0 && <p>Agregá las cuentas que usás con el saldo que tienen hoy. Desde ahí Saldo lleva la cuenta.</p>}
+      {list('Para todos los días', active.filter((a) => !a.savings))}
+      {list('Para ahorrar', active.filter((a) => a.savings))}
+      {Object.keys(worth).length > 0 && (
+        <>
+          <h2>Patrimonio</h2>
+          <ul>{Object.entries(worth).map(([currency, amount]) => <Line key={currency} name={`En ${currency}`} amount={money(amount, currency)} tone={amount < 0 ? 'bad' : undefined} />)}</ul>
+          <p className="soft mt-2">Suma tus cuentas, tus inversiones y lo que te deben, menos lo que debés. Cada moneda va por separado.</p>
+        </>
       )}
+      {list('Archivadas', archived)}
 
-      <CreateAccountDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        accountToEdit={editingAccount}
-      />
+      {selected && <BalanceSheet account={selected} onClose={() => setSelected(null)} onEdit={() => { setEditing(selected); setSelected(null) }} />}
+      <CreateAccountDialog open={creating || editing !== null} accountToEdit={editing} onOpenChange={() => { setCreating(false); setEditing(null) }} />
     </div>
+  )
+}
+
+/** Brings the account to what the bank shows, without inventing a movement. */
+function BalanceSheet({ account, onClose, onEdit }: { account: AccountDto; onClose: () => void; onEdit: () => void }) {
+  const [negative, setNegative] = useState(account.currentBalance < 0)
+  const [balance, setBalance] = useState(amountText(Math.abs(account.currentBalance)))
+  const [sure, setSure] = useState(false)
+  const wanted = parseAmount(balance) * (negative ? -1 : 1)
+  const difference = Math.round((wanted - account.currentBalance) * 100) / 100
+  const save = useSave(() => updateAccount(account.id, { initialBalance: Math.round((account.initialBalance + difference) * 100) / 100 }), 'Saldo corregido', { onDone: onClose })
+  const archive = useSave(() => updateAccount(account.id, { archived: !account.archived }), account.archived ? 'Cuenta activada' : 'Cuenta archivada', { onDone: onClose })
+  const remove = useSave(() => deleteAccount(account.id), 'Cuenta borrada', { onDone: onClose })
+  const check = useSave(async () => {
+    const result = await reconcileAccount(account.id, true)
+    toast({ title: result.inSync ? 'El saldo coincide con los movimientos' : `Se corrigió una diferencia de ${money(result.difference, account.currency)}` })
+  }, 'Revisado')
+  return (
+    <Sheet
+      title={account.name}
+      onClose={onClose}
+      onSubmit={() => save.mutate(undefined)}
+      submit="Corregir saldo"
+      busy={save.isPending || archive.isPending || remove.isPending}
+      disabled={difference === 0 || balance.trim() === ''}
+      error={save.error ?? archive.error ?? remove.error ?? check.error}
+      effect={<p>{difference === 0 ? 'Si tu banco muestra otra cosa, escribí el saldo real.' : `El saldo ${difference > 0 ? 'sube' : 'baja'} ${money(Math.abs(difference), account.currency)}. ${mainCurrency() === account.currency && !account.savings ? 'Tu libre cambia lo mismo y no' : 'No'} se anota como gasto ni ingreso.`}</p>}
+    >
+      <div className="sentence">
+        <label>
+          <span className="sr-only">Signo</span>
+          <select value={negative ? 'yes' : 'no'} onChange={(e) => setNegative(e.target.value === 'yes')}>
+            <option value="no">Tengo</option>
+            <option value="yes">Está en rojo por</option>
+          </select>
+        </label>
+        <AmountField label="" currency={account.currency} value={balance} onChange={setBalance} />
+      </div>
+      <div className="flex flex-wrap gap-x-6">
+        <button type="button" className="link" onClick={onEdit}>Cambiar nombre o tipo</button>
+        <button type="button" className="link" onClick={() => check.mutate(undefined)}>Revisar contra los movimientos</button>
+        <button type="button" className="link" onClick={() => archive.mutate(undefined)}>{account.archived ? 'Volver a usarla' : 'Archivar'}</button>
+        <button type="button" className="link bad" onClick={() => (sure ? remove.mutate(undefined) : setSure(true))}>{sure ? 'Sí, borrar la cuenta' : 'Borrar'}</button>
+      </div>
+    </Sheet>
   )
 }

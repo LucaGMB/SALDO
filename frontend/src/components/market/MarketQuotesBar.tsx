@@ -57,6 +57,7 @@ export function MarketQuotesBar() {
             >
               <span className="font-medium text-muted-foreground">{q.name}:</span>
               <span className="font-bold text-foreground">{formattedPrice}</span>
+              {q.source === 'DEFAULT' && <span className="text-muted-foreground">de ejemplo, sin actualizar</span>}
               {q.variation24h != null && (
                 <span
                   className={`font-semibold ${

@@ -3,12 +3,18 @@ import type { CardDto } from '@/types/api'
 
 export interface CreateCardPayload {
   name: string
+  currency?: string
+  closingDay?: number
+  dueDay?: number
   currentClosingDate: string | null
   currentDueDate: string | null
 }
 
 export interface UpdateCardPayload {
   name?: string
+  currency?: string
+  closingDay?: number
+  dueDay?: number
   currentClosingDate: string | null
   currentDueDate: string | null
 }

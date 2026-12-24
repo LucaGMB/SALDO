@@ -10,6 +10,10 @@ import DocsPage from '@/pages/DocsPage'
 import LoginPage from '@/pages/LoginPage'
 import AuthCallbackPage from '@/pages/AuthCallbackPage'
 import InvitationPreviewPage from '@/pages/InvitationPreviewPage'
+import BalancesPage from '@/pages/debts/BalancesPage'
+import CardsOverviewPage from '@/pages/cards/CardsOverviewPage'
+import SavingsPage from '@/pages/savings/SavingsPage'
+import PlanningPage from '@/pages/settings/PlanningPage'
 import DashboardPage from '@/pages/DashboardPage'
 import AccountsPage from '@/pages/accounts/AccountsPage'
 import MovementsPage from '@/pages/movements/MovementsPage'
@@ -68,13 +72,17 @@ export default function App() {
               <Route path="accounts" element={<AccountsPage />} />
               <Route path="movements" element={<MovementsPage />} />
               <Route path="investments" element={<InvestmentsPage />} />
-              <Route path="debts" element={<DebtsPage />} />
+              <Route path="debts" element={<BalancesPage />} />
+              <Route path="debts/all" element={<DebtsPage />} />
+              <Route path="cards" element={<CardsOverviewPage />} />
+              <Route path="savings" element={<SavingsPage />} />
               <Route path="debts/:id" element={<DebtDetailPage />} />
               <Route path="contacts" element={<ContactsPage />} />
               <Route path="contacts/:id" element={<ContactDetailPage />} />
               <Route path="invitations" element={<InvitationsPage />} />
               <Route path="settings" element={<SettingsPage />}>
-                <Route index element={<Navigate to="/app/settings/profile" replace />} />
+                <Route index element={<Navigate to="/app/settings/planning" replace />} />
+                <Route path="planning" element={<PlanningPage />} />
                 <Route path="profile" element={<ProfilePage />} />
                 <Route path="language" element={<LanguagePage />} />
                 <Route path="theme" element={<ThemePage />} />

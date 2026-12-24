@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, test } from 'vitest'
@@ -58,11 +58,11 @@ describe('AppLayout', () => {
 
     const mobileNavigation = screen.getByRole('navigation', { name: 'Mobile navigation' })
     expect(mobileNavigation).toBeInTheDocument()
-    expect(mobileNavigation.querySelectorAll('a')).toHaveLength(5)
+    expect(mobileNavigation.querySelectorAll('a')).toHaveLength(4)
     expect(mobileNavigation.querySelector('a[href="/app/dashboard"]')).toBeInTheDocument()
     expect(mobileNavigation.querySelector('a[href="/app/accounts"]')).toBeInTheDocument()
     expect(mobileNavigation.querySelector('a[href="/app/movements"]')).toBeInTheDocument()
-    expect(mobileNavigation.querySelector('a[href="/app/investments"]')).toBeInTheDocument()
+    expect(within(mobileNavigation).getByRole('button', { name: 'nav.add' })).toBeInTheDocument()
     expect(mobileNavigation.querySelector('a[href="/app/debts"]')).toBeInTheDocument()
   })
 })

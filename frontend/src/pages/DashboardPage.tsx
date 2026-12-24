@@ -1,656 +1,161 @@
-import { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import {
-  TrendingUp,
-  Landmark,
-  PieChart,
-  Split,
-  Plus,
-  ArrowUpRight,
-  ArrowDownRight,
-  AlertTriangle,
-  CalendarClock,
-  Inbox,
-  Sparkles,
-  Wallet,
-  ArrowLeftRight,
-  ExternalLink,
-  ShieldCheck,
-} from 'lucide-react'
-import { useAuthStore } from '@/store/authStore'
-import { listDebts, getDebtStats } from '@/api/debts'
-import { listAccounts } from '@/api/accounts'
 import { getPortfolioSummary } from '@/api/investments'
-import { getMovementStats } from '@/api/movements'
-import { getMarketQuotes } from '@/api/market'
 import { listReceived } from '@/api/invitations'
-import { MarketQuotesBar } from '@/components/market/MarketQuotesBar'
-import { CreateMovementDialog } from '@/pages/movements/CreateMovementDialog'
-import { SplitExpenseDialog } from '@/pages/debts/SplitExpenseDialog'
-import { CreateHoldingDialog } from '@/pages/investments/CreateHoldingDialog'
-import { CreateAccountDialog } from '@/pages/accounts/CreateAccountDialog'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { getSavings, getSummary, listInstallmentPurchases, type DueDto, type SummaryDto } from '@/api/finance'
+import { Group, Line, Loading } from '@/components/finance/Lines'
+import { ActivityLine } from '@/pages/movements/ActivityLine'
+import { useEntry } from '@/store/entryStore'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Progress } from '@/components/ui/progress'
-import { CurrencyAmount } from '@/components/CurrencyAmount'
-import { StatsSkeleton } from '@/components/LoadingSkeleton'
-import { format } from 'date-fns'
-import { parseLocalDate } from '@/lib/utils'
-import { useTranslation } from 'react-i18next'
+import { dayName, money } from '@/lib/format'
+
+/** An amount in another currency says so instead of joining the total. */
+const apart = (currency: string, main: string) => (currency === main ? '' : ' (aparte, en otra moneda)')
 
 export default function DashboardPage() {
-  const { t } = useTranslation()
-  const { user } = useAuthStore()
+  const { data: s, isError, refetch } = useQuery({ queryKey: ['planning', 'summary'], queryFn: getSummary })
+  if (!s) return <Loading failed={isError} retry={() => void refetch()} />
+  return s.accounts.length === 0 ? <Welcome /> : <Home s={s} />
+}
 
-  // Quick Action Dialogs state
-  const [movementDialogOpen, setMovementDialogOpen] = useState(false)
-  const [splitDialogOpen, setSplitDialogOpen] = useState(false)
-  const [holdingDialogOpen, setHoldingDialogOpen] = useState(false)
-  const [accountDialogOpen, setAccountDialogOpen] = useState(false)
+function Home({ s }: { s: SummaryDto }) {
+  const openEntry = useEntry((e) => e.open)
+  const { data: purchases = [] } = useQuery({ queryKey: ['installments'], queryFn: listInstallmentPurchases })
+  const { data: savings } = useQuery({ queryKey: ['planning', 'savings'], queryFn: getSavings })
+  const { data: portfolio } = useQuery({ queryKey: ['portfolio-summary'], queryFn: getPortfolioSummary })
+  const { data: invitations } = useQuery({ queryKey: ['invitations', 'received'], queryFn: () => listReceived() })
+  const m = (n: number) => money(n, s.currency)
+  const everyday = s.accounts.filter((a) => !a.savings)
+  const pendingInvitations = invitations?.content.filter((i) => i.status === 'PENDIENTE').length ?? 0
 
-  // Preferred display currency for consolidated net worth ('USD' | 'ARS')
-  const [netWorthDisplayCurrency, setNetWorthDisplayCurrency] = useState<'USD' | 'ARS'>('USD')
-
-  // 1. Cuentas
-  const { data: accounts = [], isLoading: loadingAccounts } = useQuery({
-    queryKey: ['accounts', false],
-    queryFn: () => listAccounts(false),
-    refetchInterval: 1000 * 30,
-  })
-
-  // 2. Resumen de Inversiones (Portafolio consolidado)
-  const { data: portfolio, isLoading: loadingPortfolio } = useQuery({
-    queryKey: ['portfolio-summary'],
-    queryFn: () => getPortfolioSummary(),
-    refetchInterval: 1000 * 30,
-  })
-
-  // 3. Deudas y Préstamos
-  const { data: debtStats, isLoading: loadingDebtStats } = useQuery({
-    queryKey: ['debts', 'stats'],
-    queryFn: () => getDebtStats(),
-    refetchInterval: 1000 * 30,
-  })
-
-  const { data: overdueDebts } = useQuery({
-    queryKey: ['debts', 'overdue'],
-    queryFn: () => listDebts({ status: 'VENCIDA', size: 10 }),
-    refetchInterval: 1000 * 30,
-  })
-
-  const { data: upcomingInstallments } = useQuery({
-    queryKey: ['debts', 'upcoming-installments'],
-    queryFn: () => listDebts({ childOnly: true, sortBy: 'dueDate', sortDir: 'asc', size: 6 }),
-    refetchInterval: 1000 * 30,
-  })
-
-  // 4. Movimientos del mes actual (Flujo de Caja)
-  const currentMonthStart = useMemo(() => {
-    const d = new Date()
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
-  }, [])
-
-  const currentMonthEnd = useMemo(() => {
-    const d = new Date()
-    const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
-  }, [])
-
-  const { data: movementStats } = useQuery({
-    queryKey: ['movements', 'stats', currentMonthStart, currentMonthEnd],
-    queryFn: () => getMovementStats(currentMonthStart, currentMonthEnd),
-  })
-
-  // 5. Cotizaciones de mercado
-  const { data: marketQuotes = [] } = useQuery({
-    queryKey: ['market-quotes'],
-    queryFn: () => getMarketQuotes(),
-  })
-
-  const { data: receivedInvitations } = useQuery({
-    queryKey: ['invitations', 'received'],
-    queryFn: () => listReceived(),
-  })
-
-  const pendingInvitationsCount =
-    receivedInvitations?.content.filter((i) => i.status === 'PENDIENTE').length ?? 0
-
-  const attentionDebts = useMemo(() => {
-    if (!overdueDebts) return []
-    return overdueDebts.content
-      .filter((d) => d.status === 'VENCIDA')
-      .slice(0, 6)
-  }, [overdueDebts])
-
-  // Exchange rate USD MEP or Blue for conversions
-  const mepRate = useMemo(() => {
-    const quote = marketQuotes.find(q => q.symbol === 'USD_MEP')
-    return quote ? quote.price : 1390
-  }, [marketQuotes])
-
-  // Calculation of Consolidated Net Worth (Patrimonio Neto Consolidado)
-  const netWorthData = useMemo(() => {
-    // A. Cuentas bancarias y billeteras (only accounts with includeInNetWorth = true)
-    let accountsTotalUsd = 0
-    accounts
-      .filter(a => a.includeInNetWorth && !a.archived)
-      .forEach(a => {
-        const bal = a.currentBalance
-        if (a.currency === 'USD' || a.currency === 'USDT') {
-          accountsTotalUsd += bal
-        } else {
-          accountsTotalUsd += mepRate > 0 ? bal / mepRate : 0
-        }
-      })
-
-    // B. Inversiones
-    const investmentsTotalUsd = portfolio?.totalValueUsd ?? 0
-
-    // C. Deudas a favor (Me deben activas)
-    let owedToMeUsd = 0
-    if (debtStats?.activeOwedToMe) {
-      Object.entries(debtStats.activeOwedToMe).forEach(([curr, amount]) => {
-        if (curr === 'USD' || curr === 'USDT') {
-          owedToMeUsd += amount
-        } else {
-          owedToMeUsd += mepRate > 0 ? amount / mepRate : 0
-        }
-      })
-    }
-
-    // D. Deudas en contra (Debo activas)
-    let iOweUsd = 0
-    if (debtStats?.activeIOwe) {
-      Object.entries(debtStats.activeIOwe).forEach(([curr, amount]) => {
-        if (curr === 'USD' || curr === 'USDT') {
-          iOweUsd += amount
-        } else {
-          iOweUsd += mepRate > 0 ? amount / mepRate : 0
-        }
-      })
-    }
-
-    // Net Worth Consolidado:
-    const totalNetWorthUsd = accountsTotalUsd + investmentsTotalUsd + owedToMeUsd - iOweUsd
-    const totalNetWorthArs = totalNetWorthUsd * mepRate
-
-    return {
-      totalNetWorthUsd,
-      totalNetWorthArs,
-      accountsTotalUsd,
-      investmentsTotalUsd,
-      owedToMeUsd,
-      iOweUsd,
-    }
-  }, [accounts, portfolio, debtStats, mepRate])
-
-  // Cash Flow Calculations for current month
-  const cashFlowMonth = useMemo(() => {
-    const incomeArs = movementStats?.totalIncomeByCurrency?.['ARS'] ?? 0
-    const expenseArs = movementStats?.totalExpenseByCurrency?.['ARS'] ?? 0
-    const netArs = movementStats?.netCashFlowByCurrency?.['ARS'] ?? (incomeArs - expenseArs)
-
-    const incomeUsd = movementStats?.totalIncomeByCurrency?.['USD'] ?? 0
-    const expenseUsd = movementStats?.totalExpenseByCurrency?.['USD'] ?? 0
-    const netUsd = movementStats?.netCashFlowByCurrency?.['USD'] ?? (incomeUsd - expenseUsd)
-
-    return {
-      incomeArs,
-      expenseArs,
-      netArs,
-      incomeUsd,
-      expenseUsd,
-      netUsd,
-    }
-  }, [movementStats])
-
-  const isLoading = loadingAccounts || loadingPortfolio || loadingDebtStats
-
-  if (isLoading) {
-    return <StatsSkeleton />
-  }
+  const month = s.today.slice(0, 7)
+  const thisMonth = purchases.filter((p) => p.currency === s.currency)
+    .flatMap((p) => p.installments.filter((i) => i.dueDate.startsWith(month)))
+    .reduce((sum, i) => sum + i.amount, 0)
+  const unfinished = purchases.filter((p) => p.paidInstallments < p.installmentCount)
+  const free = m(s.free)
+  // The figure is the biggest thing on screen, however many digits it has.
+  const fit = Math.max(free.length, 6)
+  const freeUntil = s.salaryLate ? 'Libre hasta que cobres' : `Libre hasta el ${dayName(s.payday)}`
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      {/* Welcome & Top Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {user?.displayName ? t('dashboard.welcome', { name: user.displayName }) : t('dashboard.title')}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {t('dashboard.subtitle')}
+    <div className="grid items-start gap-y-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-x-20">
+      <section className="sum lg:sticky lg:top-24">
+        {s.salaryLate && (
+          <p className="mb-2 flex flex-wrap items-center gap-x-4 bg-card p-3">
+            Tu sueldo se esperaba el {dayName(s.payday)}.
+            <button type="button" className="link" onClick={() => openEntry({ kind: 'income', salary: true })}>Ya cobré</button>
+            <Link className="link" to="/app/settings/planning">Cambiar la fecha</Link>
           </p>
-        </div>
+        )}
+        {pendingInvitations > 0 && <Link className="link" to="/app/invitations">Tenés {pendingInvitations === 1 ? 'una invitación' : `${pendingInvitations} invitaciones`} para responder</Link>}
 
-        {/* Quick Actions Bar */}
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            onClick={() => setMovementDialogOpen(true)}
-            className="gap-1.5 bg-primary text-primary-foreground shadow-sm"
-          >
-            <Plus className="h-4 w-4" />
-            <span>{t('dashboard.quickActionMovement')}</span>
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setSplitDialogOpen(true)}
-            className="gap-1.5"
-          >
-            <Split className="h-4 w-4" />
-            <span>{t('dashboard.quickActionSplit')}</span>
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setHoldingDialogOpen(true)}
-            className="gap-1.5"
-          >
-            <TrendingUp className="h-4 w-4 text-primary" />
-            <span>{t('dashboard.quickActionInvestment')}</span>
-          </Button>
+        <Group title="Tenés en tus cuentas" amount={m(s.available)}>
+          {everyday.map((a) => <Line key={a.id} name={a.name + apart(a.currency, s.currency)} amount={money(a.currentBalance, a.currency)} to="/app/accounts" />)}
+        </Group>
+        <Group title={s.salaryLate ? 'Vence hasta hoy' : 'Vence antes de cobrar'} amount={m(-s.dueTotal)}>
+          {s.due.length === 0 && <Line name="Nada por ahora" />}
+          {s.due.map((d) => <DueLine key={`${d.kind}${d.id}${d.date}`} due={d} main={s.currency} />)}
+        </Group>
+        <Group title={`Ahorro, ${s.savings.percent}% de lo que entró`} amount={m(-s.savings.total)}>
+          {s.savings.before > 0 && <Line name="De meses anteriores" amount={m(s.savings.before)} to="/app/savings" />}
+          {s.savings.incomes.map((i) => <Line key={i.id} name={i.name} detail={`Entraron ${m(i.amount)} el ${dayName(i.date)}`} amount={m(i.saved)} />)}
+          {s.savings.adjustments !== 0 && <Line name="Lo que cambiaste a mano" amount={m(s.savings.adjustments)} to="/app/savings" />}
+          {s.savings.moved > 0 && <Line name="Ya pasaste a tus ahorros" amount={m(-s.savings.moved)} to="/app/savings" />}
+          <Line name="Cambiar cuánto ahorrás" to="/app/settings/planning" />
+        </Group>
+        <div className="total" style={{ '--fit': `${152 / fit}vw`, '--fit-wide': `${66 / fit}vw` } as React.CSSProperties}>
+          <h1>{freeUntil}</h1>
+          <strong className={s.free < 0 ? 'bad' : undefined}>{free}</strong>
         </div>
+        {s.free < 0 && <p className="mt-2 text-right">Lo que vence y lo que apartaste superan lo que tenés.</p>}
+        <div className="mt-3">
+          <Group title={<span>Ya comprometido del próximo sueldo</span>} amount={m(s.nextDueTotal)}>
+            {s.nextDue.length === 0 && <Line name="Nada por ahora" />}
+            {s.nextDue.map((d) => <DueLine key={`${d.kind}${d.id}${d.date}`} due={d} main={s.currency} />)}
+          </Group>
+        </div>
+      </section>
+
+      <section>
+        <h2 className="border-b-4 border-border pb-2 text-xl font-bold">Todo lo demás</h2>
+        <Group title="Gastaste este mes" amount={m(s.spentThisMonth)}>
+          {s.spentByCategory.map((c) => <Line key={c.name} name={c.name} amount={m(c.amount)} />)}
+          {s.spentInOtherCurrencies.map((c) => <Line key={c.name} name={`En ${c.name}`} detail="Aparte, sin convertir" amount={money(c.amount, c.name)} />)}
+          <Line name="Ver los movimientos" to="/app/movements" />
+        </Group>
+        <Group title="Lo que más usaste para pagar" amount={s.spentByMethod[0]?.name ?? 'Nada todavía'}>
+          {s.spentByMethod.map((x) => <Line key={x.name} name={x.name} amount={m(x.amount)} />)}
+        </Group>
+        <Group title="Cuotas de este mes" amount={m(thisMonth)}>
+          {unfinished.map((p) => (
+            <Line
+              key={p.id}
+              name={p.description}
+              detail={<>Compra de {money(p.totalAmount, p.currency)}<br />Pagaste {p.paidInstallments} de {p.installmentCount}, faltan {money(p.remainingAmount, p.currency)}</>}
+              amount={money(p.installments.find((i) => !i.paid)?.amount ?? 0, p.currency)}
+              onClick={() => openEntry({ kind: 'expense', expenseId: p.id })}
+            />
+          ))}
+          <Line name="Tarjetas, cuotas y gastos fijos" to="/app/cards" />
+        </Group>
+        <Group title="Te deben" amount={m(s.owedToMeTotal)}>
+          {s.owedToMe.map((d) => (
+            <Line key={d.debtId} name={d.name} detail={d.pending < d.original ? `${d.description}. Ya te devolvió ${money(d.original - d.pending, d.currency)} de ${money(d.original, d.currency)}` : d.description} amount={money(d.pending, d.currency)} to="/app/debts" />
+          ))}
+          {s.owedToMe.length === 0 ? <Line name="Nadie te debe nada" /> : <Line name={<span className="soft">Se suma a tu libre recién cuando te lo devuelven</span>} />}
+        </Group>
+        <Group title="Debés" amount={m(s.iOweTotal)}>
+          {s.iOwe.map((d) => (
+            <Line key={d.debtId} name={d.name} detail={`${d.description}. ${d.dueDate ? `Vence el ${dayName(d.dueDate)}` : 'Sin fecha: ya está restado de tu libre'}`} amount={money(d.pending, d.currency)} to="/app/debts" />
+          ))}
+          {s.iOwe.length === 0 && <Line name="No le debés a nadie" />}
+        </Group>
+        {savings && (
+          <Group title="Tus ahorros" amount={money(savings.total, savings.currency)}>
+            {savings.goals.map((g) => <Line key={g.id} name={g.name} detail={`Te proponés ${money(g.target, savings.currency)}`} amount={money(g.saved, savings.currency)} to="/app/savings" />)}
+            <Line name={savings.goals.length ? 'Ver ahorros y objetivos' : 'Poné un objetivo'} to="/app/savings" />
+          </Group>
+        )}
+        {portfolio && portfolio.holdings.length > 0 && (
+          <Group title="Tus inversiones" amount={money(portfolio.totalValueUsd, 'USD')}>
+            {portfolio.sectors.map((x) => <Line key={x.id} name={x.name} to="/app/investments" />)}
+          </Group>
+        )}
+        <Group title="Último movimiento" amount={s.recent[0]?.description ?? 'Nada todavía'}>
+          {s.recent.map((a) => <ActivityLine key={a.kind + a.id} item={a} />)}
+          <Line name="Ver todos" to="/app/movements" />
+        </Group>
+      </section>
+    </div>
+  )
+}
+
+function DueLine({ due, main }: { due: DueDto; main: string }) {
+  return (
+    <Line
+      name={due.name + apart(due.currency, main)}
+      detail={due.date ? dayName(due.date) : 'Sin fecha'}
+      amount={money(due.amount, due.currency)}
+      to={due.kind === 'DEBT' ? '/app/debts' : '/app/cards'}
+    />
+  )
+}
+
+function Welcome() {
+  return (
+    <div className="page space-y-6">
+      <h1>Empecemos por lo que tenés hoy</h1>
+      <ol className="list-decimal space-y-4 pl-6 text-lg">
+        <li>Agregá tus cuentas con el saldo que ves ahora: banco, billetera, efectivo.</li>
+        <li>Decí qué día cobrás y qué parte querés ahorrar.</li>
+        <li>Cargá lo que ya sabés que vence: tarjeta, cuotas y gastos fijos.</li>
+      </ol>
+      <p>Con eso, acá vas a ver cuánto te queda libre hasta cobrar.</p>
+      <div className="flex flex-wrap items-center gap-6">
+        <Button asChild size="lg" className="h-12 text-lg font-bold"><Link to="/app/accounts">Agregar mis cuentas</Link></Button>
+        <Link className="link" to="/app/settings/planning">Elegir día de cobro y ahorro</Link>
       </div>
-
-      {/* Live Market Rates Bar */}
-      <MarketQuotesBar />
-
-      {/* Pending Invitations Alert */}
-      {pendingInvitationsCount > 0 && (
-        <div className="flex items-center justify-between p-3.5 px-4 rounded-xl bg-primary/10 border border-primary/20 text-sm">
-          <div className="flex items-center gap-2.5">
-            <Inbox className="h-5 w-5 text-primary" />
-            <span className="font-medium text-foreground">
-              {t('dashboard.pendingInvitations', { count: pendingInvitationsCount })}
-            </span>
-          </div>
-          <Button size="sm" variant="outline" asChild className="h-8 text-xs">
-            <Link to="/app/invitations">{t('dashboard.viewInvitations')}</Link>
-          </Button>
-        </div>
-      )}
-
-      {/* CONSOLIDATED NET WORTH HERO CARD */}
-      <Card className="relative overflow-hidden border-primary/20 bg-gradient-to-br from-card via-card to-primary/5 shadow-md">
-        <div className="absolute top-0 right-0 p-8 opacity-5 pointer-events-none">
-          <Landmark className="h-48 w-48 text-primary" />
-        </div>
-
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="text-xs uppercase font-semibold tracking-wider text-primary border-primary/30">
-                {t('dashboard.netWorthTitle')}
-              </Badge>
-              <span className="text-xs text-muted-foreground hidden sm:inline">
-                {t('dashboard.netWorthFormula')}
-              </span>
-            </div>
-
-            {/* Currency toggle */}
-            <div className="flex items-center rounded-lg border bg-muted/50 p-0.5 text-xs">
-              <button
-                onClick={() => setNetWorthDisplayCurrency('USD')}
-                className={`px-2.5 py-1 rounded-md font-semibold transition-colors ${
-                  netWorthDisplayCurrency === 'USD' ? 'bg-background shadow-xs text-foreground' : 'text-muted-foreground'
-                }`}
-              >
-                USD
-              </button>
-              <button
-                onClick={() => setNetWorthDisplayCurrency('ARS')}
-                className={`px-2.5 py-1 rounded-md font-semibold transition-colors ${
-                  netWorthDisplayCurrency === 'ARS' ? 'bg-background shadow-xs text-foreground' : 'text-muted-foreground'
-                }`}
-              >
-                ARS
-              </button>
-            </div>
-          </div>
-
-          <div className="pt-2">
-            {netWorthDisplayCurrency === 'USD' ? (
-              <div className="space-y-1">
-                <div className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
-                  USD ${netWorthData.totalNetWorthUsd.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </div>
-                <div className="text-xs sm:text-sm text-muted-foreground font-medium">
-                  ≈ ${netWorthData.totalNetWorthArs.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} ARS ({t('dashboard.mepRate')}: ${mepRate})
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-1">
-                <div className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
-                  ${netWorthData.totalNetWorthArs.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} ARS
-                </div>
-                <div className="text-xs sm:text-sm text-muted-foreground font-medium">
-                  ≈ USD ${netWorthData.totalNetWorthUsd.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </div>
-              </div>
-            )}
-          </div>
-        </CardHeader>
-
-        {/* Breakdown Row */}
-        <CardContent className="pt-2 border-t border-border/60">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-            <div className="space-y-1">
-              <span className="text-muted-foreground flex items-center gap-1.5">
-                <Wallet className="h-3.5 w-3.5 text-blue-500" /> Cuentas / Liquidez:
-              </span>
-              <p className="text-sm font-bold text-foreground">
-                USD ${netWorthData.accountsTotalUsd.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
-              </p>
-            </div>
-
-            <div className="space-y-1">
-              <span className="text-muted-foreground flex items-center gap-1.5">
-                <TrendingUp className="h-3.5 w-3.5 text-emerald-500" /> Inversiones en Cartera:
-              </span>
-              <p className="text-sm font-bold text-foreground">
-                USD ${netWorthData.investmentsTotalUsd.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
-              </p>
-            </div>
-
-            <div className="space-y-1">
-              <span className="text-muted-foreground flex items-center gap-1.5">
-                <ArrowUpRight className="h-3.5 w-3.5 text-green-600" /> Me Deben (Activas):
-              </span>
-              <p className="text-sm font-bold text-green-600 dark:text-green-400">
-                +USD ${netWorthData.owedToMeUsd.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
-              </p>
-            </div>
-
-            <div className="space-y-1">
-              <span className="text-muted-foreground flex items-center gap-1.5">
-                <ArrowDownRight className="h-3.5 w-3.5 text-red-600" /> Debo (Activas):
-              </span>
-              <p className="text-sm font-bold text-red-600 dark:text-red-400">
-                -USD ${netWorthData.iOweUsd.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* 2-COLUMN MAIN GRID: CASH FLOW & INVESTMENTS RADAR */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Monthly Cash Flow Card */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-3">
-            <div>
-              <CardTitle className="text-base font-bold flex items-center gap-2">
-                <ArrowLeftRight className="h-4 w-4 text-primary" /> {t('dashboard.cashFlowTitle')}
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Ingresos vs Gastos registrados en cuentas y billeteras
-              </CardDescription>
-            </div>
-            <Button size="sm" variant="ghost" asChild className="h-8 text-xs">
-              <Link to="/app/movements" className="gap-1">
-                <span>Ver Movimientos</span>
-                <ExternalLink className="h-3 w-3" />
-              </Link>
-            </Button>
-          </CardHeader>
-
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-3 gap-3 text-center">
-              <div className="p-3 rounded-xl bg-muted/40 border space-y-1">
-                <span className="text-[11px] font-medium text-muted-foreground block">Ingresos</span>
-                <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400 block">
-                  ${cashFlowMonth.incomeArs.toLocaleString('es-AR')}
-                </span>
-                {cashFlowMonth.incomeUsd > 0 && (
-                  <span className="text-[10px] text-muted-foreground block">+USD ${cashFlowMonth.incomeUsd}</span>
-                )}
-              </div>
-
-              <div className="p-3 rounded-xl bg-muted/40 border space-y-1">
-                <span className="text-[11px] font-medium text-muted-foreground block">Gastos</span>
-                <span className="text-sm font-bold text-red-600 dark:text-red-400 block">
-                  ${cashFlowMonth.expenseArs.toLocaleString('es-AR')}
-                </span>
-                {cashFlowMonth.expenseUsd > 0 && (
-                  <span className="text-[10px] text-muted-foreground block">+USD ${cashFlowMonth.expenseUsd}</span>
-                )}
-              </div>
-
-              <div className="p-3 rounded-xl bg-muted/40 border space-y-1">
-                <span className="text-[11px] font-medium text-muted-foreground block">Ahorro Neto</span>
-                <span className={`text-sm font-bold block ${
-                  cashFlowMonth.netArs >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
-                }`}>
-                  {cashFlowMonth.netArs >= 0 ? '+' : ''}${cashFlowMonth.netArs.toLocaleString('es-AR')}
-                </span>
-                <span className="text-[10px] text-muted-foreground block">
-                  {cashFlowMonth.incomeArs > 0 ? `${((cashFlowMonth.netArs / cashFlowMonth.incomeArs) * 100).toFixed(0)}% tasa de ahorro` : '—'}
-                </span>
-              </div>
-            </div>
-
-            {/* Quick action within cash flow */}
-            <div className="flex items-center justify-between pt-2 border-t text-xs">
-              <span className="text-muted-foreground">¿Hiciste una compra o cobraste dinero?</span>
-              <Button size="sm" variant="outline" onClick={() => setMovementDialogOpen(true)} className="h-7 text-xs gap-1">
-                <Plus className="h-3 w-3" /> Cargar transacción
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Investment Portfolio & Radar Card */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-3">
-            <div>
-              <CardTitle className="text-base font-bold flex items-center gap-2">
-                <PieChart className="h-4 w-4 text-primary" /> Radar de Inversiones y Oportunidades
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Asignación de capital vs objetivo y tesis destacadas
-              </CardDescription>
-            </div>
-            <Button size="sm" variant="ghost" asChild className="h-8 text-xs">
-              <Link to="/app/investments" className="gap-1">
-                <span>Ver Portafolio</span>
-                <ExternalLink className="h-3 w-3" />
-              </Link>
-            </Button>
-          </CardHeader>
-
-          <CardContent className="space-y-3.5">
-            {/* Top sectors progress preview */}
-            <div className="space-y-2">
-              {(portfolio?.sectors ?? []).slice(0, 3).map((sec) => (
-                <div key={sec.id} className="space-y-1">
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="font-medium truncate max-w-[200px]">{sec.name}</span>
-                    <span className="text-muted-foreground">
-                      {sec.actualAllocationPct.toFixed(1)}% / {sec.targetAllocationPct.toFixed(0)}% target
-                    </span>
-                  </div>
-                  <Progress value={Math.min(sec.actualAllocationPct, 100)} className="h-1.5" />
-                </div>
-              ))}
-            </div>
-
-            <div className="p-3 rounded-lg bg-muted/40 border text-xs flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-amber-500 shrink-0" />
-                <span className="text-muted-foreground">
-                  Consultá la <strong>Matriz de Tesis</strong> para saber dónde conviene colocar excedentes según riesgo y plazo.
-                </span>
-              </div>
-              <Button size="sm" variant="outline" asChild className="h-7 text-xs shrink-0">
-                <Link to="/app/investments">Ver Tesis</Link>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* 2-COLUMN BOTTOM GRID: ACCOUNTS QUICK OVERVIEW & UPCOMING DEBTS */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Accounts & Wallets */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-3">
-            <div>
-              <CardTitle className="text-base font-bold flex items-center gap-2">
-                <Landmark className="h-4 w-4 text-primary" /> Cuentas y Billeteras ({accounts.length})
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Saldos disponibles en bancos, efectivo y brokers
-              </CardDescription>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button size="sm" variant="ghost" onClick={() => setAccountDialogOpen(true)} className="h-8 text-xs gap-1">
-                <Plus className="h-3.5 w-3.5" /> Nueva
-              </Button>
-              <Button size="sm" variant="ghost" asChild className="h-8 text-xs">
-                <Link to="/app/accounts" className="gap-1">
-                  <span>Todas</span>
-                  <ExternalLink className="h-3 w-3" />
-                </Link>
-              </Button>
-            </div>
-          </CardHeader>
-
-          <CardContent className="space-y-2">
-            {accounts.length === 0 ? (
-              <p className="text-xs text-muted-foreground text-center py-6">
-                No tenés cuentas configuradas. Creá tu primera cuenta bancaria o billetera.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {accounts.slice(0, 6).map((acc) => (
-                  <div
-                    key={acc.id}
-                    className="p-3 rounded-lg border bg-card/60 flex items-center justify-between gap-2 hover:bg-muted/40 transition-colors"
-                  >
-                    <div className="min-w-0 flex items-center gap-2">
-                      <div
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: acc.color || '#3B82F6' }}
-                      />
-                      <div>
-                        <p className="font-semibold text-xs text-foreground truncate max-w-[120px]" title={acc.name}>
-                          {acc.name}
-                        </p>
-                        <p className="text-[10px] text-muted-foreground">{acc.type}</p>
-                      </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <p className="font-bold text-xs text-foreground">
-                        {acc.currency} ${acc.currentBalance.toLocaleString()}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Attention & Upcoming Debts / Installments */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-3">
-            <div>
-              <CardTitle className="text-base font-bold flex items-center gap-2">
-                <CalendarClock className="h-4 w-4 text-primary" /> {t('dashboard.upcomingInstallmentsTitle')} / {t('dashboard.overdueDebtsTitle')}
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Cuotas de tarjetas y deudas con amigos en los próximos días
-              </CardDescription>
-            </div>
-            <Button size="sm" variant="ghost" asChild className="h-8 text-xs">
-              <Link to="/app/debts" className="gap-1">
-                <span>Libreta de Deudas</span>
-                <ExternalLink className="h-3 w-3" />
-              </Link>
-            </Button>
-          </CardHeader>
-
-          <CardContent className="space-y-2">
-            {attentionDebts.length === 0 && (upcomingInstallments?.content.length ?? 0) === 0 ? (
-              <div className="text-center py-6 text-xs text-muted-foreground flex flex-col items-center gap-1.5">
-                <ShieldCheck className="h-6 w-6 text-emerald-500" />
-                <span>¡Todo al día! No tenés vencimientos pendientes en los próximos días.</span>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {/* Overdue alert rows */}
-                {attentionDebts.map((debt) => (
-                  <Link
-                    key={debt.id}
-                    to={`/app/debts/${debt.id}`}
-                    className="flex items-center justify-between p-2 rounded-lg bg-red-500/10 border border-red-500/20 text-xs hover:bg-red-500/15 transition-colors"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <AlertTriangle className="h-4 w-4 text-red-600 shrink-0" />
-                      <span className="font-medium text-foreground truncate">{debt.description}</span>
-                    </div>
-                    <div className="text-right shrink-0 font-bold text-red-600">
-                      <CurrencyAmount amount={debt.originalAmount} currency={debt.originalCurrency} />
-                    </div>
-                  </Link>
-                ))}
-
-                {/* Upcoming installment rows */}
-                {(upcomingInstallments?.content ?? []).slice(0, 4).map((debt) => (
-                  <Link
-                    key={debt.id}
-                    to={`/app/debts/${debt.id}`}
-                    className="flex items-center justify-between p-2 rounded-lg border bg-card hover:bg-muted/40 transition-colors text-xs"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-medium text-foreground truncate">
-                        {debt.installmentNumber != null
-                          ? `${debt.description} (Cuota ${debt.installmentNumber})`
-                          : debt.description}
-                      </p>
-                      {debt.dueDate && (
-                        <p className="text-[10px] text-muted-foreground">
-                          Vence: {format(parseLocalDate(debt.dueDate), 'dd/MM/yyyy')}
-                        </p>
-                      )}
-                    </div>
-                    <CurrencyAmount
-                      amount={debt.originalAmount}
-                      currency={debt.originalCurrency}
-                      className="font-bold text-foreground ml-2 shrink-0"
-                    />
-                  </Link>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Quick Action Modals */}
-      <CreateMovementDialog
-        open={movementDialogOpen}
-        onOpenChange={setMovementDialogOpen}
-      />
-
-      <SplitExpenseDialog
-        open={splitDialogOpen}
-        onOpenChange={setSplitDialogOpen}
-      />
-
-      <CreateHoldingDialog
-        open={holdingDialogOpen}
-        onOpenChange={setHoldingDialogOpen}
-      />
-
-      <CreateAccountDialog
-        open={accountDialogOpen}
-        onOpenChange={setAccountDialogOpen}
-      />
     </div>
   )
 }

@@ -9,7 +9,7 @@ interface DebtStatusBadgeProps {
 }
 
 const STATUS_COLORS: Record<DebtStatus, string> = {
-  BORRADOR: 'border-gray-300 bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+  BORRADOR: 'border-gray-300 bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-600',
   FUTURA: 'border-purple-300 bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400',
   ACTIVA: 'border-green-300 bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
   PARCIALMENTE_PAGADA: 'border-yellow-300 bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400',

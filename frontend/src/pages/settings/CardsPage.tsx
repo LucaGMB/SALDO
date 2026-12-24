@@ -1,216 +1,81 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useTranslation } from 'react-i18next'
-import { listCards, createCard, updateCard, deleteCard } from '@/api/cards'
+import { createCard, deleteCard, updateCard } from '@/api/cards'
 import type { CardDto } from '@/types/api'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { DateField, useCards } from '@/components/finance/Fields'
+import { Line } from '@/components/finance/Lines'
+import { Sheet } from '@/components/finance/Sheet'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import { toast } from '@/hooks/useToast'
-
-interface CardFormState {
-  name: string
-  currentClosingDate: string
-  currentDueDate: string
-}
-
-const EMPTY_FORM: CardFormState = { name: '', currentClosingDate: '', currentDueDate: '' }
+import { useSave } from '@/hooks/useSave'
+import { dayName, mainCurrency } from '@/lib/format'
 
 export default function CardsPage() {
-  const { t } = useTranslation()
-  const queryClient = useQueryClient()
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [editing, setEditing] = useState<CardDto | null>(null)
-  const [form, setForm] = useState<CardFormState>(EMPTY_FORM)
-  const [deleteTarget, setDeleteTarget] = useState<CardDto | null>(null)
-
-  const { data: cards = [], isLoading } = useQuery({
-    queryKey: ['cards'],
-    queryFn: listCards,
-  })
-
-  const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['cards'] })
-
-  const { mutate: save, isPending: isSaving } = useMutation({
-    mutationFn: () => {
-      const payload = {
-        name: form.name,
-        currentClosingDate: form.currentClosingDate || null,
-        currentDueDate: form.currentDueDate || null,
-      }
-      return editing ? updateCard(editing.id, payload) : createCard(payload)
-    },
-    onSuccess: () => {
-      toast({ title: editing ? t('cards.updateSuccess') : t('cards.createSuccess') })
-      invalidate()
-      setDialogOpen(false)
-      setEditing(null)
-      setForm(EMPTY_FORM)
-    },
-    onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
-  })
-
-  const { mutate: remove, isPending: isDeleting } = useMutation({
-    mutationFn: (id: number) => deleteCard(id),
-    onSuccess: () => {
-      toast({ title: t('cards.deleteSuccess') })
-      invalidate()
-      setDeleteTarget(null)
-    },
-    onError: () => toast({ title: t('errors.generic'), variant: 'destructive' }),
-  })
-
-  function openCreate() {
-    setEditing(null)
-    setForm(EMPTY_FORM)
-    setDialogOpen(true)
-  }
-
-  function openEdit(card: CardDto) {
-    setEditing(card)
-    setForm({
-      name: card.name,
-      currentClosingDate: card.currentClosingDate ?? '',
-      currentDueDate: card.currentDueDate ?? '',
-    })
-    setDialogOpen(true)
-  }
-
+  const cards = useCards()
+  const [editing, setEditing] = useState<CardDto | 'new' | null>(null)
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold text-foreground">{t('cards.title')}</h2>
-        <Button onClick={openCreate}>{t('cards.newCard')}</Button>
-      </div>
-
-      {isLoading ? (
-        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
-      ) : cards.length === 0 ? (
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            {t('cards.noCards')}
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-3">
-          {cards.map((card) => (
-            <Card key={card.id}>
-              <CardHeader className="pb-2">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-base">{card.name}</CardTitle>
-                  <div className="flex gap-2">
-                    <Button variant="outline" size="sm" onClick={() => openEdit(card)}>
-                      {t('common.edit')}
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => setDeleteTarget(card)}
-                    >
-                      {t('common.delete')}
-                    </Button>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="grid grid-cols-2 gap-3 text-sm">
-                <div>
-                  <p className="text-xs text-muted-foreground">{t('cards.closingDate')}</p>
-                  <p className="font-medium">
-                    {card.currentClosingDate
-                      ? new Date(card.currentClosingDate + 'T00:00:00').toLocaleDateString()
-                      : '—'}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">{t('cards.dueDate')}</p>
-                  <p className="font-medium">
-                    {card.currentDueDate
-                      ? new Date(card.currentDueDate + 'T00:00:00').toLocaleDateString()
-                      : '—'}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
-
-      <Dialog open={dialogOpen} onOpenChange={(v) => { setDialogOpen(v); if (!v) { setEditing(null); setForm(EMPTY_FORM) } }}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>{editing ? t('cards.editCard') : t('cards.newCard')}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <Label>{t('cards.name')}</Label>
-              <Input
-                placeholder={t('cards.namePlaceholder')}
-                value={form.name}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label>{t('cards.closingDate')} ({t('common.optional')})</Label>
-              <Input
-                type="date"
-                value={form.currentClosingDate}
-                onChange={(e) => setForm((f) => ({ ...f, currentClosingDate: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label>{t('cards.dueDate')} ({t('common.optional')})</Label>
-              <Input
-                type="date"
-                value={form.currentDueDate}
-                onChange={(e) => setForm((f) => ({ ...f, currentDueDate: e.target.value }))}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>{t('common.cancel')}</Button>
-            <Button onClick={() => save()} disabled={isSaving || !form.name.trim()}>
-              {isSaving ? t('common.saving') : t('common.save')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <AlertDialog open={!!deleteTarget} onOpenChange={(v) => { if (!v) setDeleteTarget(null) }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('cards.confirmDelete')}</AlertDialogTitle>
-            <AlertDialogDescription>{t('cards.confirmDeleteMessage')}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => deleteTarget && remove(deleteTarget.id)}
-              disabled={isDeleting}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              {isDeleting ? t('common.deleting') : t('common.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+    <div className="page !mx-0">
+      <header>
+        <h2 className="!mt-0 !border-0 !p-0 !text-2xl">Tarjetas</h2>
+        <Button className="h-11 text-base font-bold" onClick={() => setEditing('new')}>Agregar tarjeta</Button>
+      </header>
+      <ul>
+        {cards.map((c) => (
+          <Line key={c.id} name={c.name} onClick={() => setEditing(c)} amount={<span className="link">Cambiar</span>}
+            detail={c.closingDay && c.dueDay ? `Cierra el ${c.closingDay} y vence el ${c.dueDay}` : c.currentDueDate ? `Vence el ${dayName(c.currentDueDate)}` : 'Falta decir cuándo cierra y cuándo vence'} />
+        ))}
+      </ul>
+      {cards.length === 0 && <p>Agregá tu tarjeta con su día de cierre y de vencimiento. Con eso Saldo sabe en qué resumen cae cada compra.</p>}
+      <p className="soft mt-3">Saldo no necesita el número de la tarjeta.</p>
+      {editing && <CardSheet card={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
     </div>
+  )
+}
+
+function CardSheet({ card, onClose }: { card?: CardDto; onClose: () => void }) {
+  const [name, setName] = useState(card?.name ?? '')
+  const [currency, setCurrency] = useState(card?.currency ?? mainCurrency())
+  const [closingDay, setClosingDay] = useState(card?.closingDay ?? 0)
+  const [dueDay, setDueDay] = useState(card?.dueDay ?? 0)
+  const [closing, setClosing] = useState(card?.currentClosingDate ?? '')
+  const [due, setDue] = useState(card?.currentDueDate ?? '')
+  const [sure, setSure] = useState(false)
+  const missing = !name.trim() ? 'el nombre' : !closingDay ? 'cuándo cierra' : !dueDay ? 'cuándo vence' : null
+  const save = useSave(() => {
+    const data = { name: name.trim(), currency, closingDay, dueDay, currentClosingDate: closing || null, currentDueDate: due || null }
+    return card ? updateCard(card.id, data) : createCard(data)
+  }, 'Tarjeta guardada', { onDone: onClose })
+  const remove = useSave(() => deleteCard(card!.id), 'Tarjeta borrada', { onDone: onClose })
+  const days = (value: number, onChange: (day: number) => void) => (
+    <select value={value} onChange={(e) => onChange(Number(e.target.value))}>
+      {!value && <option value={0}>día</option>}
+      {Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
+    </select>
+  )
+  return (
+    <Sheet
+      title={card ? 'Cambiar tarjeta' : 'Agregar tarjeta'}
+      onClose={onClose}
+      onSubmit={() => save.mutate(undefined)}
+      submit={missing ? `Falta ${missing}` : 'Guardar tarjeta'}
+      busy={save.isPending || remove.isPending}
+      disabled={missing !== null}
+      error={save.error ?? remove.error}
+      onDelete={card ? () => (sure ? remove.mutate(undefined) : setSure(true)) : undefined}
+      deleteLabel={sure ? 'Sí, borrar la tarjeta' : 'Borrar tarjeta'}
+      effect={card && <p className="soft">Las compras ya cargadas mantienen su vencimiento.</p>}
+    >
+      <div className="sentence">
+        <label>Se llama <input type="text" autoFocus={!card} autoComplete="off" maxLength={100} placeholder="Visa del banco…" value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label>en <select value={currency} onChange={(e) => setCurrency(e.target.value)}>{[...new Set(['ARS', 'USD', currency])].map((c) => <option key={c}>{c}</option>)}</select></label>
+        <label>Cierra el {days(closingDay, setClosingDay)}</label>
+        <label>y vence el {days(dueDay, setDueDay)}</label>
+      </div>
+      <details open={!!(closing || due)}>
+        <summary className="link soft cursor-pointer">Este resumen cierra o vence otro día</summary>
+        <div className="sentence mt-2">
+          <DateField label="Este cierra el" value={closing} onChange={setClosing} />
+          <DateField label="y vence el" value={due} onChange={setDue} />
+        </div>
+      </details>
+    </Sheet>
   )
 }

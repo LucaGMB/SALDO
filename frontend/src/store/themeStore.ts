@@ -32,8 +32,8 @@ interface ThemeState {
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set) => ({
-      stored: null,
-      theme: getSystemTheme(),
+      stored: 'dark',
+      theme: 'dark',
       setTheme: (theme: Theme) => {
         applyTheme(theme)
         set({ stored: theme, theme })

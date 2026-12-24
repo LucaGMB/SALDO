@@ -1,361 +1,92 @@
 import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useTranslation } from 'react-i18next'
-import { Plus, ArrowDownRight, ArrowUpRight, ArrowLeftRight, Trash2, Filter, Download } from 'lucide-react'
-import { listMovements, getMovementStats, deleteMovement, exportMovementsCsv } from '@/api/movements'
-import { listAccounts } from '@/api/accounts'
-import { listCategories } from '@/api/categories'
-import type { MovementType } from '@/types/api'
+import { useQuery } from '@tanstack/react-query'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { getActivity, type ActivityDto } from '@/api/finance'
+import { exportMovementsCsv } from '@/api/movements'
+import { useAccounts, useCards } from '@/components/finance/Fields'
+import { Loading } from '@/components/finance/Lines'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { CurrencyAmount } from '@/components/CurrencyAmount'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { CreateMovementDialog } from './CreateMovementDialog'
+import { Input } from '@/components/ui/input'
 import { toast } from '@/hooks/useToast'
-import { format } from 'date-fns'
-import { parseLocalDate } from '@/lib/utils'
+import { errorMessage, isoDate, mainCurrency, money, monthName } from '@/lib/format'
+import { ActivityLine } from './ActivityLine'
+
+const FILTERS: Record<string, (a: ActivityDto) => boolean> = {
+  Todo: () => true,
+  Gastos: (a) => a.kind === 'EXPENSE' || a.kind === 'OLD_EXPENSE',
+  Ingresos: (a) => a.kind === 'INCOME',
+  'Pases entre cuentas': (a) => a.kind === 'TRANSFER',
+  'Pagos y devoluciones': (a) => a.kind === 'DEBT' || a.kind === 'CARD_PAYMENT',
+}
+const plain = (text: string) => text.toLocaleLowerCase('es').normalize('NFD').replace(/\p{M}/gu, '')
 
 export default function MovementsPage() {
-  const { t } = useTranslation()
-  const queryClient = useQueryClient()
+  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState('Todo')
+  const [method, setMethod] = useState('')
+  const names = [...useAccounts().map((a) => a.name), ...useCards().map((c) => c.name)]
+  const start = isoDate(month)
+  const end = isoDate(new Date(month.getFullYear(), month.getMonth() + 1, 0))
+  const { data, isError, refetch } = useQuery({ queryKey: ['activity', start], queryFn: () => getActivity(start, end) })
 
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [isExporting, setIsExporting] = useState(false)
-  const [selectedType, setSelectedType] = useState<string>('ALL')
-  const [selectedAccount, setSelectedAccount] = useState<string>('ALL')
-  const [selectedCategory, setSelectedCategory] = useState<string>('ALL')
-
-  const { data: movementsData, isLoading } = useQuery({
-    queryKey: ['movements', selectedType, selectedAccount, selectedCategory],
-    queryFn: () =>
-      listMovements({
-        type: selectedType === 'ALL' ? undefined : (selectedType as MovementType),
-        accountId: selectedAccount === 'ALL' ? undefined : selectedAccount,
-        categoryId: selectedCategory === 'ALL' ? undefined : selectedCategory,
-        size: 50,
-      }),
+  const move = (by: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + by, 1))
+  const words = plain(search).split(/\s+/).filter(Boolean)
+  const items = (data ?? []).filter((a) => {
+    const text = plain([a.description, a.categoryName, a.methodName, a.destinationName, a.paidByName, a.notes].filter(Boolean).join(' '))
+    return FILTERS[filter](a) && (!method || a.methodName === method || a.destinationName === method) && words.every((w) => text.includes(w))
   })
+  const main = items.filter((a) => a.currency === mainCurrency())
+  const income = main.filter(FILTERS.Ingresos).reduce((sum, a) => sum + a.amount, 0)
+  const bought = main.filter(FILTERS.Gastos).reduce((sum, a) => sum + a.myShare, 0)
 
-  const { data: stats } = useQuery({
-    queryKey: ['movements', 'stats'],
-    queryFn: () => getMovementStats(),
-  })
-
-  const { data: accounts = [] } = useQuery({
-    queryKey: ['accounts'],
-    queryFn: () => listAccounts(false),
-  })
-
-  const { data: categories = [] } = useQuery({
-    queryKey: ['categories'],
-    queryFn: () => listCategories(),
-  })
-
-  const deleteMutation = useMutation({
-    mutationFn: deleteMovement,
-    onSuccess: () => {
-      toast({ title: t('common.delete') })
-      void queryClient.invalidateQueries({ queryKey: ['movements'] })
-      void queryClient.invalidateQueries({ queryKey: ['accounts'] })
-    },
-    onError: () => {
-      toast({ title: t('errors.generic'), variant: 'destructive' })
-    },
-  })
-
-  function handleDelete(id: string) {
-    if (window.confirm(t('movements.deleteConfirm'))) {
-      deleteMutation.mutate(id)
-    }
-  }
-
-  async function handleExport() {
-    setIsExporting(true)
+  async function download() {
     try {
-      const blob = await exportMovementsCsv({
-        type: selectedType === 'ALL' ? undefined : (selectedType as MovementType),
-        accountId: selectedAccount === 'ALL' ? undefined : selectedAccount,
-        categoryId: selectedCategory === 'ALL' ? undefined : selectedCategory,
-      })
-      const url = URL.createObjectURL(blob)
+      const url = URL.createObjectURL(await exportMovementsCsv({ startDate: start, endDate: end }))
       const link = document.createElement('a')
       link.href = url
-      link.download = 'movements.csv'
-      document.body.appendChild(link)
+      link.download = `movimientos-${start.slice(0, 7)}.csv`
       link.click()
-      document.body.removeChild(link)
       URL.revokeObjectURL(url)
-      toast({ title: t('movements.exportSuccess') })
-    } catch {
-      toast({ title: t('movements.exportError'), variant: 'destructive' })
-    } finally {
-      setIsExporting(false)
+    } catch (error) {
+      toast({ title: errorMessage(error), variant: 'destructive' })
     }
   }
 
-  const movements = movementsData?.content ?? []
-
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t('movements.title')}</h1>
-          <p className="text-sm text-muted-foreground">{t('movements.subtitle')}</p>
+    <div className="page">
+      <header>
+        <h1>Movimientos</h1>
+        <div className="flex items-center">
+          <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="Mes anterior" onClick={() => move(-1)}><ChevronLeft /></Button>
+          <span className="min-w-36 text-center font-bold" aria-live="polite">{monthName(month)}</span>
+          <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="Mes siguiente" onClick={() => move(1)}><ChevronRight /></Button>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={handleExport} disabled={isExporting}>
-            <Download className="mr-2 h-4 w-4" />
-            {isExporting ? t('movements.exporting') : t('movements.exportCsv')}
-          </Button>
-          <Button onClick={() => setDialogOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t('movements.newMovement')}
-          </Button>
-        </div>
+      </header>
+
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-[2fr_1fr_1fr]">
+        <Input type="search" aria-label="Buscar movimientos" placeholder="Buscar pan, Ana, casa…" className="col-span-2 h-11 text-base sm:col-span-1" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <select aria-label="Tipo de movimiento" className="h-11 min-w-0 border border-input bg-background px-2" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          {Object.keys(FILTERS).map((f) => <option key={f}>{f}</option>)}
+        </select>
+        <select aria-label="Cuenta o tarjeta" className="h-11 min-w-0 border border-input bg-background px-2" value={method} onChange={(e) => setMethod(e.target.value)}>
+          <option value="">Todas las cuentas</option>
+          {[...new Set(names)].map((n) => <option key={n}>{n}</option>)}
+        </select>
       </div>
 
-      {/* Cashflow Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-sm font-medium text-muted-foreground">{t('movements.totalIncome')}</CardTitle>
-            <ArrowDownRight className="h-4 w-4 text-emerald-500" />
-          </CardHeader>
-          <CardContent>
-            {stats && Object.keys(stats.totalIncomeByCurrency).length > 0 ? (
-              Object.entries(stats.totalIncomeByCurrency).map(([curr, amt]) => (
-                <p key={curr} className="text-2xl font-bold text-emerald-600">
-                  + <CurrencyAmount amount={amt} currency={curr} />
-                </p>
-              ))
-            ) : (
-              <p className="text-2xl font-bold text-emerald-600">
-                <CurrencyAmount amount={0} currency="ARS" />
-              </p>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-sm font-medium text-muted-foreground">{t('movements.totalExpense')}</CardTitle>
-            <ArrowUpRight className="h-4 w-4 text-rose-500" />
-          </CardHeader>
-          <CardContent>
-            {stats && Object.keys(stats.totalExpenseByCurrency).length > 0 ? (
-              Object.entries(stats.totalExpenseByCurrency).map(([curr, amt]) => (
-                <p key={curr} className="text-2xl font-bold text-rose-600">
-                  - <CurrencyAmount amount={amt} currency={curr} />
-                </p>
-              ))
-            ) : (
-              <p className="text-2xl font-bold text-rose-600">
-                <CurrencyAmount amount={0} currency="ARS" />
-              </p>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-sm font-medium text-muted-foreground">{t('movements.netCashflow')}</CardTitle>
-            <ArrowLeftRight className="h-4 w-4 text-primary" />
-          </CardHeader>
-          <CardContent>
-            {stats && Object.keys(stats.netCashFlowByCurrency).length > 0 ? (
-              Object.entries(stats.netCashFlowByCurrency).map(([curr, amt]) => (
-                <p
-                  key={curr}
-                  className={`text-2xl font-bold ${
-                    amt >= 0 ? 'text-emerald-600' : 'text-rose-600'
-                  }`}
-                >
-                  <CurrencyAmount amount={amt} currency={curr} />
-                </p>
-              ))
-            ) : (
-              <p className="text-2xl font-bold">
-                <CurrencyAmount amount={0} currency="ARS" />
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Filter Bar */}
-      <Card>
-        <CardContent className="pt-4 flex flex-wrap gap-3 items-center">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Filter className="h-4 w-4" />
-            <span>{t('common.filter')}:</span>
-          </div>
-
-          <Select value={selectedType} onValueChange={setSelectedType}>
-            <SelectTrigger className="w-[140px] h-9">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">{t('movements.allTypes')}</SelectItem>
-              <SelectItem value="EXPENSE">{t('movements.expense')}</SelectItem>
-              <SelectItem value="INCOME">{t('movements.income')}</SelectItem>
-              <SelectItem value="TRANSFER">{t('movements.transfer')}</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <Select value={selectedAccount} onValueChange={setSelectedAccount}>
-            <SelectTrigger className="w-[160px] h-9">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">{t('movements.allAccounts')}</SelectItem>
-              {accounts.map((acc) => (
-                <SelectItem key={acc.id} value={acc.id}>
-                  {acc.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-            <SelectTrigger className="w-[160px] h-9">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">{t('movements.allCategories')}</SelectItem>
-              {categories.map((cat) => (
-                <SelectItem key={cat.id} value={cat.id}>
-                  {cat.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </CardContent>
-      </Card>
-
-      {/* Movements Table / List */}
-      <Card>
-        <CardContent className="p-0">
-          {movements.length === 0 && !isLoading ? (
-            <div className="text-center py-12 px-4 space-y-3">
-              <p className="text-base font-semibold">{t('movements.empty')}</p>
-              <p className="text-sm text-muted-foreground max-w-sm mx-auto">{t('movements.emptySubtitle')}</p>
-              <Button onClick={() => setDialogOpen(true)}>
-                <Plus className="mr-2 h-4 w-4" />
-                {t('movements.newMovement')}
-              </Button>
-            </div>
-          ) : (
-            <div className="divide-y divide-border">
-              {movements.map((m) => {
-                const isExpense = m.type === 'EXPENSE'
-                const isIncome = m.type === 'INCOME'
-                const isTransfer = m.type === 'TRANSFER'
-
-                return (
-                  <div
-                    key={m.id}
-                    className="flex items-center justify-between p-4 hover:bg-muted/30 transition-colors"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className={`p-2.5 rounded-full shrink-0 ${
-                          isExpense
-                            ? 'bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400'
-                            : isIncome
-                              ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
-                              : 'bg-blue-100 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400'
-                        }`}
-                      >
-                        {isExpense ? (
-                          <ArrowUpRight className="h-4 w-4" />
-                        ) : isIncome ? (
-                          <ArrowDownRight className="h-4 w-4" />
-                        ) : (
-                          <ArrowLeftRight className="h-4 w-4" />
-                        )}
-                      </div>
-
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="text-sm font-semibold truncate">{m.description}</p>
-                          {m.categoryName && (
-                            <Badge
-                              variant="secondary"
-                              className="text-xs px-2 py-0"
-                              style={{
-                                backgroundColor: m.categoryColor ? `${m.categoryColor}20` : undefined,
-                                color: m.categoryColor || undefined,
-                              }}
-                            >
-                              {m.categoryName}
-                            </Badge>
-                          )}
-                          {m.cardName && (
-                            <Badge variant="outline" className="text-xs px-2 py-0">
-                              💳 {m.cardName}
-                            </Badge>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <span>{format(parseLocalDate(m.date), 'dd/MM/yyyy')}</span>
-                          <span>•</span>
-                          <span>
-                            {isTransfer
-                              ? `${m.accountName ?? ''} ➔ ${m.destinationAccountName ?? ''}`
-                              : (m.accountName ?? t('movements.noAccount'))}
-                          </span>
-                          {m.notes && (
-                            <>
-                              <span>•</span>
-                              <span className="italic truncate">{m.notes}</span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3 shrink-0 ml-4">
-                      <div className="text-right">
-                        <p
-                          className={`text-base font-bold ${
-                            isExpense
-                              ? 'text-rose-600 dark:text-rose-400'
-                              : isIncome
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-blue-600 dark:text-blue-400'
-                          }`}
-                        >
-                          {isExpense ? '-' : isIncome ? '+' : ''}
-                          <CurrencyAmount amount={m.amount} currency={m.currency} />
-                        </p>
-                      </div>
-
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                        onClick={() => handleDelete(m.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
+      {!data ? <Loading failed={isError} retry={() => void refetch()} /> : (
+        <>
+          <p className="soft border-b-4 border-border pb-2">
+            Entraron {money(income)}. Compraste por {money(bought)}, contando solo tu parte y las compras en cuotas enteras.
+          </p>
+          <ul>{items.map((a) => <ActivityLine key={a.kind + a.id} item={a} />)}</ul>
+          {items.length === 0 && (
+            <p className="py-6">{data.length === 0 ? 'No hay movimientos en este mes.' : 'Ningún movimiento coincide con lo que buscás.'}</p>
           )}
-        </CardContent>
-      </Card>
-
-      <CreateMovementDialog open={dialogOpen} onOpenChange={setDialogOpen} />
+          <button type="button" className="link soft mt-4" onClick={() => void download()}>Bajar los movimientos de tus cuentas en CSV</button>
+        </>
+      )}
     </div>
   )
 }

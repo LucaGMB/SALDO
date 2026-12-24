@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/select'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { toast } from '@/hooks/useToast'
+import { errorMessage as apiError } from '@/lib/format'
 import { Loader2 } from 'lucide-react'
 
 const CURRENCIES = ['ARS', 'USD', 'EUR', 'BRL', 'UYU', 'USDT'] as const
@@ -94,8 +95,7 @@ export default function LoginPage() {
 
       navigate('/app/dashboard', { replace: true })
     } catch (err: unknown) {
-      const error = err as { response?: { data?: { message?: string } } }
-      const msg = error.response?.data?.message || t('auth.invalidCredentials')
+      const msg = apiError(err)
       setErrorMessage(msg)
       toast({ title: msg, variant: 'destructive' })
     } finally {
@@ -110,7 +110,7 @@ export default function LoginPage() {
       <div className="w-full max-w-md space-y-4">
         <div className="text-center mb-6">
           <h1 className="text-3xl font-bold tracking-tight text-foreground">{t('common.appName')}</h1>
-          <p className="text-sm text-muted-foreground mt-1">Personal Finance & Wealth Hub</p>
+          <p className="text-sm text-muted-foreground mt-1">{t('auth.tagline')}</p>
         </div>
 
         <Card>
@@ -144,7 +144,7 @@ export default function LoginPage() {
                   id="email"
                   type="text"
                   autoComplete="username"
-                  placeholder="usuario@redlocal.lan"
+                  placeholder="nombre@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   disabled={isSubmitting}
@@ -213,7 +213,7 @@ export default function LoginPage() {
                 )}
               </Button>
 
-              {!isInitialSetup && (
+              {!isInitialSetup && authStatus?.registrationOpen && (
                 <div className="text-center pt-2">
                   <Button
                     type="button"
