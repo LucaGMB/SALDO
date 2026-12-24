@@ -16,6 +16,8 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 
     List<Payment> findByDebtOrderByPaidAtAsc(Debt debt);
 
+    List<Payment> findByMovementIdIn(List<UUID> movementIds);
+
     Page<Payment> findByDebt(Debt debt, Pageable pageable);
 
     List<Payment> findByDebtIdOrderByPaidAtAsc(UUID debtId);

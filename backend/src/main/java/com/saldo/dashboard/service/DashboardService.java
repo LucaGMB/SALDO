@@ -13,6 +13,9 @@ import com.saldo.invitation.model.InvitationStatus;
 import com.saldo.invitation.repository.InvitationRepository;
 import com.saldo.market.model.MarketQuote;
 import com.saldo.market.repository.MarketQuoteRepository;
+import com.saldo.payment.model.Payment;
+import com.saldo.payment.repository.PaymentRepository;
+import com.saldo.payment.service.BalanceCalculator;
 import com.saldo.user.model.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,6 +23,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -33,6 +40,8 @@ public class DashboardService {
     private final DebtRepository debtRepository;
     private final InvitationRepository invitationRepository;
     private final MarketQuoteRepository marketQuoteRepository;
+    private final PaymentRepository paymentRepository;
+    private final BalanceCalculator balanceCalculator;
     private final SecurityUtils securityUtils;
 
     @Transactional(readOnly = true)
@@ -52,8 +61,12 @@ public class DashboardService {
 
         BigDecimal owedToMeUsd = BigDecimal.ZERO;
         BigDecimal iOweUsd = BigDecimal.ZERO;
-        for (Debt debt : debtRepository.findActiveAndFutureForUser(user)) {
-            BigDecimal amountUsd = toUsd(debt.getOriginalAmount(), debt.getOriginalCurrency(), mepRate);
+        List<Debt> debts = debtRepository.findOutstanding(user);
+        Map<UUID, List<Payment>> payments = paymentRepository.findByDebtIn(debts).stream()
+                .collect(Collectors.groupingBy(p -> p.getDebt().getId()));
+        for (Debt debt : debts) {
+            BigDecimal pending = balanceCalculator.calculate(debt, payments.getOrDefault(debt.getId(), List.of()));
+            BigDecimal amountUsd = toUsd(pending, debt.getOriginalCurrency(), mepRate);
             if (user.getId().equals(debt.getCreditorUser() != null ? debt.getCreditorUser().getId() : null)) {
                 owedToMeUsd = owedToMeUsd.add(amountUsd);
             }

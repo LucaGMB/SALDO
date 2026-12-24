@@ -64,6 +64,11 @@ public class Account {
     @Builder.Default
     private boolean includeInNetWorth = true;
 
+    /** Money kept here is savings, so it never counts as available to spend. */
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean savings = false;
+
     @Column(nullable = false)
     @Builder.Default
     private boolean archived = false;

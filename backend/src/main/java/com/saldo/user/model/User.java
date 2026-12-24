@@ -5,6 +5,8 @@ import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -52,6 +54,23 @@ public class User {
     @Builder.Default
     private boolean installmentsExpandedDefault = false;
 
+    @Column(name = "payday_day", nullable = false)
+    @Builder.Default
+    private int paydayDay = 1;
+
+    /** Overrides the computed date when a salary comes early or late. */
+    @Column(name = "next_payday")
+    private LocalDate nextPayday;
+
+    @Column(name = "savings_percent", precision = 5, scale = 2, nullable = false)
+    @Builder.Default
+    private BigDecimal savingsPercent = BigDecimal.ZERO;
+
+    /** Part of the savings meant for investing. */
+    @Column(name = "invest_percent", precision = 5, scale = 2, nullable = false)
+    @Builder.Default
+    private BigDecimal investPercent = BigDecimal.ZERO;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
@@ -59,4 +78,9 @@ public class User {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
+
+    /** Totals are kept in one currency: amounts in others are shown apart, never converted and added. */
+    public String mainCurrency() {
+        return preferredCurrency != null && !preferredCurrency.isBlank() ? preferredCurrency : "ARS";
+    }
 }

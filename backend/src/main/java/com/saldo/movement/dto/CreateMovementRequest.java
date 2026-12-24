@@ -44,5 +44,15 @@ public record CreateMovementRequest(
 
         BigDecimal exchangeRate,
 
-        UUID debtId
-) {}
+        UUID debtId,
+
+        Boolean salary // the income that opens a new period
+) {
+    public CreateMovementRequest(MovementType type, BigDecimal amount, String currency, UUID accountId,
+                                 UUID destinationAccountId, UUID categoryId, Long cardId, LocalDate date,
+                                 String description, String notes, Integer installmentCount,
+                                 Integer installmentNumber, BigDecimal exchangeRate, UUID debtId) {
+        this(type, amount, currency, accountId, destinationAccountId, categoryId, cardId, date, description,
+                notes, installmentCount, installmentNumber, exchangeRate, debtId, null);
+    }
+}

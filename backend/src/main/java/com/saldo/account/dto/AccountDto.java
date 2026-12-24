@@ -18,6 +18,7 @@ public record AccountDto(
         String color,
         String icon,
         boolean includeInNetWorth,
+        boolean savings,
         boolean archived,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt

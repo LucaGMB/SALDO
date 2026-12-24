@@ -58,6 +58,12 @@ public class PaymentController {
     @ApiResponse(responseCode = "200", description = "Payment found")
     @ApiResponse(responseCode = "401", description = "Missing or expired JWT")
     @ApiResponse(responseCode = "404", description = "Payment not found")
+    @DeleteMapping("/payments/{id}")
+    public ResponseEntity<Void> undo(@PathVariable UUID id) {
+        paymentService.undo(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/payments/{id}")
     public ResponseEntity<PaymentDto> get(@PathVariable @Parameter(description = "Payment ID") UUID id) {
         return ResponseEntity.ok(paymentService.get(id));

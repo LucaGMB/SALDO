@@ -31,5 +31,7 @@ public record CreateAccountRequest(
         String icon,
 
         @Schema(description = "Whether to include this account in net worth calculation", defaultValue = "true")
-        Boolean includeInNetWorth
+        Boolean includeInNetWorth,
+
+        Boolean savings
 ) {}

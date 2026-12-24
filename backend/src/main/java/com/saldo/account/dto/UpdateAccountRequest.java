@@ -14,5 +14,6 @@ public record UpdateAccountRequest(
         String color,
         String icon,
         Boolean includeInNetWorth,
+        Boolean savings,
         Boolean archived
 ) {}

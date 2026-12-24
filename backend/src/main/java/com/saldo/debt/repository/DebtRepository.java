@@ -120,6 +120,23 @@ public interface DebtRepository extends JpaRepository<Debt, UUID> {
             """)
     Optional<Debt> findByIdForUserWithLock(@Param("id") UUID id, @Param("user") User user);
 
+    List<Debt> findByExpenseId(UUID expenseId);
+
+    /** What is still owed, without the parents whose amount is already in their installments. */
+    @Query("""
+            SELECT d FROM Debt d
+            LEFT JOIN FETCH d.creditorUser
+            LEFT JOIN FETCH d.debtorUser
+            LEFT JOIN FETCH d.creditorContact
+            LEFT JOIN FETCH d.debtorContact
+            WHERE d.archived = false
+              AND d.status NOT IN ('PAGADA', 'ARCHIVADA', 'BORRADOR')
+              AND (d.creditorUser = :user OR d.debtorUser = :user)
+              AND NOT EXISTS (SELECT c FROM Debt c WHERE c.parentDebt = d)
+            ORDER BY d.dueDate ASC NULLS FIRST, d.createdAt
+            """)
+    List<Debt> findOutstanding(@Param("user") User user);
+
     List<Debt> findByParentDebt(Debt parentDebt);
 
     List<Debt> findByParentDebtOrderByInstallmentNumberAsc(Debt parentDebt);

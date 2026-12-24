@@ -217,7 +217,7 @@ class PaymentServiceTest {
                 .thenReturn(Optional.of(debt));
         when(paymentRepository.save(any(Payment.class))).thenAnswer(inv -> inv.getArgument(0));
         when(paymentRepository.findByDebtOrderByPaidAtAsc(debt)).thenReturn(List.of());
-        when(balanceCalculator.calculate(eq(debt), any())).thenReturn(BigDecimal.ZERO);
+        when(balanceCalculator.calculate(eq(debt), any())).thenReturn(new BigDecimal("1000.00"), BigDecimal.ZERO);
         doNothing().when(auditService).log(any(), any(), any(), any(), any(), any(), any());
         when(attachmentRepository.existsByPaymentId(any())).thenReturn(false);
 

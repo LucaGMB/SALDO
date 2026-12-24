@@ -16,6 +16,10 @@ import com.saldo.movement.dto.*;
 import com.saldo.movement.model.Movement;
 import com.saldo.movement.model.MovementType;
 import com.saldo.movement.repository.MovementRepository;
+import com.saldo.expense.model.ExpenseInstallment;
+import com.saldo.expense.repository.ExpenseInstallmentRepository;
+import com.saldo.expense.service.SpendingService;
+import com.saldo.payment.repository.PaymentRepository;
 import com.saldo.user.model.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
@@ -37,6 +41,9 @@ public class MovementService {
     private final CategoryRepository categoryRepository;
     private final CardRepository cardRepository;
     private final DebtRepository debtRepository;
+    private final PaymentRepository paymentRepository;
+    private final ExpenseInstallmentRepository installmentRepository;
+    private final SpendingService spendingService;
     private final SecurityUtils securityUtils;
 
     @Transactional(readOnly = true)
@@ -123,7 +130,7 @@ public class MovementService {
 
         Category category = null;
         if (req.categoryId() != null) {
-            category = categoryRepository.findById(req.categoryId())
+            category = categoryRepository.findAvailable(req.categoryId(), user)
                     .orElseThrow(() -> new ResourceNotFoundException("Categoría no encontrada"));
         }
 
@@ -166,6 +173,10 @@ public class MovementService {
                 .debt(debt)
                 .deleted(false)
                 .build();
+        if (req.type() == MovementType.INCOME) {
+            movement.setSalary(Boolean.TRUE.equals(req.salary()));
+            movement.setSavingsPercent(savingsPercentFor(movement, user));
+        }
 
         applyBalanceImpact(movement);
 
@@ -179,8 +190,15 @@ public class MovementService {
         Movement movement = movementRepository.findByIdAndUser(id, user)
                 .orElseThrow(() -> new ResourceNotFoundException("Movimiento no encontrado"));
 
+        rejectIfDerived(movement);
+        if (movement.isCardPayment()) {
+            throw new BadRequestException("Para corregir el pago de un resumen, deshacelo y registralo de nuevo");
+        }
+
         // Revert previous impact
         revertBalanceImpact(movement);
+        MovementType previousType = movement.getType();
+        Account previousAccount = movement.getAccount();
 
         if (req.type() != null) movement.setType(req.type());
         if (req.amount() != null) movement.setAmount(req.amount());
@@ -203,7 +221,7 @@ public class MovementService {
         }
 
         if (req.categoryId() != null) {
-            Category cat = categoryRepository.findById(req.categoryId())
+            Category cat = categoryRepository.findAvailable(req.categoryId(), user)
                     .orElseThrow(() -> new ResourceNotFoundException("Categoría no encontrada"));
             movement.setCategory(cat);
         }
@@ -212,6 +230,16 @@ public class MovementService {
             Card card = cardRepository.findByIdAndUser(req.cardId(), user)
                     .orElseThrow(() -> new ResourceNotFoundException("Tarjeta no encontrada"));
             movement.setCard(card);
+        }
+
+        if (movement.getType() != MovementType.INCOME) {
+            movement.setSalary(false);
+            movement.setSavingsPercent(BigDecimal.ZERO);
+        } else {
+            if (req.salary() != null) movement.setSalary(req.salary());
+            if (previousType != MovementType.INCOME || previousAccount != movement.getAccount()) {
+                movement.setSavingsPercent(savingsPercentFor(movement, user));
+            }
         }
 
         // Apply new impact
@@ -226,9 +254,37 @@ public class MovementService {
         Movement movement = movementRepository.findByIdAndUser(id, user)
                 .orElseThrow(() -> new ResourceNotFoundException("Movimiento no encontrado"));
 
+        rejectIfDerived(movement);
+        if (movement.isCardPayment()) {
+            for (ExpenseInstallment i : installmentRepository.findByPaymentMovement(movement)) {
+                i.setPaid(false);
+                i.setPaymentMovement(null);
+            }
+        }
+        undo(movement);
+    }
+
+    /** Takes a movement back out of its account. */
+    public void undo(Movement movement) {
         revertBalanceImpact(movement);
         movement.setDeleted(true);
         movementRepository.save(movement);
+    }
+
+    private void rejectIfDerived(Movement movement) {
+        if (movement.getExpenseId() != null) {
+            throw new BadRequestException("Este movimiento sale de un gasto: corregí el gasto");
+        }
+        if (!paymentRepository.findByMovementIdIn(List.of(movement.getId())).isEmpty()) {
+            throw new BadRequestException("Este movimiento sale de un pago entre personas: deshacé ese pago");
+        }
+    }
+
+    /** Repayments, loans, other currencies and money that goes straight to savings set nothing aside. */
+    public static BigDecimal savingsPercentFor(Movement income, User user) {
+        boolean counts = income.getDebt() == null && income.getAccount() != null && !income.getAccount().isSavings()
+                && user.mainCurrency().equalsIgnoreCase(income.getCurrency());
+        return counts ? user.getSavingsPercent() : BigDecimal.ZERO;
     }
 
     @Transactional(readOnly = true)
@@ -245,25 +301,22 @@ public class MovementService {
         Map<String, BigDecimal> expensesByCategory = new LinkedHashMap<>();
 
         for (Movement m : movements) {
-            String curr = m.getCurrency();
-            BigDecimal amt = m.getAmount();
-
-            if (m.getType() == MovementType.INCOME) {
-                totalIncome.merge(curr, amt, BigDecimal::add);
-                netCashFlow.merge(curr, amt, BigDecimal::add);
-            } else if (m.getType() == MovementType.EXPENSE) {
-                totalExpense.merge(curr, amt, BigDecimal::add);
-                netCashFlow.merge(curr, amt.negate(), BigDecimal::add);
-
-                String catName = m.getCategory() != null ? m.getCategory().getName() : "Sin Categoría";
-                expensesByCategory.merge(catName, amt, BigDecimal::add);
+            // Loans and repayments move cash but are neither income nor spending.
+            if (m.getType() == MovementType.INCOME && m.getDebt() == null) {
+                totalIncome.merge(m.getCurrency(), m.getAmount(), BigDecimal::add);
+                netCashFlow.merge(m.getCurrency(), m.getAmount(), BigDecimal::add);
             }
+        }
+        for (SpendingService.Spent spent : spendingService.between(user, start, end)) {
+            totalExpense.merge(spent.currency(), spent.amount(), BigDecimal::add);
+            netCashFlow.merge(spent.currency(), spent.amount().negate(), BigDecimal::add);
+            expensesByCategory.merge(spent.category(), spent.amount(), BigDecimal::add);
         }
 
         return new MovementStatsDto(totalIncome, totalExpense, netCashFlow, expensesByCategory);
     }
 
-    private void applyBalanceImpact(Movement m) {
+    public void applyBalanceImpact(Movement m) {
         BigDecimal amt = m.getAmount();
         if (m.getType() == MovementType.EXPENSE && m.getAccount() != null) {
             Account acc = m.getAccount();
@@ -291,7 +344,7 @@ public class MovementService {
         }
     }
 
-    private void revertBalanceImpact(Movement m) {
+    public void revertBalanceImpact(Movement m) {
         BigDecimal amt = m.getAmount();
         if (m.getType() == MovementType.EXPENSE && m.getAccount() != null) {
             Account acc = m.getAccount();
