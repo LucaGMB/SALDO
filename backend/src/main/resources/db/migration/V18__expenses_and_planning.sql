@@ -70,6 +70,7 @@ CREATE INDEX idx_movements_expense_id ON movements(expense_id);
 ALTER TABLE payments ADD COLUMN movement_id UUID REFERENCES movements(id) ON DELETE SET NULL;
 
 ALTER TABLE accounts ADD COLUMN savings BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE accounts ADD COLUMN version BIGINT NOT NULL DEFAULT 0;
 UPDATE accounts SET savings = TRUE WHERE type IN ('BROKER', 'CRYPTO');
 
 ALTER TABLE users ADD COLUMN payday_day INT NOT NULL DEFAULT 1 CHECK (payday_day BETWEEN 1 AND 31);
@@ -106,3 +107,6 @@ UPDATE movements m SET category_id = r.kept FROM repeated r WHERE m.category_id 
 DELETE FROM categories c USING categories k
 WHERE c.user_id IS NULL AND k.user_id IS NULL AND c.name = k.name AND c.type = k.type
   AND (k.created_at, k.id) < (c.created_at, c.id);
+
+-- Eight decimals lose cents when a big amount in pesos becomes dollars.
+ALTER TABLE movements ALTER COLUMN exchange_rate TYPE NUMERIC(24, 14);

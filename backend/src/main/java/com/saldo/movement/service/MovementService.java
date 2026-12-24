@@ -1,5 +1,6 @@
 package com.saldo.movement.service;
 
+import com.saldo.common.Money;
 import com.saldo.account.model.Account;
 import com.saldo.account.repository.AccountRepository;
 import com.saldo.card.model.Card;
@@ -336,7 +337,7 @@ public class MovementService {
                 Account dst = m.getDestinationAccount();
                 BigDecimal received = amt;
                 if (m.getExchangeRate() != null && m.getExchangeRate().compareTo(BigDecimal.ZERO) > 0) {
-                    received = amt.multiply(m.getExchangeRate());
+                    received = Money.round(amt.multiply(m.getExchangeRate()));
                 }
                 dst.setCurrentBalance(dst.getCurrentBalance().add(received));
                 accountRepository.save(dst);
@@ -364,7 +365,7 @@ public class MovementService {
                 Account dst = m.getDestinationAccount();
                 BigDecimal received = amt;
                 if (m.getExchangeRate() != null && m.getExchangeRate().compareTo(BigDecimal.ZERO) > 0) {
-                    received = amt.multiply(m.getExchangeRate());
+                    received = Money.round(amt.multiply(m.getExchangeRate()));
                 }
                 dst.setCurrentBalance(dst.getCurrentBalance().subtract(received));
                 accountRepository.save(dst);

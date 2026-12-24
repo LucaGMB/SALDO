@@ -85,7 +85,7 @@ public class Movement {
     @Column(name = "installment_number")
     private Integer installmentNumber;
 
-    @Column(name = "exchange_rate", precision = 18, scale = 8)
+    @Column(name = "exchange_rate", precision = 24, scale = 14)
     private BigDecimal exchangeRate;
 
     @ManyToOne(fetch = FetchType.LAZY)
