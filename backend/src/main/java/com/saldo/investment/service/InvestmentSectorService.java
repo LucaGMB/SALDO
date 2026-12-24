@@ -13,8 +13,8 @@ import com.saldo.investment.repository.InvestmentThesisRepository;
 import com.saldo.investment.repository.PortfolioHoldingRepository;
 import com.saldo.market.service.MarketQuoteService;
 import com.saldo.user.model.User;
+import com.saldo.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,13 +24,13 @@ import java.util.*;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class InvestmentSectorService {
 
     private final InvestmentSectorRepository sectorRepository;
     private final InvestmentThesisRepository thesisRepository;
     private final PortfolioHoldingRepository holdingRepository;
     private final SecurityUtils securityUtils;
+    private final UserRepository userRepository;
     private final MarketQuoteService marketQuoteService;
 
     @Transactional
@@ -42,7 +42,9 @@ public class InvestmentSectorService {
     public List<InvestmentSectorDto> getSectors(User user) {
         List<InvestmentSector> sectors = sectorRepository.findByUserOrderByCreatedAtAsc(user);
         if (sectors.isEmpty()) {
-            seedDefaultSectorsAndTheses(user);
+            // The screen asks for this twice at once.
+            userRepository.lockById(user.getId());
+            if (!sectorRepository.existsByUser(user)) seedDefaultSectorsAndTheses(user);
             sectors = sectorRepository.findByUserOrderByCreatedAtAsc(user);
         }
 
@@ -170,8 +172,6 @@ public class InvestmentSectorService {
 
     @Transactional
     public void seedDefaultSectorsAndTheses(User user) {
-        log.info("Seeding default investment sectors and theses for user: {}", user.getEmail());
-
         InvestmentSector s1 = sectorRepository.save(InvestmentSector.builder()
                 .user(user)
                 .name("Renta Variable Internacional (CEDEARs & ETFs)")
