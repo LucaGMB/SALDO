@@ -20,7 +20,10 @@ if ! docker start "$DB" >/dev/null 2>&1; then
   docker run -d --name "$DB" -p "127.0.0.1:$DB_PORT:5432" \
     -e POSTGRES_DB=saldo -e POSTGRES_USER=saldo -e POSTGRES_PASSWORD=demo postgres:16-alpine >/dev/null
 fi
-until docker exec "$DB" pg_isready -h 127.0.0.1 -U saldo -d saldo >/dev/null 2>&1; do sleep 0.5; done
+until docker exec "$DB" pg_isready -h 127.0.0.1 -U saldo -d saldo >/dev/null 2>&1; do
+  docker start "$DB" >/dev/null 2>&1 || true # a previous run may still be stopping it
+  sleep 0.5
+done
 
 trap 'kill $(jobs -p) 2>/dev/null; docker stop "$DB" >/dev/null 2>&1' EXIT
 
