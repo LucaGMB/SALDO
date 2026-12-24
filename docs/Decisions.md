@@ -1,12 +1,10 @@
 # Architecture Decision Records
 
-## ADR-001: JWT in localStorage + HttpOnly cookie for refresh token
+## ADR-001: Access token in memory + HttpOnly cookie for refresh token
 
-**Decision:** Store the JWT access token in `localStorage` and the refresh token in an `HttpOnly SameSite=Lax` cookie.
+**Decision:** Keep the JWT access token in a JavaScript variable and the refresh token in an `HttpOnly SameSite=Lax` cookie.
 
-**Rationale:** The access token needs to be read by JavaScript (to inject into API calls). The refresh token must be protected from JS access to reduce XSS exposure; an `HttpOnly` cookie is the standard solution. `SameSite=Lax` prevents CSRF on same-site navigations while still allowing cross-site redirects (needed for OAuth2 callback).
-
-**Trade-off:** `localStorage` is still XSS-readable. The 15-minute access token TTL limits the damage window.
+**Rationale:** JavaScript needs the access token to call the API, but nothing has to survive a reload: the cookie gets a new one. Neither token is left in browser storage.
 
 ---
 
@@ -79,3 +77,33 @@
 **Decision:** `AuditService.log()` runs in a separate transaction (`Propagation.REQUIRES_NEW`).
 
 **Rationale:** If the parent business transaction rolls back due to an error, the audit entry should still be persisted. This ensures the audit trail captures even failed operations.
+
+---
+
+## ADR-011: Free until payday
+
+**Decision:** The headline figure is `money in everyday accounts − what is due before the next payday − savings set aside`. It is computed on every request from the records and never stored.
+
+- **Salary** closes the period. Any other income adds when it enters and moves nothing. A salary recorded up to 15 days before the usual day counts as that month's; if none is recorded, it is late for 7 days and then the next payday applies.
+- **Card purchases** count as spent in the month each installment is due. Paying the statement is not spending again. Rounding goes to the last installment.
+- **Shared expenses**: only my share is spending. What others owe adds when they pay it back, and a repayment is neither income nor savings. What I owe without a due date is subtracted from the start.
+- **Savings** are a percentage of what enters, set aside first. They carry over between periods and leave the count when moved to an account marked for savings. A new percentage applies to the current period, not to past ones.
+- **Currencies** are never converted: totals are in the main currency and the rest is shown apart.
+
+**Rationale:** each rule answers "can I spend this without falling short before the salary?". `PersonalFinanceIntegrationTest` has one case per rule.
+
+---
+
+## ADR-012: Saldo cannot move money
+
+**Decision:** No bank, broker or wallet credentials, and no code that can order a transfer, payment, purchase or sale. "Transfers" between accounts are notes.
+
+**Rationale:** even a full compromise of the server must not be able to move funds.
+
+---
+
+## ADR-013: Simultaneous changes to an account
+
+**Decision:** `Account` carries a `@Version`. When two requests change the same account at once, the second fails with 409 and nothing of it is saved.
+
+**Rationale:** the balance is read, changed and written back; without the version the last write would silently drop the other one.

@@ -10,7 +10,9 @@ All endpoints are prefixed with `/api/v1/`.
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| GET | `/oauth2/authorization/google` | — | Start Google OAuth2 flow |
+| GET | `/api/v1/auth/status` | — | Whether there is an account and registration is open |
+| POST | `/api/v1/auth/register` | — | Create an account (closed after the first one) |
+| POST | `/api/v1/auth/login` | — | Sign in |
 | POST | `/api/v1/auth/refresh` | Cookie | Refresh JWT access token |
 | POST | `/api/v1/auth/logout` | Cookie | Revoke refresh token |
 
@@ -68,6 +70,31 @@ The refresh token is automatically sent via the `HttpOnly` cookie on calls to `/
 | `sortDir` | `desc` | Sort direction: `asc` or `desc` |
 | `status` | — | Filter by status enum value |
 | `showArchived` | `false` | Include archived debts |
+
+## Expenses
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| POST | `/api/v1/expenses` | JWT | Record an expense; 409 when it looks like a duplicate and `allowDuplicate` is false |
+| POST | `/api/v1/expenses/preview` | JWT | Effect of an expense, saving nothing |
+| GET, PUT, DELETE | `/api/v1/expenses/{id}` | JWT | Read, correct or delete it with everything that hangs from it |
+| GET | `/api/v1/expenses/installments` | JWT | Purchases still being paid |
+| GET | `/api/v1/cards/statements` | JWT | Unpaid statements |
+| POST | `/api/v1/cards/{cardId}/statement-payments` | JWT | Record a full statement payment |
+| GET, POST | `/api/v1/recurring-expenses` | JWT | Fixed expenses |
+| PUT, DELETE | `/api/v1/recurring-expenses/{id}` | JWT | Change or delete one |
+| POST | `/api/v1/recurring-expenses/{id}/pay`, `/skip` | JWT | Record this month, or move it to the next |
+
+## Planning
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/api/v1/planning/summary` | JWT | Free until payday and everything on the home screen |
+| GET | `/api/v1/planning/activity` | JWT | Expenses, income, transfers and payments between two dates |
+| GET, PUT | `/api/v1/planning/settings` | JWT | Payday and savings percentage |
+| GET | `/api/v1/planning/savings` | JWT | Savings and goals |
+| POST, DELETE | `/api/v1/planning/savings/entries` | JWT | Set aside more, or use savings |
+| POST, PUT, DELETE | `/api/v1/planning/goals` | JWT | Goals; `/goals/order` sets the priority |
 
 ## Payments
 

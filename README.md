@@ -1,25 +1,47 @@
 # SALDO
 
-> **SALDO** — **S**aldo **A**dministra **L**iquidaciones, **D**eudas y **O**bligaciones
+Finanzas personales que se instalan en tu propia maquina. Responde primero una pregunta: **cuanto te queda libre hasta cobrar**.
 
-Aplicacion web para registrar, gestionar y liquidar deudas entre personas. Soporta multi-moneda, interes simple/compuesto, cuotas recurrentes, invitaciones a deudas compartidas y un historial de auditoria completo.
+Saldo solo registra y calcula. No se conecta a bancos y no puede transferir, pagar, comprar ni vender: no existe codigo que lo haga.
 
 ---
 
-## Caracteristicas
+## Que hace
 
-- **Registro de deudas** con monto, moneda, vencimiento y participantes (acreedor/deudor)
-- **Multi-moneda** — ARS, USD, EUR, BRL, UYU, USDT con tipo de cambio manual o estimado
-- **Interes** — simple o compuesto, con frecuencia de acumulacion configurable
-- **Deudas recurrentes** — generacion automatica de cuotas semanales, mensuales o anuales
-- **Pagos parciales** — saldo pendiente calculado dinamicamente en cada consulta
-- **Invitaciones** — invita a otros usuarios por email para sincronizar una deuda compartida
-- **Adjuntos** — subida de archivos por deuda via MinIO (S3-compatible)
-- **Historial de auditoria** — registro inmutable de cada cambio de estado o valor
-- **Panel de control** — resumen de deudas activas, vencidas y actividad reciente
-- **Bilingue** — interfaz en espanol (por defecto) e ingles
-- **Temas** — modo claro, oscuro o segun el sistema
-- **Seguridad** — Google OAuth2 + JWT (15 min) + refresh token rotativo (30 dias, HttpOnly cookie)
+- **Libre hasta cobrar**: lo que hay en tus cuentas, menos lo que vence antes del proximo sueldo, menos el ahorro
+- **Gastos** en una frase, con cuenta, efectivo o tarjeta, y el efecto a la vista antes de guardar
+- **Cuotas**: el mes cuenta solo la cuota; la compra muestra total, pagado y lo que falta
+- **Gastos compartidos**: tu parte es tu gasto, el resto es deuda; con devoluciones parciales
+- **Resumenes de tarjeta y gastos fijos**, con lo que ya esta comprometido del proximo sueldo
+- **Ahorro** como porcentaje de lo que entra, con objetivos en orden de prioridad
+- **Deudas y prestamos** con interes, cuotas, varias monedas, compensacion, invitaciones e historial
+- **Inversiones**: registro de lo que tenes y cuanto vale
+
+Las reglas de calculo estan en [docs/Decisions.md](docs/Decisions.md) (ADR-011) y en la pagina "Como funciona" de la app.
+
+## Probarlo con datos inventados
+
+Necesita Docker, Java 17+, Maven, Node.js 20+ y pnpm. Usa una base propia, separada de cualquier instalacion.
+
+```bash
+demo/demo.sh
+```
+
+Abre `http://localhost:5180`. El usuario y la clave de la demo estan en la primera linea de `demo/seed.mjs`. `Ctrl+C` la apaga y `demo/demo.sh reset` empieza de cero.
+
+## Instalarlo
+
+```bash
+cat > .env <<EOF
+DATABASE_PASSWORD=$(openssl rand -hex 24)
+JWT_SECRET=$(openssl rand -base64 64 | tr -d '\n')
+EOF
+docker compose up -d --build
+```
+
+Abre `http://localhost:1509` y crea tu cuenta: despues de la primera, el registro queda cerrado. Guarda el `.env`, no se sube a git. Con HTTPS agrega `COOKIE_SECURE=true` y `FRONTEND_URL`.
+
+Ver [docs/Deployment.md](docs/Deployment.md) para el resto de las variables, las copias de seguridad y como actualizar una instalacion anterior.
 
 ## Stack
 
@@ -28,11 +50,11 @@ Aplicacion web para registrar, gestionar y liquidar deudas entre personas. Sopor
 | Backend | Java 17 · Spring Boot 3.3 · Spring Security 6 · Spring Data JPA |
 | Base de datos | PostgreSQL 16 |
 | Almacenamiento | MinIO (S3-compatible) |
-| Frontend | React 18 · TypeScript · Vite · TailwindCSS v3 · shadcn/ui |
+| Frontend | React 19 · TypeScript · Vite · TailwindCSS v3 · shadcn/ui |
 | Estado | TanStack Query · Zustand |
 | Formularios | react-hook-form · zod |
 | i18n | i18next · react-i18next |
-| Auth | Google OAuth2 · JWT (JJWT 0.12) |
+| Auth | Correo y clave · JWT (JJWT 0.12) |
 
 ## Arquitectura
 
@@ -49,8 +71,10 @@ Ver [docs/Architecture.md](docs/Architecture.md) para el diagrama completo y el 
 saldo/
 ├── backend/          Spring Boot API
 │   └── src/main/java/com/saldo/
-│       ├── auth/     JWT, OAuth2, refresh tokens
-│       ├── debt/     Dominio principal
+│       ├── auth/     JWT y refresh tokens
+│       ├── expense/  Gastos, cuotas, resumenes y gastos fijos
+│       ├── planning/ Libre hasta cobrar, ahorro y objetivos
+│       ├── debt/     Deudas y prestamos
 │       ├── payment/  Pagos e historial
 │       ├── invitation/ Invitaciones por email
 │       ├── contact/  Libreta de contactos
@@ -66,6 +90,7 @@ saldo/
 │       ├── store/    Estado global (Zustand)
 │       ├── i18n/     Traducciones ES + EN
 │       └── types/    Tipos TypeScript compartidos
+├── demo/             Arranque local con datos inventados
 ├── docs/             Documentacion tecnica
 └── infra/            Configuracion de infraestructura
 ```
@@ -75,7 +100,6 @@ saldo/
 - Java 17+
 - Node.js 20+ y pnpm
 - Docker
-- Credenciales de Google OAuth2
 
 ## Desarrollo local
 
@@ -116,8 +140,6 @@ App disponible en `http://localhost:5173`.
 | `DATABASE_URL` | JDBC URL de PostgreSQL |
 | `DATABASE_USERNAME` | Usuario de la DB |
 | `DATABASE_PASSWORD` | Contrasena de la DB |
-| `GOOGLE_CLIENT_ID` | Client ID de Google OAuth2 |
-| `GOOGLE_CLIENT_SECRET` | Client Secret de Google OAuth2 |
 | `JWT_SECRET` | Secreto base64 (minimo 256 bits) |
 | `FRONTEND_URL` | URL del frontend (ej: `http://localhost:5173`) |
 | `CORS_ALLOWED_ORIGINS` | Origins permitidos por CORS |
@@ -125,13 +147,6 @@ App disponible en `http://localhost:5173`.
 Generar un secreto JWT:
 ```bash
 openssl rand -base64 64
-```
-
-### Google OAuth2
-
-Registrar el siguiente URI de redireccion en Google Cloud Console:
-```
-http://localhost:8080/login/oauth2/code/google
 ```
 
 Ver [docs/Deployment.md](docs/Deployment.md) para guia completa de produccion.
@@ -148,14 +163,11 @@ Ver [docs/Deployment.md](docs/Deployment.md) para guia completa de produccion.
 | [Contributing.md](docs/Contributing.md) | Guia de contribucion |
 | [Decisions.md](docs/Decisions.md) | Decisiones de arquitectura (ADRs) |
 
-## Roadmap
+## Pendiente
 
-- [ ] Notificaciones por email (vencimientos, invitaciones)
-- [ ] Tipos de cambio automaticos via API externa
-- [ ] App movil (React Native)
-- [ ] Exportacion a PDF/Excel
-- [ ] Reportes y graficos por periodo
-- [ ] Soporte para grupos (deuda entre multiples personas)
+- [ ] Leer avisos de compras desde el correo
+- [ ] Cargar gastos por mensaje
+- [ ] Pago parcial del resumen de la tarjeta
 
 ## Licencia
 
