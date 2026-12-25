@@ -1,3 +1,12 @@
+// Older screens name raw colors; these keep them inside the palette in both themes.
+const shades = (ink) => ({
+  ...Object.fromEntries([50, 100, 200, 300, 800, 900, 950].map((n) => [n, 'hsl(var(--border) / <alpha-value>)'])),
+  ...Object.fromEntries([400, 500, 600, 700].map((n) => [n, `hsl(var(--${ink}) / <alpha-value>)`])),
+})
+const good = shades('free')
+const bad = shades('destructive')
+const plain = shades('muted-foreground')
+
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: ['class'],
@@ -10,6 +19,9 @@ export default {
     },
     extend: {
       colors: {
+        green: good, emerald: good, amber: good, yellow: good,
+        red: bad, rose: bad, orange: bad,
+        blue: plain, purple: plain, gray: plain,
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',

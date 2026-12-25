@@ -174,7 +174,7 @@ export default function InvestmentsPage() {
       <MarketQuotesBar />
 
       {/* Summary KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {holdings.length > 0 && <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="bg-card/70 border-border shadow-sm">
           <CardHeader className="pb-2">
             <CardDescription className="text-xs font-medium uppercase tracking-wider">
@@ -235,10 +235,10 @@ export default function InvestmentsPage() {
             {t('investments.holdingsSummary', { holdings: holdings.length, theses: theses.length })}
           </CardContent>
         </Card>
-      </div>
+      </div>}
 
       {/* Tabs navigation */}
-      <div className="flex border-b border-border gap-2">
+      <div className="flex overflow-x-auto border-b border-border gap-2 [&>button]:shrink-0">
         <button
           onClick={() => setActiveTab('holdings')}
           className={`pb-3 px-4 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
@@ -487,15 +487,15 @@ export default function InvestmentsPage() {
 
                       <div>
                         {isUnderweight ? (
-                          <Badge variant="outline" className="border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300 gap-1 text-[11px]">
+                          <Badge variant="outline" className="border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-600 gap-1 text-[11px]">
                             <ArrowDownRight className="h-3 w-3" /> {t('investments.underweight', { pct: diff.toFixed(1) })}
                           </Badge>
                         ) : isOverweight ? (
-                          <Badge variant="outline" className="border-blue-500/50 bg-blue-500/10 text-blue-700 dark:text-blue-300 gap-1 text-[11px]">
+                          <Badge variant="outline" className="border-blue-500/50 bg-blue-500/10 text-blue-700 dark:text-blue-600 gap-1 text-[11px]">
                             <ArrowUpRight className="h-3 w-3" /> {t('investments.overweight', { pct: diff.toFixed(1) })}
                           </Badge>
                         ) : (
-                          <Badge variant="outline" className="border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 gap-1 text-[11px]">
+                          <Badge variant="outline" className="border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-600 gap-1 text-[11px]">
                             <CheckCircle className="h-3 w-3" /> {t('investments.inBalance')}
                           </Badge>
                         )}
@@ -604,10 +604,10 @@ export default function InvestmentsPage() {
 
                     <div className={`px-2.5 py-1 rounded-md text-xs font-semibold ${
                       thesis.riskLevel === 'LOW'
-                        ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300'
+                        ? 'bg-blue-500/10 text-blue-700 dark:text-blue-600'
                         : thesis.riskLevel === 'MEDIUM'
-                        ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                        : 'bg-red-500/10 text-red-700 dark:text-red-300'
+                        ? 'bg-amber-500/10 text-amber-700 dark:text-amber-600'
+                        : 'bg-red-500/10 text-red-700 dark:text-red-600'
                     }`}>
                       {t('investments.riskBadge', {
                         level: thesis.riskLevel === 'LOW'
@@ -619,7 +619,7 @@ export default function InvestmentsPage() {
                     </div>
 
                     {thesis.currencyHedge && thesis.currencyHedge !== 'NONE' && (
-                      <div className="px-2.5 py-1 rounded-md bg-purple-500/10 text-purple-700 dark:text-purple-300 text-xs font-medium">
+                      <div className="px-2.5 py-1 rounded-md bg-purple-500/10 text-purple-700 dark:text-purple-600 text-xs font-medium">
                         {t('investments.hedge', { value: t(`investments.currencyHedges.${thesis.currencyHedge}`, { defaultValue: thesis.currencyHedge }) })}
                       </div>
                     )}
@@ -638,14 +638,14 @@ export default function InvestmentsPage() {
                     </div>
 
                     {thesis.pros && (
-                      <div className="p-2.5 rounded-lg bg-emerald-500/5 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300">
+                      <div className="p-2.5 rounded-lg bg-emerald-500/5 border border-emerald-500/20 text-emerald-600 dark:text-emerald-600">
                         <span className="font-semibold block mb-0.5">{t('investments.pros')}</span>
                         <p className="whitespace-pre-line leading-relaxed">{thesis.pros}</p>
                       </div>
                     )}
 
                     {thesis.risksAndCons && (
-                      <div className="p-2.5 rounded-lg bg-amber-500/5 border border-amber-500/20 text-amber-800 dark:text-amber-300">
+                      <div className="p-2.5 rounded-lg bg-amber-500/5 border border-amber-500/20 text-amber-600 dark:text-amber-600">
                         <span className="font-semibold block mb-0.5">{t('investments.risksToMonitor')}</span>
                         <p className="whitespace-pre-line leading-relaxed">{thesis.risksAndCons}</p>
                       </div>

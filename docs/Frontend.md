@@ -23,7 +23,7 @@ pnpm install
 pnpm dev
 ```
 
-Frontend dev server runs at `http://localhost:5173`. Proxies `/api` and `/oauth2` to `http://localhost:8080` via Vite proxy config.
+Frontend dev server runs at `http://localhost:5173`. Proxies `/api` to `SALDO_API_URL` (`http://localhost:8080` by default) via Vite proxy config.
 
 ## TypeScript config
 
@@ -36,11 +36,11 @@ Frontend dev server runs at `http://localhost:5173`. Proxies `/api` and `/oauth2
 
 ### Auth flow
 
-1. Redirect to `/oauth2/authorization/google` (Spring handles OAuth2)
-2. Spring redirects to `/auth/callback?token=<jwt>`
-3. `AuthCallbackPage` stores token in localStorage → calls `GET /api/users/me` → sets Zustand state
-4. `axios.ts` injects `Authorization: Bearer <token>` on every request
-5. On 401, the interceptor calls `POST /api/auth/refresh` and retries all queued requests with the new token; on refresh failure, clears state and redirects to `/login`
+1. `LoginPage` posts email and password to `/api/v1/auth/login`. The first account is created there too; after it, registration is closed unless `ALLOW_REGISTRATION=true`
+2. The backend answers with a JWT access token (15 min), kept only in memory, and sets a 30-day refresh token as an `HttpOnly SameSite=Lax` cookie
+3. API calls include `Authorization: Bearer <token>`
+4. On page load, on a 401 and shortly before expiry, `refreshSession()` in `axios.ts` calls `POST /api/v1/auth/refresh`. The refresh token works once, so simultaneous callers share one request
+5. If the refresh fails the user goes back to `/login`
 
 ### Data fetching
 
@@ -48,7 +48,8 @@ All server state lives in TanStack Query. Query keys follow the pattern `['resou
 
 ### Stores (Zustand)
 
-- `authStore` – current user + JWT token, bootstraps from localStorage on page load
+- `authStore` – current user
+- `entryStore` – which entry sheet is open
 - `themeStore` – light/dark/system preference, persisted to localStorage
 
 ### Forms
@@ -61,13 +62,15 @@ All server state lives in TanStack Query. Query keys follow the pattern `['resou
 src/
 ├── api/          – Axios request functions by domain
 ├── components/   – Shared UI components (shadcn/ui wrappers + app components)
+│   ├── finance/  – lines, sheets and sentence fields of the money screens
 │   ├── layout/   – AppLayout, PublicLayout
 │   └── ui/       – shadcn/ui primitives
 ├── hooks/        – Custom React hooks
 ├── i18n/         – es.ts, en.ts translations; index.ts setup
 ├── lib/          – axios.ts, utils.ts
 ├── pages/        – Route-level components
-│   ├── debts/    – CreateDebtDialog
+│   ├── entry/    – load an expense, income or transfer
+│   ├── debts/    – BalancesPage, CreateDebtDialog
 │   └── settings/ – ProfilePage, LanguagePage, ThemePage, CurrencyPage
 ├── store/        – Zustand stores
 └── types/        – Shared TypeScript types (api.ts)
@@ -78,8 +81,8 @@ src/
 - Default language: Spanish (`es`)
 - Supported: Spanish + English (`en`)
 - Language detected from `navigator.language`, overridable via Settings
-- All UI strings live in `i18n/es.ts` and `i18n/en.ts`; no hardcoded user-visible strings
+- All UI strings live in `i18n/es.ts` and `i18n/en.ts`; except the expense, planning, cards, savings and balances screens, which are Spanish only
 
 ## Theming
 
-TailwindCSS dark mode via `class` strategy. Three options: Light, Dark, System. `themeStore` applies the `dark` class to `<html>` and persists the choice.
+TailwindCSS dark mode via `class` strategy. Three options: Light, Dark (default), System. `themeStore` applies the `dark` class to `<html>` and persists the choice.

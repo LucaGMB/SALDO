@@ -6,7 +6,7 @@
 |---|---|
 | Language | Java 17 |
 | Framework | Spring Boot 3.3.4 |
-| Security | Spring Security 6 + OAuth2 Client |
+| Security | Spring Security 6 |
 | Persistence | Spring Data JPA + Hibernate 6 |
 | Database | PostgreSQL 16 |
 | File storage | MinIO (S3-compatible) |
@@ -77,10 +77,10 @@ Append-only. Written with `Propagation.REQUIRES_NEW` to survive parent transacti
 
 ## Security
 
-- JWT access token: 15 min, stored in localStorage by the frontend
+- JWT access token: 15 min, kept in memory by the frontend
 - Refresh token: 30 days, SHA-256 hash stored in DB, sent via `HttpOnly SameSite=Lax` cookie
 - Refresh token rotation: each use revokes the old token and issues a new one
-- `SessionCreationPolicy.IF_REQUIRED` (needed for OAuth2 state parameter management)
+- `SessionCreationPolicy.STATELESS`
 - CORS: configured in `CorsConfig`, `allowCredentials = true`, `Cookie` in allowed headers
 
 ## Scheduled jobs

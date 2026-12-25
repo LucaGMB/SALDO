@@ -85,12 +85,29 @@ public class Movement {
     @Column(name = "installment_number")
     private Integer installmentNumber;
 
-    @Column(name = "exchange_rate", precision = 18, scale = 8)
+    @Column(name = "exchange_rate", precision = 24, scale = 14)
     private BigDecimal exchangeRate;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "debt_id")
     private Debt debt;
+
+    @Column(name = "expense_id")
+    private UUID expenseId;
+
+    /** Pays a card statement: the spending was already recorded by each purchase. */
+    @Column(name = "card_payment", nullable = false)
+    @Builder.Default
+    private boolean cardPayment = false;
+
+    /** The income that opens a new period. */
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean salary = false;
+
+    @Column(name = "savings_percent", precision = 5, scale = 2, nullable = false)
+    @Builder.Default
+    private BigDecimal savingsPercent = BigDecimal.ZERO;
 
     @Column(nullable = false)
     @Builder.Default

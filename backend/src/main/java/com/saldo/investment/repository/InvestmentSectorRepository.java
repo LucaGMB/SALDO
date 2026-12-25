@@ -11,4 +11,6 @@ import java.util.UUID;
 public interface InvestmentSectorRepository extends JpaRepository<InvestmentSector, UUID> {
     List<InvestmentSector> findByUserOrderByCreatedAtAsc(User user);
     Optional<InvestmentSector> findByIdAndUser(UUID id, User user);
+
+    boolean existsByUser(User user);
 }

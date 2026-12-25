@@ -1,7 +1,6 @@
 import axios from 'axios'
 
 let accessToken: string | null = null
-let isRefreshing = false
 let refreshPromise: Promise<string> | null = null
 
 export function setAccessToken(token: string | null) {
@@ -27,29 +26,28 @@ function isTokenExpiringSoon(token: string): boolean {
   return Date.now() >= expiry - 60_000
 }
 
-async function doRefresh(): Promise<string> {
-  if (isRefreshing && refreshPromise) return refreshPromise
-
-  isRefreshing = true
-  refreshPromise = axios
+/** The refresh token works once, so everyone who needs a new session at the same time shares this request. */
+export function refreshSession(): Promise<string> {
+  refreshPromise ??= axios
     .post<{ accessToken: string }>('/api/v1/auth/refresh', null, { withCredentials: true })
     .then(({ data }) => {
-      const newToken = data.accessToken
-      setAccessToken(newToken)
-      api.defaults.headers.common.Authorization = `Bearer ${newToken}`
-      return newToken
-    })
-    .catch((err) => {
-      setAccessToken(null)
-      window.location.href = '/login'
-      return Promise.reject(err)
+      setAccessToken(data.accessToken)
+      return data.accessToken
     })
     .finally(() => {
-      isRefreshing = false
       refreshPromise = null
     })
-
   return refreshPromise
+}
+
+async function doRefresh(): Promise<string> {
+  try {
+    return await refreshSession()
+  } catch (err) {
+    setAccessToken(null)
+    window.location.href = '/login'
+    throw err
+  }
 }
 
 const api = axios.create({
@@ -75,7 +73,8 @@ api.interceptors.response.use(
 
     const originalRequest = error.config as typeof error.config & { _retry?: boolean }
 
-    if (error.response?.status !== 401 || originalRequest._retry) {
+    // Without a session there is nothing to renew: it is a wrong password.
+    if (error.response?.status !== 401 || originalRequest._retry || !originalRequest.headers?.Authorization) {
       return Promise.reject(error)
     }
 

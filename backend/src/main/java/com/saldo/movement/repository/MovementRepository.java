@@ -1,5 +1,6 @@
 package com.saldo.movement.repository;
 
+import com.saldo.debt.model.Debt;
 import com.saldo.movement.model.Movement;
 import com.saldo.movement.model.MovementType;
 import com.saldo.user.model.User;
@@ -42,6 +43,18 @@ public interface MovementRepository extends JpaRepository<Movement, UUID> {
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate
     );
+
+    Optional<Movement> findFirstByExpenseId(UUID expenseId);
+
+    List<Movement> findByDebt(Debt debt);
+
+    Optional<Movement> findFirstByUserAndSalaryTrueOrderByDateDesc(User user);
+
+    /** Income and moves into savings accounts, in the order they happened. */
+    @Query("SELECT m FROM Movement m LEFT JOIN m.destinationAccount d WHERE m.user = :user AND m.currency = :currency " +
+           "AND ((m.type = 'INCOME' AND m.debt IS NULL) OR (m.type = 'TRANSFER' AND d.savings = true)) " +
+           "ORDER BY m.date, m.createdAt")
+    List<Movement> findSavingsHistory(@Param("user") User user, @Param("currency") String currency);
 
     @Query("SELECT m FROM Movement m WHERE m.user = :user AND m.deleted = false AND (m.account.id = :accountId OR m.destinationAccount.id = :accountId)")
     List<Movement> findAllActiveByAccount(@Param("user") User user, @Param("accountId") UUID accountId);

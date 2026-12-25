@@ -15,12 +15,15 @@ import com.saldo.invitation.model.InvitationStatus;
 import com.saldo.invitation.repository.InvitationRepository;
 import com.saldo.market.model.MarketQuote;
 import com.saldo.market.repository.MarketQuoteRepository;
+import com.saldo.payment.repository.PaymentRepository;
+import com.saldo.payment.service.BalanceCalculator;
 import com.saldo.user.model.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -39,6 +42,8 @@ class DashboardServiceTest {
     @Mock private DebtRepository debtRepository;
     @Mock private InvitationRepository invitationRepository;
     @Mock private MarketQuoteRepository marketQuoteRepository;
+    @Mock private PaymentRepository paymentRepository;
+    @Spy private BalanceCalculator balanceCalculator;
     @Mock private SecurityUtils securityUtils;
 
     @InjectMocks
@@ -63,7 +68,7 @@ class DashboardServiceTest {
         when(securityUtils.getCurrentUser()).thenReturn(currentUser);
         when(accountRepository.findByUserAndArchivedFalseOrderByCreatedAtAsc(currentUser)).thenReturn(List.of());
         when(portfolioHoldingRepository.findByUserOrderByCreatedAtDesc(currentUser)).thenReturn(List.of());
-        when(debtRepository.findActiveAndFutureForUser(currentUser)).thenReturn(List.of());
+        when(debtRepository.findOutstanding(currentUser)).thenReturn(List.of());
         when(debtRepository.findAllForUserByStatus(currentUser, DebtStatus.VENCIDA)).thenReturn(List.of());
         when(invitationRepository.countByStatusAndInvitedEmailOrInvitedUser(
                 InvitationStatus.PENDIENTE, currentUser.getEmail(), currentUser.getId())).thenReturn(0L);
@@ -90,7 +95,7 @@ class DashboardServiceTest {
         Debt owedUsd = debt(currentUser, otherUser, "500", "USD", DebtStatus.ACTIVA);
         Debt owedArs = debt(currentUser, otherUser, "100000", "ARS", DebtStatus.VENCIDA);
         Debt iOweUsd = debt(otherUser, currentUser, "200", "USD", DebtStatus.ACTIVA);
-        when(debtRepository.findActiveAndFutureForUser(currentUser))
+        when(debtRepository.findOutstanding(currentUser))
                 .thenReturn(List.of(owedUsd, owedArs, iOweUsd));
         when(debtRepository.findAllForUserByStatus(currentUser, DebtStatus.VENCIDA)).thenReturn(List.of(owedArs));
         when(invitationRepository.countByStatusAndInvitedEmailOrInvitedUser(

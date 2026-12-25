@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saldo, propuesta A: El camino al cobro</title>
+<style>
+:root {
+  --papel: #f5f5fb; --hoja: #fff; --tinta: #231942; --suave: #5f5878; --linea: #dcd9ea;
+  --libre: #1f7f5f; --ahorro: #6c4ab6; --comprometido: #c9571a;
+}
+* { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
+body { background: var(--papel); color: var(--tinta); font: 1.125rem/1.4 "Linux Biolinum O", "Linux Biolinum", Optima, Candara, sans-serif; font-variant-numeric: lining-nums tabular-nums; padding-bottom: 6rem }
+button, input, select { font: inherit; color: inherit }
+button { cursor: pointer; background: none; border: 0 }
+:focus-visible { outline: 3px solid var(--ahorro); outline-offset: 2px }
+h1, h2 { font-weight: 700; line-height: 1.15; text-wrap: balance }
+h2 { font-size: 1.375rem }
+ul { list-style: none; padding: 0 }
+p, .suave { color: var(--suave) }
+main { max-width: 68rem; margin: auto; padding: 1.25rem }
+.marca { font-size: 1.5rem; font-weight: 700 }
+.cabecera { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1.75rem }
+
+.principal h1 { font-size: 1.25rem; font-weight: 400 }
+.principal strong { display: block; font-size: clamp(3.5rem, 17vw, 7rem); line-height: 1; letter-spacing: -.02em; color: var(--libre) }
+.despues { margin-top: .75rem; color: var(--tinta); max-width: 34rem }
+.despues b { color: var(--comprometido) }
+.grafico { position: relative; margin: 1.5rem -1.25rem 0; touch-action: pan-y }
+.grafico svg { display: block; width: 100% }
+.grafico text { font-size: 1rem }
+.ejes { display: flex; justify-content: space-between; padding-top: .5rem }
+.lectura { min-height: 3rem }
+
+.zonas { display: grid; gap: 2.75rem; margin-top: 2.5rem }
+.titulo { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding-bottom: .5rem; border-bottom: 2px solid var(--tinta) }
+.titulo b { font-size: 1.375rem }
+.fila { display: flex; justify-content: space-between; gap: 1rem; padding: .7rem 0; border-bottom: 1px solid var(--linea) }
+.fila span:first-child { min-width: 0; overflow-wrap: anywhere }
+.fila small { display: block; font-weight: 400; font-size: 1rem; color: var(--suave) }
+.fila > b { white-space: nowrap }
+.entra { color: var(--libre) }
+.modos { display: flex; gap: .5rem; margin: .75rem 0 .25rem }
+.modos button { padding: .5rem .9rem; border-radius: 2rem; min-height: 2.75rem }
+.modos [aria-pressed=true] { background: var(--tinta); color: #fff }
+.barra { padding: .5rem 0 }
+.barra div { display: flex; justify-content: space-between }
+.barra i { display: block; height: .5rem; margin-top: .25rem; background: var(--tinta); border-radius: 0 4px 4px 0 }
+.pasos { display: flex; gap: 3px; margin-top: .4rem }
+.pasos i { flex: 1; height: .6rem; max-width: 1.5rem; background: var(--linea); border-radius: 2px }
+.pasos .paga { background: var(--tinta) }
+
+nav { position: fixed; inset: auto 0 0; z-index: 2; display: grid; grid-template-columns: 1fr 1fr 4.5rem 1fr 1fr; align-items: center; background: var(--hoja); border-top: 1px solid var(--linea); padding: .25rem .25rem max(.25rem, env(safe-area-inset-bottom)) }
+nav button { min-height: 3.25rem; font-size: 1rem; color: var(--suave) }
+nav [aria-current] { color: var(--tinta); font-weight: 700 }
+nav .cargar { width: 3.75rem; height: 3.75rem; margin: -1.75rem auto 0; border-radius: 50%; background: var(--tinta); color: #fff; font-size: 2rem; line-height: 1 }
+nav .cargar span { display: none }
+
+dialog { border: 0; color: inherit; background: var(--hoja); width: 100%; max-width: none; max-height: 94dvh; margin: auto 0 0; padding: 0; border-radius: 1.25rem 1.25rem 0 0 }
+dialog::backdrop { background: rgb(35 25 66 / .55) }
+form { padding: 1.25rem; display: grid; gap: 1.25rem }
+.alto { display: flex; justify-content: space-between; align-items: center }
+.alto button { min-height: 2.75rem; padding: 0 .5rem; color: var(--suave) }
+.monto { display: flex; align-items: baseline; font-size: 3.25rem; font-weight: 700; border-bottom: 2px solid var(--tinta) }
+.monto input { width: 100%; border: 0; background: none; font-weight: 700; padding: 0 .25rem; outline-offset: 4px }
+label.campo { display: grid; gap: .25rem }
+.campo input, .campo select { min-height: 3rem; padding: 0 .75rem; border: 1px solid #8b84a3; border-radius: .5rem; background: var(--hoja); width: 100% }
+fieldset { border: 0; padding: 0; min-width: 0 }
+legend { padding: 0 0 .4rem }
+.opciones { display: flex; flex-wrap: wrap; gap: .5rem }
+.opciones label { position: relative }
+.opciones input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
+.opciones span { display: grid; place-items: center; min-height: 2.75rem; padding: 0 1rem; border: 1px solid #8b84a3; border-radius: 2rem }
+.opciones input:checked + span { background: var(--tinta); border-color: var(--tinta); color: #fff }
+.opciones input:focus-visible + span { outline: 3px solid var(--ahorro); outline-offset: 2px }
+.compartir { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem }
+.compartir input { width: 1.5rem; height: 1.5rem; accent-color: var(--tinta) }
+.efecto { line-height: 1.3 }
+.efecto p { color: var(--tinta) }
+.cambio { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 .6rem; margin-top: .35rem }
+.cambio b { font-size: 1.75rem; color: var(--libre) }
+.cambio b.falta { color: #a83212 }
+.pie { position: sticky; bottom: 0; display: grid; gap: .75rem; margin: 0 -1.25rem -1.25rem; padding: .75rem 1.25rem 1.25rem; background: var(--hoja); border-top: 1px solid var(--linea) }
+.guardar { min-height: 3.5rem; border-radius: .75rem; background: var(--tinta); color: #fff; font-weight: 700; font-size: 1.25rem }
+.ejemplos { border-top: 1px solid var(--linea); padding-top: .75rem; color: var(--suave) }
+.ejemplos button { min-height: 2.75rem; margin-right: 1rem; text-decoration: underline; text-underline-offset: 3px }
+[data-aviso] { position: fixed; z-index: 3; bottom: 6.5rem; left: 50%; translate: -50%; width: max-content; max-width: 90vw; padding: .75rem 1.25rem; border-radius: 2rem; background: var(--tinta); color: #fff; opacity: 0; pointer-events: none }
+dialog [data-aviso] { bottom: auto; top: 1rem }
+[data-aviso][data-visible] { opacity: 1 }
+
+@media (min-width: 60rem) {
+  body { padding: 0 0 0 13rem }
+  main { padding: 2rem 3rem 4rem }
+  .cabecera { justify-content: end }
+  .cabecera .marca { position: fixed; z-index: 3; top: 2rem; left: 2rem }
+  .grafico { margin-inline: 0 }
+  .zonas { grid-template-columns: 1fr 1fr; gap: 3rem 4rem }
+  nav { inset: 0 auto 0 0; width: 13rem; grid-template-columns: 1fr; align-content: start; gap: .25rem; padding: 5.5rem 1rem; border: 0; border-right: 1px solid var(--linea) }
+  nav button { text-align: left; padding: 0 1rem; font-size: 1.125rem }
+  nav .cargar { order: -1; width: auto; height: 3.25rem; margin: 0 0 1rem; border-radius: .75rem; font-size: 1.125rem; text-align: center }
+  nav .cargar i { display: none } nav .cargar span { display: inline }
+  dialog { width: 29rem; height: 100dvh; max-height: none; margin: 0 0 0 auto; border-radius: 0 }
+  form { padding: 2rem; min-height: 100%; align-content: start; grid-auto-rows: max-content }
+  .pie { margin: 0 -2rem -2rem; padding: 1rem 2rem 2rem }
+  [data-aviso] { bottom: 2rem }
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="cabecera"><span class="marca">Saldo</span><span class="suave" id="hoy"></span></div>
+  <section class="principal">
+    <h1 id="titular"></h1>
+    <p class="despues" id="despues"></p>
+    <div class="grafico" id="grafico"></div>
+    <div class="ejes"><span>Hoy</span><span id="eje-cobro"></span></div>
+    <p class="lectura" id="lectura"></p>
+  </section>
+  <div class="zonas" id="zonas"></div>
+</main>
+
+<nav aria-label="Secciones">
+  <button aria-current="page">Inicio</button>
+  <button data-pendiente>Movimientos</button>
+  <button class="cargar" data-cargar aria-label="Cargar gasto"><i aria-hidden="true" style="font-style:normal">+</i><span>Cargar gasto</span></button>
+  <button data-pendiente>Cuentas</button>
+  <button data-pendiente>Deudas</button>
+</nav>
+<div data-aviso role="status"></div>
+
+<dialog aria-labelledby="t-cargar">
+  <form novalidate>
+    <div class="alto"><h2 id="t-cargar">Cargar gasto</h2><button type="button" data-cerrar>Cancelar</button></div>
+    <label><span class="suave">¿Cuánto fue?</span>
+      <span class="monto">$<input name="monto" inputmode="decimal" autocomplete="off" placeholder="0"></span></label>
+    <label class="campo">¿En qué?<input name="desc" autocomplete="off"></label>
+    <label class="campo">Categoría<select name="categoria"><option>Comida<option>Salidas<option>Casa<option>Transporte<option>Compras<option>Otros</select></label>
+    <label class="compartir"><input type="checkbox" name="compartido" value="si"> Lo compartí con alguien</label>
+    <fieldset data-si="compartido"><legend>¿Con quién?</legend><div class="opciones">
+      <label><input type="checkbox" name="gente" value="Ana"><span>Ana</span></label>
+      <label><input type="checkbox" name="gente" value="Beto"><span>Beto</span></label>
+      <label><input type="checkbox" name="gente" value="Caro"><span>Caro</span></label></div></fieldset>
+    <fieldset data-si="compartido"><legend>¿Quién pagó?</legend><div class="opciones">
+      <label><input type="radio" name="pago" value="yo" checked><span>Yo</span></label>
+      <label><input type="radio" name="pago" value="Ana"><span>Ana</span></label>
+      <label><input type="radio" name="pago" value="Beto"><span>Beto</span></label>
+      <label><input type="radio" name="pago" value="Caro"><span>Caro</span></label></div></fieldset>
+    <fieldset data-si="yo-pago"><legend>¿Con qué pagaste?</legend><div class="opciones">
+      <label><input type="radio" name="medio" value="Mercado Pago" checked><span>Mercado Pago</span></label>
+      <label><input type="radio" name="medio" value="Tarjeta"><span>Tarjeta</span></label>
+      <label><input type="radio" name="medio" value="Banco"><span>Banco</span></label>
+      <label><input type="radio" name="medio" value="Efectivo"><span>Efectivo</span></label></div></fieldset>
+    <label class="campo" data-si="tarjeta">Cuotas<select name="cuotas"><option value="1">1 pago<option value="3">3 cuotas<option value="6">6 cuotas<option value="12">12 cuotas</select></label>
+    <div class="ejemplos">Ejemplos para probar el diseño<br>
+      <button type="button" data-ejemplo="cena">Cena entre tres</button><button type="button" data-ejemplo="televisor">Televisor en 12</button><button type="button" data-ejemplo="ana">Pagó Ana</button></div>
+    <div class="pie"><div class="efecto" aria-live="polite" id="efecto"></div>
+    <button class="guardar">Guardar gasto</button></div>
+  </form>
+</dialog>
+
+<script src="comun.js"></script>
+<script>
+const $ = (id) => document.getElementById(id)
+let modo = 'categorias'
+
+const fila = (nombre, detalle, monto, clase = '') =>
+  `<li class="fila"><span>${esc(nombre)}${detalle ? `<small>${esc(detalle)}</small>` : ''}</span><b class="${clase}">${monto}</b></li>`
+const zona = (titulo, total, cuerpo) =>
+  `<section><div class="titulo"><h2>${titulo}</h2><b>${total}</b></div>${cuerpo}</section>`
+
+function saldoEnDia(dia) {
+  return cuentaLibre().hay - sumar(estado.vencimientos.filter((v) => v.dia <= dia))
+}
+
+function dibujarGrafico() {
+  const c = cuentaLibre(), caja = $('grafico'), w = caja.clientWidth, h = w < 600 ? 270 : 320
+  const x = (d) => (d / DIAS_AL_COBRO) * w
+  const y = (v) => 10 + (1 - v / c.hay) * (h - 10)
+  const fin = saldoEnDia(DIAS_AL_COBRO), libre = Math.max(0, c.libre)
+  const techo = fin - libre
+  let camino = `M0 ${y(fin)}V${y(c.hay)}`, saldo = c.hay
+  for (const v of [...estado.vencimientos].sort((a, b) => a.dia - b.dia)) {
+    camino += `H${x(v.dia) + (v.dia ? 0 : 5)}`
+    saldo -= v.monto
+    camino += `V${y(saldo)}`
+  }
+  camino += `H${w}V${y(fin)}Z`
+  const tx = w < 600 ? 20 : 24
+  caja.innerHTML = `<svg viewBox="0 0 ${w} ${h}" height="${h}" role="img" aria-label="De ${pesos(c.hay)} que tenés hoy, ${pesos(c.vence)} vencen antes del cobro, ${pesos(c.ahorro)} son ahorro y ${pesos(c.libre)} quedan libres.">
+    <path d="${camino}" fill="var(--comprometido)"/>
+    <rect y="${y(fin) + 2}" width="${w}" height="${Math.max(0, y(techo) - y(fin) - 2)}" fill="var(--libre)"/>
+    <rect y="${y(techo) + 2}" width="${w}" height="${Math.max(0, h - y(techo) - 2)}" fill="var(--ahorro)"/>
+    <text x="${w - tx}" y="${y(c.hay) + 26}" text-anchor="end" fill="var(--tinta)">Vence antes de cobrar <tspan font-weight="700">${pesos(c.vence)}</tspan></text>
+    <text x="${tx}" y="${(y(fin) + y(techo)) / 2 + 6}" fill="#fff">Libre <tspan font-weight="700">${pesos(c.libre)}</tspan></text>
+    <text x="${tx}" y="${(y(techo) + h) / 2 + 6}" fill="#fff">Ahorro, ${estado.ahorroPorcentaje}% de lo que entró <tspan font-weight="700">${pesos(c.ahorro)}</tspan></text>
+    <line id="cursor" y1="0" y2="${h}" stroke="var(--tinta)" stroke-width="2" visibility="hidden"/>
+  </svg>`
+}
+const reposo = 'Tocá el gráfico para ver cuánto te queda cada día.'
+function leerDia(ev) {
+  const r = $('grafico').getBoundingClientRect()
+  const d = Math.min(DIAS_AL_COBRO, Math.max(0, Math.round(((ev.clientX - r.left) / r.width) * DIAS_AL_COBRO)))
+  const px = Math.min(r.width - 1, Math.max(1, (d / DIAS_AL_COBRO) * r.width))
+  const cursor = $('cursor')
+  cursor.setAttribute('x1', px); cursor.setAttribute('x2', px); cursor.setAttribute('visibility', 'visible')
+  const fecha = new Date(2026, 4, 18 + d).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' })
+  const pagos = estado.vencimientos.filter((v) => v.dia === d).map((v) => `${v.nombre}, ${pesos(v.monto)}`)
+  $('lectura').textContent = `${fecha}: te quedarían ${pesos(saldoEnDia(d))} en las cuentas.${pagos.length ? ` Vence ${unir(pagos)}.` : ''}`
+}
+$('grafico').addEventListener('pointermove', leerDia)
+$('grafico').addEventListener('pointerdown', leerDia)
+$('grafico').addEventListener('pointerleave', () => { $('cursor').setAttribute('visibility', 'hidden'); $('lectura').textContent = reposo })
+
+function dibujar() {
+  const c = cuentaLibre(), e = estado, gasto = Object.values(e.categorias).reduce((a, b) => a + b)
+  $('hoy').textContent = HOY
+  $('titular').innerHTML = `Hasta el ${COBRO} tenés libres <strong>${pesos(c.libre)}</strong>`
+  $('despues').innerHTML = `Del próximo sueldo ya tenés comprometidos <b>${pesos(e.proximoSueldo)}</b>, que vencen el 10 de junio.`
+  $('eje-cobro').textContent = `Cobrás el ${COBRO}`
+  $('lectura').textContent = reposo
+  dibujarGrafico()
+  const reparto = Object.entries(e[modo]).sort((a, b) => b[1] - a[1]), mayor = reparto[0][1]
+  $('zonas').innerHTML =
+    zona('Antes de cobrar', pesos(c.vence), `<ul>${e.vencimientos.map((v) => fila(v.nombre, v.fecha, pesos(v.monto))).join('')}</ul>`) +
+    zona('Plata de hoy', pesos(c.hay), `<ul>${e.cuentas.map((x) => fila(x.nombre, '', pesos(x.saldo))).join('')}</ul>`) +
+    zona('Gastaste este mes', pesos(gasto), `<div class="modos"><button data-modo="categorias" aria-pressed="${modo === 'categorias'}">En qué</button><button data-modo="medios" aria-pressed="${modo === 'medios'}">Con qué pagaste</button></div>
+      <ul>${reparto.map(([n, m]) => `<li class="barra"><div><span>${esc(n)}</span><b>${pesos(m)}</b></div><i style="width:${(m / mayor) * 100}%"></i></li>`).join('')}</ul>`) +
+    zona('Cuotas en curso', '', `<ul>${e.cuotas.map((q) => `<li class="fila"><span style="flex:1">${esc(q.nombre)}<small>Compra de ${pesos(q.total)}. Pagaste ${q.pagadas}, faltan ${q.cantidad - q.pagadas}</small>
+      <span class="pasos" aria-hidden="true">${Array.from({ length: q.cantidad }, (_, i) => `<i class="${i < q.pagadas ? 'paga' : ''}"></i>`).join('')}</span></span><b>${pesos(Math.floor((q.total * 100) / q.cantidad) / 100)}<small>por mes</small></b></li>`).join('')}</ul>`) +
+    zona('Te deben', pesos(sumar(e.meDeben)), `<ul>${e.meDeben.map((d) => fila(d.nombre, d.detalle, pesos(d.monto))).join('')}</ul><p style="padding-top:.6rem">No suma a tu libre hasta que entre.</p>`) +
+    zona('Debés', pesos(sumar(e.debo)), `<ul>${e.debo.map((d) => fila(d.nombre, d.detalle, pesos(d.monto))).join('')}</ul><p style="padding-top:.6rem">Ya está restado de tu libre.</p>`) +
+    zona('Últimos movimientos', '', `<ul>${e.movimientos.slice(0, 5).map((m) => fila(m.nombre, m.detalle, m.monto > 0 ? '+' + pesos(m.monto) : pesos(m.monto), m.monto > 0 ? 'entra' : '')).join('')}</ul>`)
+}
+document.addEventListener('click', (ev) => {
+  const m = ev.target.dataset?.modo
+  if (m) { modo = m; dibujar(); document.querySelector(`[data-modo=${m}]`).focus() }
+})
+addEventListener('resize', dibujarGrafico)
+
+conectar({
+  dibujar,
+  mostrarEfecto({ antes, despues, frases }) {
+    $('efecto').innerHTML = (frases.length ? frases.map((f) => `<p>${esc(f)}</p>`).join('') : '<p>Escribí el monto y te muestro cómo queda tu libre.</p>') +
+      `<div class="cambio"><span>${antes === despues ? 'Tu libre sigue en' : `Tu libre pasa de ${pesos(antes)} a`}</span><b class="${despues < 0 ? 'falta' : ''}">${pesos(despues)}</b></div>`
+  },
+})
+</script>
+</body>
+</html>

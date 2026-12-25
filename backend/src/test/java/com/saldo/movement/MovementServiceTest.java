@@ -14,6 +14,8 @@ import com.saldo.movement.model.Movement;
 import com.saldo.movement.model.MovementType;
 import com.saldo.movement.repository.MovementRepository;
 import com.saldo.movement.service.MovementService;
+import com.saldo.expense.service.SpendingService;
+import com.saldo.payment.repository.PaymentRepository;
 import com.saldo.user.model.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,6 +42,8 @@ class MovementServiceTest {
     @Mock private MovementRepository movementRepository;
     @Mock private AccountRepository accountRepository;
     @Mock private CategoryRepository categoryRepository;
+    @Mock private PaymentRepository paymentRepository;
+    @Mock private SpendingService spendingService;
     @Mock private SecurityUtils securityUtils;
 
     @InjectMocks
@@ -82,7 +86,7 @@ class MovementServiceTest {
     void createExpense_deductsFromAccountBalance() {
         when(securityUtils.getCurrentUser()).thenReturn(user);
         when(accountRepository.findByIdAndUser(account.getId(), user)).thenReturn(Optional.of(account));
-        when(categoryRepository.findById(category.getId())).thenReturn(Optional.of(category));
+        when(categoryRepository.findAvailable(category.getId(), user)).thenReturn(Optional.of(category));
         when(movementRepository.save(any(Movement.class))).thenAnswer(inv -> inv.getArgument(0));
 
         CreateMovementRequest req = new CreateMovementRequest(
@@ -219,6 +223,8 @@ class MovementServiceTest {
                 .build();
 
         when(movementRepository.findByUserAndDateBetween(user, start, end)).thenReturn(List.of(m1, m2));
+        when(spendingService.between(user, start, end)).thenReturn(List.of(
+                new SpendingService.Spent("Alimentación", "Banco Galicia", "ARS", new BigDecimal("40000.00"))));
 
         MovementStatsDto stats = movementService.getStats(start, end);
 

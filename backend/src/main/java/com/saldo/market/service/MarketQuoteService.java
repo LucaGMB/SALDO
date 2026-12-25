@@ -83,7 +83,6 @@ public class MarketQuoteService {
                         .bidPrice(price.multiply(new BigDecimal("0.99")))
                         .askPrice(price.multiply(new BigDecimal("1.01")))
                         .currency(symbol.equals("BTC") ? "USD" : "ARS")
-                        .variation24h(BigDecimal.ZERO)
                         .updatedAt(OffsetDateTime.now())
                         .build();
                 marketQuoteRepository.save(q);
@@ -135,7 +134,7 @@ public class MarketQuoteService {
                         BigDecimal venta = item.path("venta").decimalValue();
                         BigDecimal compra = item.path("compra").decimalValue();
 
-                        saveOrUpdateQuote("DOLAR_API", symbol, "Dólar " + name, venta, compra, venta, "ARS", BigDecimal.ZERO);
+                        saveOrUpdateQuote("DOLAR_API", symbol, "Dólar " + name, venta, compra, venta, "ARS", null);
                     }
                 }
             }
@@ -160,7 +159,7 @@ public class MarketQuoteService {
                 JsonNode root = objectMapper.readTree(response.body());
                 if (root.has("ask")) {
                     BigDecimal price = root.path("ask").decimalValue();
-                    saveOrUpdateQuote("CRIPTO_YA", "BTC", "Bitcoin (USD)", price, root.path("bid").decimalValue(), price, "USD", BigDecimal.ZERO);
+                    saveOrUpdateQuote("CRIPTO_YA", "BTC", "Bitcoin (USD)", price, root.path("bid").decimalValue(), price, "USD", null);
                 }
             }
         } catch (Exception e) {
@@ -204,7 +203,7 @@ public class MarketQuoteService {
         quote.setBidPrice(bid != null ? bid : price);
         quote.setAskPrice(ask != null ? ask : price);
         quote.setCurrency(currency);
-        quote.setVariation24h(var24h != null ? var24h : BigDecimal.ZERO);
+        quote.setVariation24h(var24h);
         quote.setUpdatedAt(OffsetDateTime.now());
         marketQuoteRepository.save(quote);
     }

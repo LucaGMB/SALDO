@@ -250,6 +250,7 @@ export interface AuthResponse {
 
 export interface AuthStatusResponse {
   hasUsers: boolean
+  registrationOpen: boolean
 }
 
 export interface LoginPayload {
@@ -282,6 +283,7 @@ export interface AccountDto {
   color?: string | null
   icon?: string | null
   includeInNetWorth: boolean
+  savings: boolean
   archived: boolean
   createdAt: string
   updatedAt: string
@@ -295,6 +297,7 @@ export interface CreateAccountPayload {
   color?: string
   icon?: string
   includeInNetWorth?: boolean
+  savings?: boolean
 }
 
 export interface UpdateAccountPayload {
@@ -305,6 +308,7 @@ export interface UpdateAccountPayload {
   color?: string
   icon?: string
   includeInNetWorth?: boolean
+  savings?: boolean
   archived?: boolean
 }
 
@@ -378,6 +382,7 @@ export interface CreateMovementPayload {
   installmentNumber?: number | null
   exchangeRate?: number | null
   debtId?: string | null
+  salary?: boolean
 }
 
 export interface UpdateMovementPayload {
@@ -392,6 +397,7 @@ export interface UpdateMovementPayload {
   description?: string
   notes?: string | null
   exchangeRate?: number | null
+  salary?: boolean
 }
 
 export interface MovementStatsDto {
@@ -399,34 +405,6 @@ export interface MovementStatsDto {
   totalExpenseByCurrency: Record<string, number>
   netCashFlowByCurrency: Record<string, number>
   expensesByCategory: Record<string, number>
-}
-
-// Split Expenses
-export interface SplitParticipantRequest {
-  contactId?: string | null
-  isCurrentUser: boolean
-  amount: number
-  owesCurrentUser?: boolean
-}
-
-export interface SplitExpenseRequest {
-  title: string
-  totalAmount: number
-  currency: string
-  date?: string
-  paidByContactId?: string | null
-  accountId?: string | null
-  cardId?: number | null
-  categoryId?: string | null
-  installments?: number | null
-  firstDueDate?: string | null
-  participants: SplitParticipantRequest[]
-}
-
-export interface SplitExpenseResultDto {
-  movementId: string | null
-  createdDebtIds: string[]
-  summary: string
 }
 
 export interface DebtCompensationRequest {

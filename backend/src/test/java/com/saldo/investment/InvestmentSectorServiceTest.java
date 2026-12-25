@@ -9,6 +9,7 @@ import com.saldo.investment.repository.PortfolioHoldingRepository;
 import com.saldo.investment.service.InvestmentSectorService;
 import com.saldo.market.service.MarketQuoteService;
 import com.saldo.user.model.User;
+import com.saldo.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,6 +40,9 @@ class InvestmentSectorServiceTest {
 
     @Mock
     private MarketQuoteService marketQuoteService;
+
+    @Mock
+    private UserRepository userRepository;
 
     @InjectMocks
     private InvestmentSectorService sectorService;

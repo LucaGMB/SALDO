@@ -77,7 +77,7 @@ class AccountServiceTest {
         when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
 
         CreateAccountRequest req = new CreateAccountRequest(
-                "Efectivo Billetera", AccountType.CASH, "ARS", new BigDecimal("5000"), "#10B981", "Wallet", true
+                "Efectivo Billetera", AccountType.CASH, "ARS", new BigDecimal("5000"), "#10B981", "Wallet", true, null
         );
 
         AccountDto result = accountService.create(req);
@@ -95,7 +95,7 @@ class AccountServiceTest {
         when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
 
         UpdateAccountRequest req = new UpdateAccountRequest(
-                "Galicia CA", AccountType.BANK, "ARS", new BigDecimal("12000.00"), null, null, null, null
+                "Galicia CA", AccountType.BANK, "ARS", new BigDecimal("12000.00"), null, null, null, null, null
         );
 
         AccountDto result = accountService.update(account.getId(), req);

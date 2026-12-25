@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect, useRef } from 'react'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Search, CreditCard, Repeat, ChevronDown, ChevronRight, ChevronsUpDown, Split, ArrowLeftRight } from 'lucide-react'
+import { Plus, Search, CreditCard, Repeat, ChevronDown, ChevronRight, ChevronsUpDown, ArrowLeftRight } from 'lucide-react'
 import { listDebts, listInstallments } from '@/api/debts'
 import { updateMe } from '@/api/users'
 import { useAuthStore } from '@/store/authStore'
@@ -18,13 +18,11 @@ import {
 } from '@/components/ui/select'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Progress } from '@/components/ui/progress'
 import { DebtStatusBadge } from '@/components/DebtStatusBadge'
 import { CurrencyAmount } from '@/components/CurrencyAmount'
 import { ListSkeleton } from '@/components/LoadingSkeleton'
 import { EmptyState } from '@/components/EmptyState'
 import { CreateDebtDialog } from '@/pages/debts/CreateDebtDialog'
-import { SplitExpenseDialog } from '@/pages/debts/SplitExpenseDialog'
 import { CompensateDebtsDialog } from '@/pages/debts/CompensateDebtsDialog'
 import { format } from 'date-fns'
 import { parseLocalDate } from '@/lib/utils'
@@ -106,7 +104,6 @@ export default function DebtsPage() {
   const [sortValue, setSortValue] = useState('updatedAt,desc')
   const [page, setPage] = useState(0)
   const [createOpen, setCreateOpen] = useState(false)
-  const [splitOpen, setSplitOpen] = useState(false)
   const [compensateOpen, setCompensateOpen] = useState(false)
   const [expandedParents, setExpandedParents] = useState<Set<string>>(new Set())
 
@@ -174,10 +171,6 @@ export default function DebtsPage() {
           <Button variant="outline" onClick={() => setCompensateOpen(true)}>
             <ArrowLeftRight className="h-4 w-4 mr-1.5" />
             {t('debts.compensate.button', 'Compensar')}
-          </Button>
-          <Button variant="outline" onClick={() => setSplitOpen(true)}>
-            <Split className="h-4 w-4 mr-1.5" />
-            {t('debts.split.button', 'Dividir Gasto')}
           </Button>
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4 mr-1.5" />
@@ -355,16 +348,6 @@ export default function DebtsPage() {
                       )}
                     </div>
                   </div>
-
-                  {/* Mini progress bar for active/partially paid debts */}
-                  {(debt.status === 'ACTIVA' || debt.status === 'PARCIALMENTE_PAGADA') && (
-                    <div className="mt-2 space-y-0.5">
-                      <Progress
-                        value={0}
-                        className="h-1 opacity-30"
-                      />
-                    </div>
-                  )}
                 </CardContent>
               </Card>
               {isInstallmentParent && isExpanded && (
@@ -402,7 +385,6 @@ export default function DebtsPage() {
       )}
 
       <CreateDebtDialog open={createOpen} onOpenChange={setCreateOpen} />
-      <SplitExpenseDialog open={splitOpen} onOpenChange={setSplitOpen} />
       <CompensateDebtsDialog open={compensateOpen} onOpenChange={setCompensateOpen} />
     </div>
   )

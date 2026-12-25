@@ -18,6 +18,7 @@ import com.saldo.debt.repository.DebtRepository;
 import com.saldo.movement.model.Movement;
 import com.saldo.movement.model.MovementType;
 import com.saldo.movement.repository.MovementRepository;
+import com.saldo.movement.service.MovementService;
 import com.saldo.payment.dto.CreatePaymentRequest;
 import com.saldo.payment.dto.PaymentDto;
 import com.saldo.payment.model.Payment;
@@ -43,6 +44,7 @@ public class PaymentService {
     private final DebtRepository debtRepository;
     private final AccountRepository accountRepository;
     private final MovementRepository movementRepository;
+    private final MovementService movementService;
     private final CategoryRepository categoryRepository;
     private final AttachmentRepository attachmentRepository;
     private final BalanceCalculator balanceCalculator;
@@ -82,27 +84,19 @@ public class PaymentService {
             throw new BadRequestException("Moneda inválida: " + req.currency());
         }
 
+        BigDecimal pending = balanceCalculator.calculate(debt, paymentRepository.findByDebtOrderByPaidAtAsc(debt));
+        if (req.currency().equalsIgnoreCase(debt.getOriginalCurrency()) && req.amount().compareTo(pending) > 0) {
+            throw new BadRequestException("Lo pendiente es " + pending.setScale(2, RoundingMode.HALF_UP).toPlainString()
+                    + ": no se puede registrar más que eso");
+        }
+
         Account account = null;
         if (req.accountId() != null) {
             account = accountRepository.findByIdAndUser(req.accountId(), user)
                     .orElseThrow(() -> new ResourceNotFoundException("Cuenta no encontrada"));
         }
 
-        Payment payment = Payment.builder()
-                .debt(debt)
-                .amount(req.amount())
-                .currency(req.currency().toUpperCase())
-                .exchangeRate(req.exchangeRate())
-                .paidAt(req.paidAt())
-                .description(req.description())
-                .account(account)
-                .recordedBy(user)
-                .build();
-
-        Payment saved = paymentRepository.save(payment);
-        auditService.log(user, "PAYMENT", saved.getId(), "amount",
-                null, req.amount().toPlainString(), "CREATE");
-
+        UUID movementId = null;
         if (account != null) {
             boolean isCreditor = user.getId().equals(debt.getCreditorUser() != null ? debt.getCreditorUser().getId() : null);
             MovementType movType = isCreditor ? MovementType.INCOME : MovementType.EXPENSE;
@@ -112,9 +106,7 @@ public class PaymentService {
             String counterparty = isCreditor
                     ? DebtUtils.resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact())
                     : DebtUtils.resolveParticipantName(debt.getCreditorUser(), debt.getCreditorContact());
-            String desc = (isCreditor ? "Cobro de deuda: " : "Pago de deuda: ")
-                    + (debt.getDescription() != null ? debt.getDescription() : "")
-                    + (counterparty != null && !counterparty.isBlank() ? " (" + counterparty + ")" : "");
+            String desc = DebtUtils.describeRepayment(isCreditor, counterparty, debt.getDescription());
 
             if (isCreditor) {
                 account.setCurrentBalance(account.getCurrentBalance().add(req.amount()));
@@ -135,12 +127,48 @@ public class PaymentService {
                     .debt(debt)
                     .deleted(false)
                     .build();
-            movementRepository.save(movement);
+            movementId = movementRepository.save(movement).getId();
         }
+
+        Payment payment = Payment.builder()
+                .debt(debt)
+                .amount(req.amount())
+                .currency(req.currency().toUpperCase())
+                .exchangeRate(req.exchangeRate())
+                .paidAt(req.paidAt())
+                .description(req.description())
+                .account(account)
+                .movementId(movementId)
+                .recordedBy(user)
+                .build();
+
+        Payment saved = paymentRepository.save(payment);
+        auditService.log(user, "PAYMENT", saved.getId(), "amount",
+                null, req.amount().toPlainString(), "CREATE");
 
         updateDebtStatus(debt);
 
         return toDto(saved);
+    }
+
+    /** Removes a payment recorded by mistake, together with the cash movement it created. */
+    @Transactional
+    public void undo(UUID paymentId) {
+        User user = securityUtils.getCurrentUser();
+        Payment payment = paymentRepository.findById(paymentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Pago no encontrado"));
+        Debt debt = debtRepository.findByIdForUserWithLock(payment.getDebt().getId(), user)
+                .orElseThrow(() -> new ResourceNotFoundException("Pago no encontrado"));
+        if (payment.getRecordedBy() != null && !payment.getRecordedBy().getId().equals(user.getId())) {
+            throw new BadRequestException("Este pago lo registró la otra persona");
+        }
+        if (payment.getMovementId() != null) {
+            movementRepository.findByIdAndUser(payment.getMovementId(), user).ifPresent(movementService::undo);
+        }
+        paymentRepository.delete(payment);
+        paymentRepository.flush();
+        updateDebtStatus(debt);
+        auditService.log(user, "PAYMENT", paymentId, "amount", payment.getAmount().toPlainString(), null, "DELETE");
     }
 
     @Transactional(readOnly = true)
@@ -153,7 +181,7 @@ public class PaymentService {
         return toDto(payment);
     }
 
-    private void updateDebtStatus(Debt debt) {
+    public void updateDebtStatus(Debt debt) {
         List<Payment> payments = paymentRepository.findByDebtOrderByPaidAtAsc(debt);
         BigDecimal balance = balanceCalculator.calculate(debt, payments);
 
@@ -167,6 +195,8 @@ public class PaymentService {
                 return;
             }
             newStatus = DebtStatus.PARCIALMENTE_PAGADA;
+        } else if (debt.getStatus() == DebtStatus.PAGADA || debt.getStatus() == DebtStatus.PARCIALMENTE_PAGADA) {
+            newStatus = DebtStatus.ACTIVA; // its payments were undone or its amount grew
         } else {
             return;
         }

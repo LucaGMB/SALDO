@@ -51,7 +51,7 @@ export interface CreateDebtPayload {
     interestType: string | null
     accrualFrequency: string | null
     startDate: string | null
-  }
+  } | null
   recurringConfig: {
     recurringEnabled: boolean
     frequency: string | null
@@ -59,7 +59,7 @@ export interface CreateDebtPayload {
     startDate: string | null
     endDate: string | null
     totalInstallments: number | null
-  }
+  } | null
   installmentConfig: {
     enabled: boolean
     dateMode: string
@@ -110,11 +110,6 @@ export async function deleteDebt(id: string): Promise<void> {
 
 export async function bulkPayDebts(debtIds: string[], accountId?: string | null): Promise<void> {
   await api.post('/api/v1/debts/bulk-payments', { debtIds, accountId })
-}
-
-export async function splitExpense(payload: import('@/types/api').SplitExpenseRequest): Promise<import('@/types/api').SplitExpenseResultDto> {
-  const { data } = await api.post<import('@/types/api').SplitExpenseResultDto>('/api/v1/debts/split', payload)
-  return data
 }
 
 export async function compensateDebts(payload: import('@/types/api').DebtCompensationRequest): Promise<import('@/types/api').DebtCompensationResultDto> {

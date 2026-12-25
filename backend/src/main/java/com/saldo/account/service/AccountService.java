@@ -7,6 +7,7 @@ import com.saldo.account.dto.UpdateAccountRequest;
 import com.saldo.account.model.Account;
 import com.saldo.account.repository.AccountRepository;
 import com.saldo.common.SecurityUtils;
+import com.saldo.common.exception.BadRequestException;
 import com.saldo.common.exception.ResourceNotFoundException;
 import com.saldo.movement.model.Movement;
 import com.saldo.movement.model.MovementType;
@@ -60,6 +61,7 @@ public class AccountService {
                 .color(req.color())
                 .icon(req.icon())
                 .includeInNetWorth(req.includeInNetWorth() == null || req.includeInNetWorth())
+                .savings(Boolean.TRUE.equals(req.savings()))
                 .archived(false)
                 .deleted(false)
                 .build();
@@ -84,6 +86,7 @@ public class AccountService {
         if (req.color() != null) account.setColor(req.color());
         if (req.icon() != null) account.setIcon(req.icon());
         if (req.includeInNetWorth() != null) account.setIncludeInNetWorth(req.includeInNetWorth());
+        if (req.savings() != null) account.setSavings(req.savings());
         if (req.archived() != null) account.setArchived(req.archived());
 
         return toDto(accountRepository.save(account));
@@ -94,6 +97,9 @@ public class AccountService {
         User user = securityUtils.getCurrentUser();
         Account account = accountRepository.findByIdAndUser(id, user)
                 .orElseThrow(() -> new ResourceNotFoundException("Cuenta no encontrada"));
+        if (!movementRepository.findAllActiveByAccount(user, id).isEmpty()) {
+            throw new BadRequestException("La cuenta tiene movimientos. Archivala para dejar de verla sin perder la historia");
+        }
         account.setDeleted(true);
         accountRepository.save(account);
     }
@@ -154,6 +160,7 @@ public class AccountService {
                 account.getColor(),
                 account.getIcon(),
                 account.isIncludeInNetWorth(),
+                account.isSavings(),
                 account.isArchived(),
                 account.getCreatedAt(),
                 account.getUpdatedAt()

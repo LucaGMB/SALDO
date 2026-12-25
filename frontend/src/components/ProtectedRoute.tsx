@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Navigate, Outlet } from 'react-router-dom'
-import axios from 'axios'
 import { useAuthStore } from '@/store/authStore'
 import { getMe } from '@/api/users'
-import { setAccessToken } from '@/lib/axios'
+import { refreshSession } from '@/lib/axios'
 
 export function ProtectedRoute() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
@@ -19,11 +18,8 @@ export function ProtectedRoute() {
       return
     }
 
-    axios
-      .post<{ accessToken: string }>('/api/v1/auth/refresh', null, { withCredentials: true })
-      .then(async ({ data }) => {
-        const newToken = data.accessToken
-        setAccessToken(newToken)
+    refreshSession()
+      .then(async (newToken) => {
         const me = await getMe()
         useAuthStore.getState().setAuth(newToken, me)
       })

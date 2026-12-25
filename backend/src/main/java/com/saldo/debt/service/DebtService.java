@@ -9,6 +9,7 @@ import com.saldo.category.model.Category;
 import com.saldo.category.repository.CategoryRepository;
 import com.saldo.common.DebtUtils;
 import com.saldo.common.FormatUtils;
+import com.saldo.common.Money;
 import com.saldo.common.SecurityUtils;
 import com.saldo.common.TokenUtils;
 import com.saldo.common.dto.PageResponse;
@@ -26,6 +27,7 @@ import com.saldo.invitation.repository.InvitationRepository;
 import com.saldo.movement.model.Movement;
 import com.saldo.movement.model.MovementType;
 import com.saldo.movement.repository.MovementRepository;
+import com.saldo.movement.service.MovementService;
 import com.saldo.payment.model.Payment;
 import com.saldo.payment.repository.PaymentRepository;
 import com.saldo.payment.service.BalanceCalculator;
@@ -38,7 +40,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -58,6 +59,7 @@ public class DebtService {
     private final CardRepository cardRepository;
     private final AccountRepository accountRepository;
     private final MovementRepository movementRepository;
+    private final MovementService movementService;
     private final CategoryRepository categoryRepository;
     private final AuditService auditService;
     private final InterestCalculator interestCalculator;
@@ -113,14 +115,18 @@ public class DebtService {
                 List<Debt> children = debtRepository.findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(d);
                 for (Debt child : children) {
                     if (child.getStatus() == DebtStatus.PAGADA || child.getStatus() == DebtStatus.ARCHIVADA) continue;
-                    acc.accumulateFrom(child, user);
+                    acc.accumulateFrom(child, pending(child), user);
                 }
             } else {
-                acc.accumulateFrom(d, user);
+                acc.accumulateFrom(d, pending(d), user);
             }
         }
 
         return acc.toDto();
+    }
+
+    private BigDecimal pending(Debt debt) {
+        return balanceCalculator.calculate(debt, paymentRepository.findByDebtOrderByPaidAtAsc(debt));
     }
 
     private static class StatsAccumulator {
@@ -138,14 +144,14 @@ public class DebtService {
         LocalDate nextMonthStart = today.plusMonths(1).withDayOfMonth(1);
         LocalDate nextMonthEnd = nextMonthStart.plusMonths(1).minusDays(1);
 
-        void accumulateFrom(Debt d, User user) {
+        void accumulateFrom(Debt d, BigDecimal pending, User user) {
             String currency = d.getOriginalCurrency();
             boolean isFuture = d.getStatus() == DebtStatus.FUTURA;
             boolean isOverdue = d.getStatus() == DebtStatus.VENCIDA;
             boolean isCreditor = user.getId().equals(d.getCreditorUser() != null ? d.getCreditorUser().getId() : null);
             boolean isDebtor = user.getId().equals(d.getDebtorUser() != null ? d.getDebtorUser().getId() : null);
 
-            BigDecimal amount = d.getOriginalAmount();
+            BigDecimal amount = pending;
 
             if (isFuture) {
                 futureCount++;
@@ -223,8 +229,8 @@ public class DebtService {
                 .archived(false)
                 .deleted(false);
 
-        resolveCreditor(builder, req.creditorUserId(), req.creditorContactId());
-        resolveDebtor(builder, req.debtorUserId(), req.debtorContactId());
+        resolveCreditor(builder, req.creditorUserId(), req.creditorContactId(), creator);
+        resolveDebtor(builder, req.debtorUserId(), req.debtorContactId(), creator);
 
         if (req.interestConfig() != null) builder.interestConfig(toInterestConfig(req.interestConfig()));
         if (req.recurringConfig() != null) builder.recurringConfig(toRecurringConfig(req.recurringConfig()));
@@ -299,12 +305,11 @@ public class DebtService {
                 throw new BadRequestException("Se requieren las fechas del primer cierre y vencimiento para el modo automatico");
             }
 
-            BigDecimal perInstallment = parent.getOriginalAmount()
-                    .divide(BigDecimal.valueOf(cfg.totalInstallments()), 4, RoundingMode.HALF_UP);
+            List<BigDecimal> amounts = Money.split(parent.getOriginalAmount(), cfg.totalInstallments());
 
             for (int i = 1; i <= cfg.totalInstallments(); i++) {
                 DebtStatus status = closingDate.isAfter(today) ? DebtStatus.FUTURA : DebtStatus.ACTIVA;
-                installments.add(buildInstallment(parent, i, perInstallment, closingDate, dueDate, status));
+                installments.add(buildInstallment(parent, i, amounts.get(i - 1), closingDate, dueDate, status));
 
                 closingDate = advanceOneMonth(closingDate);
                 dueDate = advanceOneMonth(dueDate);
@@ -482,6 +487,9 @@ public class DebtService {
             debt.setSettlementCurrency(newSettlement);
         }
         if (req.originalAmount() != null) {
+            if (debt.getExpenseId() != null) {
+                throw new BadRequestException("Esta deuda sale de un gasto compartido: corregí el gasto");
+            }
             auditService.log(user, "DEBT", id, "originalAmount", FormatUtils.str(debt.getOriginalAmount()), FormatUtils.str(req.originalAmount()), "UPDATE");
             debt.setOriginalAmount(req.originalAmount());
         }
@@ -554,7 +562,11 @@ public class DebtService {
         }
 
         int pendingTarget = newCount - paid.size();
-        BigDecimal perInstallment = newTotalAmount.divide(BigDecimal.valueOf(newCount), 4, RoundingMode.HALF_UP);
+        BigDecimal alreadyPaid = paid.stream().map(Debt::getOriginalAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (pendingTarget > 0 && newTotalAmount.compareTo(alreadyPaid) <= 0) {
+            throw new BadRequestException("El total no puede ser menor a lo que ya está pagado");
+        }
+        List<BigDecimal> amounts = pendingTarget > 0 ? Money.split(newTotalAmount.subtract(alreadyPaid), pendingTarget) : List.of();
         LocalDate today = LocalDate.now();
 
         if (pending.size() > pendingTarget) {
@@ -574,7 +586,7 @@ public class DebtService {
             List<Debt> toAdd = new ArrayList<>();
             for (int i = pending.size(); i < pendingTarget; i++) {
                 DebtStatus status = nextClosing.isAfter(today) ? DebtStatus.FUTURA : DebtStatus.ACTIVA;
-                toAdd.add(buildInstallment(parent, nextNumber++, perInstallment, nextClosing, nextDue, status));
+                toAdd.add(buildInstallment(parent, nextNumber++, amounts.get(i), nextClosing, nextDue, status));
                 nextClosing = advanceOneMonth(nextClosing);
                 nextDue = advanceOneMonth(nextDue);
             }
@@ -585,8 +597,8 @@ public class DebtService {
             pending.addAll(savedNew);
         }
 
-        for (Debt d : pending) {
-            d.setOriginalAmount(perInstallment);
+        for (int i = 0; i < pending.size(); i++) {
+            pending.get(i).setOriginalAmount(amounts.get(i));
         }
         debtRepository.saveAll(pending);
     }
@@ -629,6 +641,16 @@ public class DebtService {
         User user = securityUtils.getCurrentUser();
         Debt debt = debtRepository.findByIdForUser(id, user)
                 .orElseThrow(() -> new ResourceNotFoundException("Deuda no encontrada"));
+        if (debt.getExpenseId() != null) {
+            throw new BadRequestException("Esta deuda sale de un gasto compartido: corregí o borrá el gasto");
+        }
+        List<Debt> withInstallments = new ArrayList<>(debtRepository.findByParentDebtAndDeletedFalseOrderByInstallmentNumberAsc(debt));
+        withInstallments.add(debt);
+        if (paymentRepository.findByDebtIn(withInstallments).stream().anyMatch(p -> p.getMovementId() != null)) {
+            throw new BadRequestException("Esta deuda tiene pagos que pasaron por tus cuentas. Deshacelos primero o archivala");
+        }
+        // The loan itself also came out of (or into) an account.
+        for (Movement m : movementRepository.findByDebt(debt)) movementService.undo(m);
         auditService.log(user, "DEBT", id, "deleted", "false", "true", "DELETE");
         debt.setDeleted(true);
         debtRepository.save(debt);
@@ -671,17 +693,7 @@ public class DebtService {
 
             String currency = debt.getSettlementCurrency() != null ? debt.getSettlementCurrency() : debt.getOriginalCurrency();
 
-            com.saldo.payment.model.Payment payment = com.saldo.payment.model.Payment.builder()
-                    .debt(debt)
-                    .amount(remaining)
-                    .currency(currency)
-                    .paidAt(today)
-                    .account(account)
-                    .recordedBy(user)
-                    .build();
-            com.saldo.payment.model.Payment saved = paymentRepository.save(payment);
-            auditService.log(user, "PAYMENT", saved.getId(), "amount", null, remaining.toPlainString(), "BULK_PAY");
-
+            UUID movementId = null;
             if (account != null) {
                 boolean isCreditor = user.getId().equals(debt.getCreditorUser() != null ? debt.getCreditorUser().getId() : null);
                 MovementType movType = isCreditor ? MovementType.INCOME : MovementType.EXPENSE;
@@ -691,9 +703,7 @@ public class DebtService {
                 String counterparty = isCreditor
                         ? DebtUtils.resolveParticipantName(debt.getDebtorUser(), debt.getDebtorContact())
                         : DebtUtils.resolveParticipantName(debt.getCreditorUser(), debt.getCreditorContact());
-                String desc = (isCreditor ? "Cobro de deuda: " : "Pago de deuda: ")
-                        + (debt.getDescription() != null ? debt.getDescription() : "")
-                        + (counterparty != null && !counterparty.isBlank() ? " (" + counterparty + ")" : "");
+                String desc = DebtUtils.describeRepayment(isCreditor, counterparty, debt.getDescription());
 
                 if (isCreditor) {
                     account.setCurrentBalance(account.getCurrentBalance().add(remaining));
@@ -714,8 +724,20 @@ public class DebtService {
                         .debt(debt)
                         .deleted(false)
                         .build();
-                movementRepository.save(m);
+                movementId = movementRepository.save(m).getId();
             }
+
+            com.saldo.payment.model.Payment payment = com.saldo.payment.model.Payment.builder()
+                    .debt(debt)
+                    .amount(remaining)
+                    .currency(currency)
+                    .paidAt(today)
+                    .account(account)
+                    .movementId(movementId)
+                    .recordedBy(user)
+                    .build();
+            com.saldo.payment.model.Payment saved = paymentRepository.save(payment);
+            auditService.log(user, "PAYMENT", saved.getId(), "amount", null, remaining.toPlainString(), "BULK_PAY");
 
             debt.setStatus(DebtStatus.PAGADA);
             debtRepository.save(debt);
@@ -766,25 +788,25 @@ public class DebtService {
         }
     }
 
-    private void resolveCreditor(Debt.DebtBuilder builder, UUID userId, UUID contactId) {
+    private void resolveCreditor(Debt.DebtBuilder builder, UUID userId, UUID contactId, User owner) {
         if (userId != null) {
             User u = userRepository.findById(userId)
                     .orElseThrow(() -> new ResourceNotFoundException("Usuario acreedor no encontrado"));
             builder.creditorUser(u);
         } else {
-            Contact c = contactRepository.findById(contactId)
+            Contact c = contactRepository.findByIdAndOwner(contactId, owner)
                     .orElseThrow(() -> new ResourceNotFoundException("Contacto acreedor no encontrado"));
             builder.creditorContact(c);
         }
     }
 
-    private void resolveDebtor(Debt.DebtBuilder builder, UUID userId, UUID contactId) {
+    private void resolveDebtor(Debt.DebtBuilder builder, UUID userId, UUID contactId, User owner) {
         if (userId != null) {
             User u = userRepository.findById(userId)
                     .orElseThrow(() -> new ResourceNotFoundException("Usuario deudor no encontrado"));
             builder.debtorUser(u);
         } else {
-            Contact c = contactRepository.findById(contactId)
+            Contact c = contactRepository.findByIdAndOwner(contactId, owner)
                     .orElseThrow(() -> new ResourceNotFoundException("Contacto deudor no encontrado"));
             builder.debtorContact(c);
         }

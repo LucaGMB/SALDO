@@ -3,6 +3,8 @@ import path from 'path'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+const apiUrl = process.env.SALDO_API_URL ?? 'http://localhost:8080'
+
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -13,15 +15,15 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost:8080',
+        target: apiUrl,
         changeOrigin: true,
       },
       '/oauth2': {
-        target: 'http://localhost:8080',
+        target: apiUrl,
         changeOrigin: true,
       },
-      '/login': {
-        target: 'http://localhost:8080',
+      '/login/oauth2': {
+        target: apiUrl,
         changeOrigin: true,
       },
     },

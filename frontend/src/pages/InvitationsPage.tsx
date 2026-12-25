@@ -13,9 +13,9 @@ import { format } from 'date-fns'
 import { toast } from '@/hooks/useToast'
 
 const STATUS_COLORS: Record<string, string> = {
-  PENDIENTE: 'border-orange-300 bg-orange-100 text-orange-700 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-300',
-  ACEPTADA: 'border-green-300 bg-green-100 text-green-700 dark:border-green-700 dark:bg-green-950 dark:text-green-300',
-  RECHAZADA: 'border-red-300 bg-red-100 text-red-700 dark:border-red-700 dark:bg-red-950 dark:text-red-300',
+  PENDIENTE: 'border-orange-300 bg-orange-100 text-orange-700 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-600',
+  ACEPTADA: 'border-green-300 bg-green-100 text-green-700 dark:border-green-700 dark:bg-green-950 dark:text-green-600',
+  RECHAZADA: 'border-red-300 bg-red-100 text-red-700 dark:border-red-700 dark:bg-red-950 dark:text-red-600',
   CANCELADA: 'border-gray-300 bg-gray-100 text-gray-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-400',
   EXPIRADA: 'border-gray-300 bg-gray-100 text-gray-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-400',
 }

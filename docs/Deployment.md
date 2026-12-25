@@ -7,7 +7,6 @@
 - Java 17+
 - Node.js 20+ and pnpm
 - Docker
-- Google OAuth2 credentials (Client ID + Secret)
 
 ### 1. Start infrastructure
 
@@ -35,8 +34,6 @@ Required values:
 | Variable | Description |
 |---|---|
 | `DATABASE_URL` | `jdbc:postgresql://localhost:5432/saldo` |
-| `GOOGLE_CLIENT_ID` | From Google Cloud Console |
-| `GOOGLE_CLIENT_SECRET` | From Google Cloud Console |
 | `JWT_SECRET` | `openssl rand -base64 64` |
 | `FRONTEND_URL` | `http://localhost:5173` |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` |
@@ -73,11 +70,11 @@ Internet
    ├──► Dokploy Traefik (443/HTTPS)
    │         │
    │         ├──► saldo-frontend (nginx, port 80)
-   │         │         │ proxy /api/, /oauth2/, /login/
+   │         │         │ proxy /api/
    │         │         ▼
    │         │    saldo-backend (Spring Boot, port 8080)
    │         │         │
-   │         └──► saldo-backend (direct access for API / OAuth2 callback)
+   │         └──► saldo-backend (direct access for API)
    │
    └──► PostgreSQL (managed or self-hosted)
 ```
@@ -107,14 +104,15 @@ See `backend/.env.example` for the full list with descriptions.
 | `DATABASE_URL` | Yes | `jdbc:postgresql://postgres:5432/saldo` |
 | `DATABASE_USERNAME` | Yes | `saldo` |
 | `DATABASE_PASSWORD` | Yes | strong random value |
-| `GOOGLE_CLIENT_ID` | Yes | from Google Cloud Console |
-| `GOOGLE_CLIENT_SECRET` | Yes | from Google Cloud Console |
 | `JWT_SECRET` | Yes | `openssl rand -base64 64` |
 | `FRONTEND_URL` | Yes | `https://saldo.example.com` |
 | `CORS_ALLOWED_ORIGINS` | Yes | `https://saldo.example.com` |
 | `JPA_DDL_AUTO` | No | `update` (dev) or `validate` (prod) |
 | `JWT_EXPIRATION_MS` | No | `900000` (15 min) |
 | `REFRESH_TOKEN_EXPIRATION_DAYS` | No | `30` |
+| `ALLOW_REGISTRATION` | No | `false`; accounts beyond the first need `true` |
+| `COOKIE_SECURE` | Behind HTTPS | `true` |
+| `TZ` | No | decides what day "today" is, e.g. `America/Argentina/Buenos_Aires` |
 | `MINIO_ENABLED` | No | `false` |
 
 ### Frontend environment variables
@@ -123,7 +121,7 @@ See `backend/.env.example` for the full list with descriptions.
 |---|---|---|
 | `BACKEND_URL` | Yes | `http://saldo-backend:8080` |
 
-`BACKEND_URL` is the **internal Docker network address** of the backend container. nginx uses it to proxy `/api/`, `/oauth2/`, and `/login/` at runtime. It is substituted into the nginx config by `docker-entrypoint.sh` when the container starts — no image rebuild required when it changes.
+`BACKEND_URL` is the **internal Docker network address** of the backend container. nginx uses it to proxy `/api/` at runtime. It is substituted into the nginx config by `docker-entrypoint.sh` when the container starts — no image rebuild required when it changes.
 
 ### Ports exposed per service
 
@@ -144,20 +142,38 @@ Both containers declare Docker `HEALTHCHECK` directives.
 
 Dokploy will wait for health checks to pass before marking a deployment as healthy.
 
-### Google OAuth2 configuration
-
-In Google Cloud Console → APIs & Services → Credentials:
-
-- **Authorized JavaScript origins**: `https://saldo.example.com`
-- **Authorized redirect URIs**: `https://api.saldo.example.com/login/oauth2/code/google`
-
-The OAuth2 flow:
-1. User clicks "Continue with Google" on the frontend
-2. Browser `GET /oauth2/authorization/google` → nginx proxies to backend
-3. Backend issues a 302 redirect to Google's auth page (browser follows directly)
-4. Google calls `https://api.saldo.example.com/login/oauth2/code/google` directly (backend handles callback)
-5. Backend generates JWT and redirects to `https://saldo.example.com/auth/callback?token=...`
-
 ### Vite proxy (development only)
 
-The Vite dev server proxies `/api`, `/oauth2`, and `/login` to `localhost:8080`. This proxy is removed in the production build — nginx handles routing in production.
+The Vite dev server proxies `/api` to `SALDO_API_URL` (`http://localhost:8080` by default). nginx handles routing in production.
+
+---
+
+## Upgrading an installation from before expenses
+
+1. Make a backup (below).
+2. The compose file no longer ships a database password or a JWT secret. Set both in `.env`. `DATABASE_PASSWORD` must be the one the existing volume was created with: the old default is in the git history of `docker-compose.yml`. Change it later with `ALTER USER`.
+3. `docker compose up -d --build`. Migration `V18` runs on start. Existing accounts, debts, payments and movements stay as they are.
+
+## Backup and restore
+
+The export under Settings only covers contacts, cards, debts and payments. A full backup is a copy of the database:
+
+```bash
+docker exec saldo-postgres pg_dump -U saldo -d saldo -Fc > saldo-$(date +%F).dump
+```
+
+To restore, stop the backend and load the file into an empty database:
+
+```bash
+docker compose stop backend
+docker exec saldo-postgres dropdb -U saldo saldo
+docker exec saldo-postgres createdb -U saldo saldo
+docker exec -i saldo-postgres pg_restore -U saldo -d saldo --no-owner < saldo-2026-01-31.dump
+docker compose start backend
+```
+
+The file holds everything you recorded, unencrypted. Keep it as private as the database.
+
+## What leaves the server
+
+Every 10 minutes the backend asks `dolarapi.com` and `criptoya.com` for public exchange rates. The requests carry no personal data. Nothing else is sent anywhere, unless you start a remote import from Settings.

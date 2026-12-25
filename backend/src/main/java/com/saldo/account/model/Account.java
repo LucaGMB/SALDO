@@ -54,6 +54,11 @@ public class Account {
     @Builder.Default
     private BigDecimal currentBalance = BigDecimal.ZERO;
 
+    /** Two changes at the same time must not overwrite each other's balance: the second one fails. */
+    @Version
+    @Column(nullable = false)
+    private long version;
+
     @Column(length = 30)
     private String color;
 
@@ -63,6 +68,11 @@ public class Account {
     @Column(name = "include_in_net_worth", nullable = false)
     @Builder.Default
     private boolean includeInNetWorth = true;
+
+    /** Money kept here is savings, so it never counts as available to spend. */
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean savings = false;
 
     @Column(nullable = false)
     @Builder.Default

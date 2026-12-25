@@ -513,7 +513,7 @@ export default function DebtDetailPage() {
                   <span className="text-sm text-muted-foreground">{t('common.currency')}</span>
                   <span className="text-sm font-medium">
                     {debt.originalCurrency}
-                    {debt.settlementCurrency !== debt.originalCurrency
+                    {debt.settlementCurrency && debt.settlementCurrency !== debt.originalCurrency
                       ? ` ${t('common.to')} ${debt.settlementCurrency}`
                       : ''}
                   </span>

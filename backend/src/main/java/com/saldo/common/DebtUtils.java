@@ -23,4 +23,12 @@ public final class DebtUtils {
             debt.setCreditorContact(null);
         }
     }
+
+    /** "Ana te devolvió: Cena", or "Le devolviste a Ana: Cena". */
+    public static String describeRepayment(boolean toMe, String name, String debt) {
+        String who = name != null && !name.isBlank() ? name : null;
+        String what = debt != null && !debt.isBlank() ? ": " + debt : "";
+        if (toMe) return (who != null ? who + " te devolvió" : "Te devolvieron") + what;
+        return (who != null ? "Le devolviste a " + who : "Devolviste") + what;
+    }
 }

@@ -482,12 +482,14 @@ class DebtServiceTest {
 
         when(debtRepository.findActiveAndFutureForUser(currentUser))
                 .thenReturn(List.of(activeDebt, overdueDebt));
+        when(balanceCalculator.calculate(eq(activeDebt), any())).thenReturn(new BigDecimal("300.00"));
+        when(balanceCalculator.calculate(eq(overdueDebt), any())).thenReturn(new BigDecimal("200.00"));
 
         var stats = debtService.getStats();
 
         assertThat(stats.activeCount()).isEqualTo(1);
         assertThat(stats.overdueCount()).isEqualTo(1);
-        assertThat(stats.activeOwedToMe()).containsKey("USD");
+        assertThat(stats.activeOwedToMe().get("USD")).as("what is left, not the original amount").isEqualByComparingTo("300");
         assertThat(stats.activeIOwe()).containsKey("EUR");
     }
 

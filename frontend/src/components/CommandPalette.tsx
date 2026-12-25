@@ -13,8 +13,7 @@ import {
 } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { CreateMovementDialog } from '@/pages/movements/CreateMovementDialog'
-import { SplitExpenseDialog } from '@/pages/debts/SplitExpenseDialog'
+import { useEntry } from '@/store/entryStore'
 import { CreateHoldingDialog } from '@/pages/investments/CreateHoldingDialog'
 import { CreateAccountDialog } from '@/pages/accounts/CreateAccountDialog'
 
@@ -38,8 +37,7 @@ export function CommandPalette({ open, defaultOpen = false, onOpenChange, trigge
   const navigate = useNavigate()
   const [internalOpen, setInternalOpen] = useState(defaultOpen)
   const [query, setQuery] = useState('')
-  const [movementOpen, setMovementOpen] = useState(false)
-  const [splitOpen, setSplitOpen] = useState(false)
+  const openEntry = useEntry((s) => s.open)
   const [investmentOpen, setInvestmentOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const isControlled = open !== undefined
@@ -72,20 +70,22 @@ export function CommandPalette({ open, defaultOpen = false, onOpenChange, trigge
     { id: 'movements', title: t('commandPalette.movements'), keywords: 'movements transactions movimientos', icon: ArrowLeftRight, action: () => navigate('/app/movements') },
     { id: 'investments', title: t('commandPalette.investments'), keywords: 'investments portfolio inversiones', icon: TrendingUp, action: () => navigate('/app/investments') },
     { id: 'debts', title: t('commandPalette.debts'), keywords: 'debts loans deudas', icon: CreditCard, action: () => navigate('/app/debts') },
+    { id: 'cards', title: t('nav.cards'), keywords: 'cards installments fixed tarjetas cuotas gastos fijos resumen', icon: CreditCard, action: () => navigate('/app/cards') },
+    { id: 'savings', title: t('nav.savings'), keywords: 'savings goals ahorro objetivos', icon: TrendingUp, action: () => navigate('/app/savings') },
     { id: 'contacts', title: t('commandPalette.contacts'), keywords: 'contacts people contactos', icon: Users, action: () => navigate('/app/contacts') },
     { id: 'settings', title: t('commandPalette.settings'), keywords: 'settings preferences ajustes', icon: Settings, action: () => navigate('/app/settings') },
-    { id: 'new-movement', title: t('commandPalette.newMovement'), keywords: 'new movement transaction nuevo movimiento', icon: Plus, action: () => setMovementOpen(true) },
-    { id: 'split-expense', title: t('commandPalette.splitExpense'), keywords: 'split expense debt dividir gasto', icon: Plus, action: () => setSplitOpen(true) },
+    { id: 'new-movement', title: t('commandPalette.newMovement'), keywords: 'new movement transaction nuevo movimiento', icon: Plus, action: () => openEntry({ kind: 'income' }) },
+    { id: 'new-expense', title: t('commandPalette.splitExpense'), keywords: 'split expense debt dividir gasto', icon: Plus, action: () => openEntry({ kind: 'expense' }) },
     { id: 'new-investment', title: t('commandPalette.newInvestment'), keywords: 'new investment holding nueva inversión', icon: Plus, action: () => setInvestmentOpen(true) },
     { id: 'new-account', title: t('commandPalette.newAccount'), keywords: 'new account wallet nueva cuenta', icon: Plus, action: () => setAccountOpen(true) },
-  ], [navigate, t])
+  ], [navigate, openEntry, t])
 
   const normalizedQuery = query.trim().toLocaleLowerCase()
   const filteredItems = items.filter((item) =>
     `${item.title} ${item.keywords}`.toLocaleLowerCase().includes(normalizedQuery)
   )
-  const navigationItems = filteredItems.filter((item) => !item.id.startsWith('new-') && item.id !== 'split-expense')
-  const actionItems = filteredItems.filter((item) => item.id.startsWith('new-') || item.id === 'split-expense')
+  const navigationItems = filteredItems.filter((item) => !item.id.startsWith('new-'))
+  const actionItems = filteredItems.filter((item) => item.id.startsWith('new-'))
 
   const runItem = (item: CommandItem) => {
     setOpen(false)
@@ -125,8 +125,6 @@ export function CommandPalette({ open, defaultOpen = false, onOpenChange, trigge
         </DialogContent>
       </Dialog>
 
-      <CreateMovementDialog open={movementOpen} onOpenChange={setMovementOpen} />
-      <SplitExpenseDialog open={splitOpen} onOpenChange={setSplitOpen} />
       <CreateHoldingDialog open={investmentOpen} onOpenChange={setInvestmentOpen} />
       <CreateAccountDialog open={accountOpen} onOpenChange={setAccountOpen} />
     </>

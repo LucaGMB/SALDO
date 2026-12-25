@@ -115,6 +115,9 @@ public class Debt {
     @JoinColumn(name = "account_id")
     private Account account;
 
+    @Column(name = "expense_id")
+    private UUID expenseId;
+
     @Column(nullable = false)
     private boolean archived;
 
